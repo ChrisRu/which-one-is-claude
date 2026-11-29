@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Which one is Claude? Or is it Codex?</title>
+<title>Which one is Claude?</title>
 <style>
   :root { color-scheme: light; font: 16px/1.45 system-ui, sans-serif; color: #111; background: #fff; }
   * { box-sizing: border-box; }
@@ -14,27 +14,43 @@
   :focus-visible { outline: 2px solid #111; outline-offset: 3px; }
   h1, h2, h3, p { margin: 0; }
   [hidden] { display: none !important; }
-  .shell { margin: 0 auto; padding: 1.2rem clamp(1rem, 2.1vw, 2rem) 2rem; max-width: 112rem; }
+  .shell { margin: 0 auto; padding: 1.2rem clamp(1rem, 2.1vw, 2rem) 1rem; max-width: 112rem; }
   .masthead { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: .4rem 1rem; border-bottom: 2px solid; padding-bottom: .75rem; }
   .masthead h1 { font-size: clamp(1.45rem, 3vw, 2.35rem); line-height: 1.08; letter-spacing: -.045em; }
-  .masthead h1 span { display: inline-block; font-size: .55em; color: #444; font-weight: 650; letter-spacing: -.02em; }
   .counter, .preview-name, .score { font-variant-numeric: tabular-nums; }
   .round-meta { display: flex; gap: .45rem 1rem; align-items: baseline; flex-wrap: wrap; padding: .85rem 0 .15rem; }
   .round-meta h2 { font-size: 1.2rem; }
   .tier { color: #444; font-size: .9rem; }
   .task { margin-bottom: .85rem; }
-  .choices { display: flex; justify-content: center; align-items: center; gap: .5rem; margin-bottom: 1rem; }
-  .choices button { inline-size: min(10.5rem, 46%); }
-  .feedback { border: 1px solid #111; padding: .65rem; margin-bottom: 1rem; animation: reveal .18s ease-out; }
-  .outcome { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .75rem; }
-  .verdict { background: #a01f25; color: #fff; border: 1px solid #111; padding: .35rem .7rem; font-size: clamp(2rem, 5vw, 3.4rem); line-height: 1; font-weight: 850; letter-spacing: -.06em; }
-  .outcome[data-right=true] .verdict { background: #126936; }
-  .outcome .commit { margin-left: auto; }
-  @keyframes reveal { from { transform: translateY(4px); opacity: .45; } to { transform: translateY(0); opacity: 1; } }
-  @media (prefers-reduced-motion: reduce) { .feedback { animation: none; } }
-  .preview-grid { --preview-width: 1000; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; }
+  .round-controls {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 10.5rem minmax(0, 1fr);
+    align-items: center;
+    gap: .75rem;
+    min-block-size: 4.25rem;
+    margin-top: .85rem;
+  }
+  .choices { display: flex; grid-area: 1 / 1 / 2 / -1; justify-content: center; gap: .6rem; }
+  .choices button, .commit { inline-size: min(10.5rem, 45%); box-shadow: 3px 3px 0 #111; }
+  .choices button:active, .commit:active { box-shadow: 0 0 0 #111; }
+  .feedback { display: contents; }
+  .verdict { grid-area: 1 / 1; justify-self: end; background: #a01f25; color: #fff; border: 1px solid #111; padding: .4rem .7rem; font-size: clamp(1.25rem, 2.25vw, 2rem); line-height: 1.05; font-weight: 850; letter-spacing: -.04em; }
+  .feedback[data-right=true] .verdict { background: #126936; }
+  .answer-detail { grid-area: 1 / 3; }
+  .commit { grid-area: 1 / 2; justify-self: center; inline-size: 10.5rem; background: #111; color: #fff; }
+  .commit:hover:enabled { background: #333; }
+  .preview-grid { --preview-width: 1000; display: grid; position: relative; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; max-inline-size: var(--preview-fit, 100%); margin-inline: auto; }
+  .preview-cover { position: absolute; z-index: 1; inset: 0; pointer-events: none; background: #fff; border-top: 2px solid #111; transform-origin: bottom; opacity: 0; }
   .preview { border: 1px solid #111; min-width: 0; background: white; }
-  .preview-bar { display: flex; gap: .5rem; align-items: center; justify-content: space-between; padding: .35rem .5rem .35rem .65rem; border-bottom: 1px solid #111; }
+  .preview-bar { display: flex; position: relative; gap: .5rem; align-items: center; justify-content: space-between; padding: .35rem .5rem .35rem .65rem; border-bottom: 1px solid #111; }
+  .preview.is-answer .preview-bar::after {
+    content: "";
+    position: absolute;
+    inset: auto 0 -1px;
+    height: 3px;
+    background: #126936;
+    transform-origin: left;
+  }
   .preview-bar button { display: grid; place-items: center; inline-size: 34px; block-size: 34px; min-height: 0; padding: 0; }
   .preview-bar button svg { width: 17px; height: 17px; }
   .preview .close-icon, .preview.is-expanded .expand-icon { display: none; }
@@ -48,27 +64,64 @@
   .results { max-width: 62rem; }
   .score { font-size: clamp(2.5rem, 10vw, 5rem); line-height: 1; font-weight: 800; letter-spacing: -.065em; margin-top: 1.25rem; }
   .result-line { font-size: clamp(1.15rem, 3vw, 1.55rem); font-weight: 700; margin-top: .5rem; }
-  .baseline { margin: .4rem 0 1rem; }
-  .breakdown { display: flex; flex-wrap: wrap; gap: .55rem 1.2rem; margin-bottom: 1.4rem; }
+  .categories { margin: 1.25rem 0 1.4rem; }
+  .categories h3 { font-size: 1rem; margin-bottom: .35rem; }
+  .breakdown { display: flex; flex-wrap: wrap; gap: .55rem 1.2rem; }
   .shared-brief { margin-bottom: .75rem; }
   .shared-brief summary { cursor: pointer; width: fit-content; }
   .brief { white-space: pre-wrap; max-width: 74ch; overflow-wrap: anywhere; }
   .shared-brief .brief { margin-top: .5rem; }
   .waiting { margin-top: 1rem; max-width: 74ch; }
-  .site-credit { border-top: 1px solid #111; margin-top: 1.5rem; padding-top: .75rem; font-size: .875rem; }
+  .site-credit { border-top: 1px solid #111; margin-top: 1rem; padding-top: .75rem; font-size: .875rem; }
   .site-credit a { color: inherit; }
+  @keyframes stamp-correct {
+    0% { opacity: 0; transform: translateY(-.9rem) rotate(-5deg) scale(1.12); }
+    57% { opacity: 1; transform: translateY(.15rem) rotate(1deg) scale(.97); }
+    100% { opacity: 1; transform: none; }
+  }
+  @keyframes stamp-wrong {
+    0% { opacity: 0; transform: translateX(.8rem) rotate(4deg); }
+    45% { opacity: 1; transform: translateX(-.2rem) rotate(-1.5deg); }
+    72% { transform: translateX(.07rem); }
+    100% { opacity: 1; transform: none; }
+  }
+  @keyframes draw-answer { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+  @keyframes unfold-brief { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0); } }
+  @media (prefers-reduced-motion: no-preference) {
+    .choices button, .commit { transition: box-shadow 85ms, transform 85ms; }
+    .choices button:active, .commit:active { transform: translate(3px, 3px); }
+    .feedback .verdict { animation: stamp-wrong 240ms ease-out both; }
+    .feedback[data-right=true] .verdict { animation-name: stamp-correct; }
+    .preview.is-answer .preview-bar::after { animation: draw-answer 230ms ease-out 45ms both; }
+    .shared-brief[open] .brief { animation: unfold-brief 155ms ease-out; }
+  }
+  @media (min-width: 761px) {
+    .shared-brief .brief { max-block-size: min(6rem, 15dvh); overflow: auto; }
+  }
+  @media (min-width: 761px) and (max-height: 800px) {
+    .shell { padding-block: .65rem .5rem; }
+    .masthead { padding-bottom: .45rem; }
+    .round-meta { padding-top: .55rem; }
+    .task, .shared-brief { margin-bottom: .5rem; }
+    .round-controls { margin-top: .55rem; min-block-size: 3.25rem; }
+    .site-credit { margin-top: .6rem; padding-top: .45rem; }
+  }
   @media (max-width: 760px) {
+    .round-controls { grid-template-columns: minmax(0, 1fr); gap: .6rem; min-block-size: 0; padding: .2rem 0; }
+    .choices, .verdict { grid-area: 1 / 1; }
+    .verdict { justify-self: center; }
+    .answer-detail { grid-area: 2 / 1; text-align: center; }
+    .commit { grid-area: 3 / 1; }
     .preview-grid { --preview-width: 440; grid-template-columns: 1fr; }
     .preview-bar button { inline-size: 42px; block-size: 42px; }
     .preview.is-expanded .stage { width: min(100%, calc((100dvh - 58px) * var(--preview-width) / 760)); }
-    .outcome .commit { margin-left: 0; }
   }
 </style>
 </head>
 <body>
 <main class="shell">
   <header class="masthead">
-    <h1>Which one is Claude? <span>Or is it Codex?</span></h1>
+    <h1>Which one is Claude?</h1>
     <p id="counter" class="counter"></p>
   </header>
   <section id="play" aria-labelledby="brief-title">
@@ -77,25 +130,11 @@
       <p id="tier" class="tier"></p>
     </div>
     <p class="task" id="task"></p>
-    <div id="choices" class="choices" role="group" aria-label="Pick the page Claude built">
-      <button type="button" id="pick-a" aria-keyshortcuts="A" title="Shortcut: A">Claude built A</button>
-      <button type="button" id="pick-b" aria-keyshortcuts="B" title="Shortcut: B">Claude built B</button>
-    </div>
-    <div id="feedback" class="feedback" hidden>
-      <div class="outcome" id="outcome">
-        <h3 class="verdict" id="verdict" tabindex="-1"></h3>
-        <div>
-          <p id="identity"></p>
-          <p id="identity-model" class="tier"></p>
-        </div>
-        <button type="button" id="commit" class="commit" aria-keyshortcuts="Enter">Next round</button>
-      </div>
-    </div>
     <details class="shared-brief" id="shared-brief">
       <summary>Shared brief</summary>
-      <p class="brief" id="brief-copy"></p>
+      <p class="brief" id="brief-copy" tabindex="0"></p>
     </details>
-    <div class="preview-grid">
+    <div class="preview-grid" id="preview-grid">
       <section class="preview" id="preview-a" aria-labelledby="label-a">
         <header class="preview-bar">
           <h3 class="preview-name" id="label-a">A</h3>
@@ -116,6 +155,21 @@
         </header>
         <div class="stage"><iframe title="Preview B" sandbox="allow-scripts allow-forms"></iframe></div>
       </section>
+      <div class="preview-cover" id="preview-cover" aria-hidden="true"></div>
+    </div>
+    <div class="round-controls">
+      <div id="choices" class="choices" role="group" aria-label="Pick the page Claude built">
+        <button type="button" id="pick-a" aria-keyshortcuts="A" title="Shortcut: A">Claude built A</button>
+        <button type="button" id="pick-b" aria-keyshortcuts="B" title="Shortcut: B">Claude built B</button>
+      </div>
+      <div id="feedback" class="feedback" hidden>
+        <h3 class="verdict" id="verdict" tabindex="-1"></h3>
+        <div class="answer-detail">
+          <p id="identity"></p>
+          <p id="identity-model" class="tier"></p>
+        </div>
+        <button type="button" id="commit" class="commit" aria-keyshortcuts="Enter">Next round</button>
+      </div>
     </div>
   </section>
   <section class="waiting" id="waiting" hidden aria-labelledby="waiting-title">
@@ -126,9 +180,10 @@
   <section class="results" id="results" hidden aria-labelledby="score">
     <h2 class="score" id="score" tabindex="-1"></h2>
     <p id="result-line" class="result-line"></p>
-    <p class="baseline" id="baseline"></p>
-    <p class="tier" id="matchup"></p>
-    <div id="breakdown" class="breakdown"></div>
+    <section class="categories" aria-labelledby="categories-heading">
+      <h3 id="categories-heading">Categories</h3>
+      <div id="breakdown" class="breakdown"></div>
+    </section>
     <button type="button" id="restart">Play again</button>
   </section>
   <footer class="site-credit" id="site-credit">
@@ -143,6 +198,11 @@
   const rounds = deck.rounds;
   const storageKey = 'which-one-is-claude:' + deck.id;
   const byId = (id) => document.getElementById(id);
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+  const sideBySide = matchMedia('(min-width: 761px)');
+  const shell = document.querySelector('.shell');
+  const previewGrid = byId('preview-grid');
+  const previewCover = byId('preview-cover');
   const previews = ['a', 'b'].map((side) => ({
     side,
     panel: byId('preview-' + side),
@@ -192,8 +252,10 @@
   function namePreviews(index, reveal) {
     previews.forEach((preview, side) => {
       const name = preview.side.toUpperCase();
-      const agent = side === state.flips[index] ? 'Claude Code' : 'Codex';
+      const isClaude = side === state.flips[index];
+      const agent = isClaude ? 'Claude Code' : 'Codex';
       preview.title.textContent = reveal ? name + ' · ' + agent : name;
+      preview.panel.classList.toggle('is-answer', reveal && isClaude);
     });
   }
 
@@ -202,14 +264,17 @@
     const pick = state.picks[index];
     const side = pick === 0 ? 'A' : 'B';
     const right = pick === claudeSide;
+    const feedback = byId('feedback');
+    previewCover.getAnimations().forEach((animation) => animation.cancel());
     byId('choices').hidden = true;
-    byId('feedback').hidden = false;
-    byId('outcome').dataset.right = right;
-    byId('verdict').textContent = right ? 'CORRECT' : 'WRONG';
+    feedback.dataset.right = right;
+    feedback.hidden = false;
+    byId('verdict').textContent = right ? "You're absolutely right!" : 'Unlucky';
     byId('identity').textContent = right ? 'Claude built ' + side + '.' : 'Codex built ' + side + ', not Claude.';
     byId('identity-model').textContent = deck.models[right ? 0 : 1];
     namePreviews(index, true);
-    if (focus) byId('verdict').focus();
+    fitPreviews();
+    if (focus) byId('verdict').focus({preventScroll: sideBySide.matches});
   }
 
   function choose(pick) {
@@ -253,7 +318,16 @@
       showAnswer(index, focus);
     } else {
       namePreviews(index, false);
-      if (focus) byId('brief-title').focus();
+      fitPreviews();
+      if (focus) {
+        byId('brief-title').focus();
+        if (!reducedMotion.matches) {
+          previewCover.animate([
+            {opacity: 1, transform: 'scaleY(1)'},
+            {opacity: 1, transform: 'scaleY(0)'},
+          ], {duration: 220, easing: 'cubic-bezier(.3,.65,.25,1)'});
+        }
+      }
     }
   }
 
@@ -277,8 +351,6 @@
     ];
     byId('score').textContent = points + ' / ' + rounds.length;
     byId('result-line').textContent = resultLines.find(([minimum]) => points / rounds.length >= minimum)[1];
-    byId('baseline').textContent = 'Chance baseline: ' + (rounds.length / 2) + ' / ' + rounds.length;
-    byId('matchup').textContent = deck.models.join(' vs. ');
     const tiers = new Map();
     rounds.forEach((round, index) => {
       const tier = tiers.get(round.tier) || {total: 0, right: 0};
@@ -325,8 +397,27 @@
     byId('site-credit').inert = false;
     if (focus) expanded.expand.focus();
     expanded = null;
+    fitPreviews();
   }
 
+  function fitPreviews() {
+    if (!sideBySide.matches) {
+      previewGrid.style.removeProperty('--preview-fit');
+      return;
+    }
+    if (expanded || byId('play').hidden) return;
+    const {panel, stage, frame} = previews[0];
+    const outsidePreviews = shell.offsetHeight - previewGrid.offsetHeight;
+    const previewHeader = panel.offsetHeight - stage.offsetHeight;
+    const previewBorders = panel.offsetWidth - stage.offsetWidth;
+    const stageHeight = Math.max(190, document.documentElement.clientHeight - outsidePreviews - previewHeader - 2);
+    const gap = parseFloat(getComputedStyle(previewGrid).columnGap);
+    const pairWidth = 2 * (stageHeight * frame.offsetWidth / frame.offsetHeight + previewBorders) + gap;
+    previewGrid.style.setProperty('--preview-fit', Math.floor(pairWidth) + 'px');
+  }
+
+  window.addEventListener('resize', fitPreviews);
+  byId('shared-brief').addEventListener('toggle', fitPreviews);
   const resize = new ResizeObserver((entries) => {
     for (const entry of entries) {
       if (entry.contentRect.width) {
