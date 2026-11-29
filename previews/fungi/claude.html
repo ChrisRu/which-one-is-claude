@@ -1,0 +1,538 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Understory — A Field-Guide Quiz</title>
+<style>
+:root{
+  --paper:#f2ead6;--card:#fbf7ea;--ink:#2a2a22;--muted:#6d6955;--line:#d4c8a8;
+  --moss:#4c6a3a;--moss-d:#33492a;--bark:#6b4f36;--gold:#c99a2e;
+  --good:#3c7a45;--good-bg:#e4efdc;--bad:#ad3f2c;--bad-bg:#f7e2da;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{
+  color:var(--ink);
+  font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  background:
+    radial-gradient(900px 500px at 0% -10%,#faf5e6 0%,transparent 60%),
+    radial-gradient(800px 500px at 110% 110%,#e3d8ba 0%,transparent 60%),
+    var(--paper);
+  min-height:100vh;
+}
+.serif,h1,h2,h3,.stat b,.big{font-family:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif}
+.app{max-width:1000px;margin:0 auto;min-height:100vh;display:flex;flex-direction:column}
+button{font:inherit;color:inherit}
+:focus-visible{outline:3px solid #d8a93a;outline-offset:2px}
+
+/* Header */
+header.top{display:flex;align-items:center;gap:22px;padding:12px 24px 11px;border-bottom:1px solid var(--line);background:rgba(251,247,234,.55)}
+.brand{display:flex;align-items:center;gap:10px;flex:none}
+.brand svg{width:36px;height:36px}
+.brand h1{margin:0;font-size:24px;font-weight:600;letter-spacing:.02em;line-height:1}
+.brand small{display:block;margin-top:3px;font-size:10.5px;color:var(--muted);letter-spacing:.1em;text-transform:uppercase}
+.progress{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px}
+.progress .lbl{display:flex;justify-content:space-between;font-size:12px;color:var(--muted)}
+.progress .lbl b{color:var(--ink);font-weight:600}
+.steps{display:flex;gap:5px}
+.step{flex:1;height:8px;border-radius:4px;background:#e0d5b8;position:relative;transition:background .3s}
+.step.cur{background:var(--gold);box-shadow:0 0 0 3px rgba(201,154,46,.22)}
+.step.ok{background:var(--good)}
+.step.miss{background:var(--bad)}
+.step.hinted::after{content:"";position:absolute;right:3px;top:-5px;width:7px;height:7px;border-radius:50%;background:#e9c04a;border:1.5px solid var(--card)}
+.scorebox{display:flex;gap:6px;flex:none}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:4px 12px 5px;text-align:center;min-width:74px}
+.stat b{display:block;font-size:20px;line-height:1.1}
+.stat span{font-size:10px;text-transform:uppercase;letter-spacing:.1em;color:var(--muted)}
+.bump{animation:bump .55s ease}
+@keyframes bump{0%{transform:scale(1)}35%{transform:scale(1.12);background:#eef5e6}100%{transform:scale(1)}}
+
+main{flex:1;padding:16px 24px 20px}
+
+/* Quiz layout */
+.quiz{display:grid;grid-template-columns:minmax(0,1.06fr) minmax(0,1fr);gap:24px;align-items:start}
+.plate{background:var(--card);border:1px solid var(--line);border-radius:4px;padding:11px 12px 11px;box-shadow:0 1px 0 #fff inset,0 8px 20px -12px rgba(60,45,20,.45)}
+.plate-head{display:flex;justify-content:space-between;align-items:baseline;gap:10px;border-bottom:1px solid var(--line);padding-bottom:6px;margin-bottom:8px}
+.plate-no{font-size:10.5px;letter-spacing:.15em;text-transform:uppercase;color:var(--muted);white-space:nowrap}
+.plate-name{font-family:"Iowan Old Style",Palatino,Georgia,serif;font-size:16px;font-weight:600;text-align:right}
+.plate-name i{font-weight:400;font-size:13px;color:var(--muted);margin-left:4px}
+.plate-name.unk{font-style:italic;font-weight:400;color:var(--muted)}
+.fig{position:relative;border:1px solid #bdae89;line-height:0;overflow:hidden}
+.fig svg{display:block;width:100%;height:auto}
+.stamp{position:absolute;right:12px;top:12px;transform:rotate(-7deg);border:2.5px solid currentColor;border-radius:3px;padding:4px 10px;background:rgba(251,247,234,.9);font:700 12px/1 Georgia,serif;letter-spacing:.16em;text-transform:uppercase;animation:stamp .35s ease-out}
+.stamp.ok{color:var(--good)}.stamp.miss{color:var(--bad)}
+@keyframes stamp{from{transform:rotate(-7deg) scale(1.6);opacity:0}to{transform:rotate(-7deg) scale(1);opacity:1}}
+.notes{list-style:none;margin:9px 0 0;padding:0;display:grid;gap:4px}
+.notes li{display:grid;grid-template-columns:22px 92px 1fr;gap:6px;align-items:baseline;font-size:13px}
+.notes .k{width:18px;height:18px;border-radius:50%;border:1px solid var(--ink);background:#fff8e6;display:inline-grid;place-items:center;font:700 10px/1 Georgia,serif;transform:translateY(3px)}
+.notes .f{font-size:10.5px;letter-spacing:.09em;text-transform:uppercase;color:var(--muted)}
+.habitat{margin-top:9px;display:flex;align-items:center;gap:7px;font-size:12.5px;color:var(--moss-d);background:#e6ebd6;border-radius:4px;padding:5px 9px}
+.habitat svg{width:14px;height:14px;flex:none}
+
+.ask{display:flex;flex-direction:column;gap:12px}
+.chip{align-self:flex-start;font-size:10.5px;letter-spacing:.13em;text-transform:uppercase;background:var(--moss);color:#f4f0e0;padding:3px 10px;border-radius:999px}
+.ask h2{margin:0;font-size:20px;line-height:1.32;font-weight:600;outline:none}
+.choices{display:grid;gap:8px}
+.choice{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:10px 12px;background:var(--card);border:1.5px solid var(--line);border-radius:9px;cursor:pointer;transition:transform .15s,border-color .15s,background .15s,opacity .2s}
+.choice:hover:not(:disabled){border-color:var(--moss);background:#fffbef;transform:translateX(3px)}
+.choice .key{flex:none;width:27px;height:27px;border-radius:7px;display:grid;place-items:center;background:#ebe1c5;font-weight:700;font-size:13px}
+.choice .txt{flex:1;line-height:1.3}
+.choice .mark{flex:none;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase}
+.choice:disabled{cursor:default}
+.choice.correct{border-color:var(--good);background:var(--good-bg)}
+.choice.correct .key{background:var(--good);color:#fff}
+.choice.correct .mark{color:var(--good)}
+.choice.wrong{border-color:var(--bad);background:var(--bad-bg)}
+.choice.wrong .key{background:var(--bad);color:#fff}
+.choice.wrong .mark{color:var(--bad)}
+.choice.dim{opacity:.5}
+
+.hintrow{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.btn,.btn-ghost{border-radius:8px;padding:9px 16px;cursor:pointer;font-weight:600;font-size:14px;transition:background .15s,transform .1s,border-color .15s}
+.btn{background:var(--moss);color:#f7f3e4;border:1.5px solid var(--moss-d)}
+.btn:hover{background:var(--moss-d)}
+.btn:active,.btn-ghost:active{transform:translateY(1px)}
+.btn-ghost{background:transparent;border:1.5px dashed #b9a670;color:var(--bark)}
+.btn-ghost:hover:not(:disabled){background:#f7eccb;border-style:solid}
+.btn-ghost:disabled{opacity:.5;cursor:default}
+.btn-ghost small{font-weight:400;color:var(--muted);margin-left:4px}
+.hint{display:flex;gap:8px;align-items:flex-start;background:#fbf0cb;border:1px dashed #cfae55;border-radius:8px;padding:8px 11px;font-size:13.5px;animation:rise .25s ease-out}
+.hint svg{flex:none;width:16px;height:16px;margin-top:2px}
+.feedback{background:var(--card);border:1px solid var(--line);border-left:5px solid;border-radius:8px;padding:10px 13px;animation:rise .3s ease-out}
+.feedback.ok{border-left-color:var(--good)}
+.feedback.miss{border-left-color:var(--bad)}
+.feedback h3{margin:0 0 3px;font-size:16px}
+.feedback.ok h3{color:var(--good)}.feedback.miss h3{color:var(--bad)}
+.feedback p{margin:0;font-size:13.5px;line-height:1.48}
+.feedback .pts{font-size:12px;color:var(--muted);margin-top:5px}
+@keyframes rise{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.actions{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.kbd{font-size:11.5px;color:var(--muted)}
+.kbd kbd{font:600 10.5px/1 system-ui,sans-serif;border:1px solid var(--line);border-bottom-width:2px;background:var(--card);border-radius:4px;padding:2px 5px}
+.foot{font-size:11.5px;color:var(--muted);text-align:center;padding:0 24px 14px}
+
+/* Results */
+.results{display:grid;grid-template-columns:300px minmax(0,1fr);gap:24px;align-items:start;animation:rise .35s ease-out}
+.summary{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:18px;text-align:center;box-shadow:0 8px 20px -12px rgba(60,45,20,.45)}
+.eyebrow{font-size:10.5px;letter-spacing:.15em;text-transform:uppercase;color:var(--muted)}
+.big{font-size:64px;line-height:1;margin:8px 0 2px;font-weight:600}
+.big span{font-size:28px;color:var(--muted)}
+.rank{font-family:Georgia,serif;font-style:italic;font-size:18px;color:var(--moss-d)}
+.summary p{font-size:13px;color:var(--muted);margin:8px 0 14px}
+.thumbs{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin-bottom:16px}
+.th{position:relative;line-height:0;border:2px solid;border-radius:4px;overflow:hidden}
+.th svg{width:100%;height:auto}
+.th.ok{border-color:var(--good)}.th.miss{border-color:var(--bad)}
+.th span{position:absolute;right:3px;bottom:3px;width:18px;height:18px;border-radius:50%;display:grid;place-items:center;font:700 11px/1 sans-serif;color:#fff}
+.th.ok span{background:var(--good)}.th.miss span{background:var(--bad)}
+.summary .btn{width:100%;padding:11px}
+.missed h2{margin:0 0 10px;font-size:21px}
+.missed .lede{margin:-4px 0 12px;font-size:13.5px;color:var(--muted)}
+.mcard{display:grid;grid-template-columns:120px minmax(0,1fr);gap:14px;background:var(--card);border:1px solid var(--line);border-left:4px solid var(--bad);border-radius:6px;padding:11px;margin-bottom:10px}
+.mcard .mt{line-height:0;border:1px solid #bdae89}
+.mcard .mt svg{width:100%;height:auto}
+.mcard h3{margin:2px 0 2px;font-size:16px}
+.mcard h3 i{font-weight:400;font-size:13px;color:var(--muted)}
+.mcard .q{font-size:12.5px;font-style:italic;color:var(--muted);margin:0 0 6px}
+.ans{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;margin-bottom:6px}
+.ans .yours s{color:var(--bad)}
+.ans .right b{color:var(--good)}
+.mcard p.ex{margin:0;font-size:13px;line-height:1.45}
+.clean{background:var(--good-bg);border:1px solid #b9d3ad;border-radius:6px;padding:16px;font-size:14px}
+
+@media (max-width:760px){
+  header.top{flex-wrap:wrap;gap:12px;padding:12px 16px}
+  .progress{order:3;flex-basis:100%}
+  .scorebox{margin-left:auto}
+  main{padding:14px 16px}
+  .quiz,.results{grid-template-columns:1fr}
+  .ask h2{font-size:18px}
+  .kbd{display:none}
+}
+@media (max-width:440px){
+  .notes li{grid-template-columns:22px 1fr}
+  .notes li .f{display:none}
+  .mcard{grid-template-columns:1fr}
+  .mcard .mt{max-width:200px}
+  .brand small{display:none}
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <div class="brand">
+      <svg viewBox="0 0 40 40" aria-hidden="true">
+        <circle cx="20" cy="20" r="19" fill="#4c6a3a"/>
+        <path d="M8 21 Q9 9 20 8 Q31 9 32 21 Q20 18 8 21Z" fill="#e9c766"/>
+        <circle cx="15" cy="14" r="1.6" fill="#fbf7ea"/><circle cx="23" cy="12" r="1.3" fill="#fbf7ea"/><circle cx="27" cy="17" r="1.1" fill="#fbf7ea"/>
+        <path d="M17 20 Q17 28 15.5 32 H24.5 Q23 28 23 20Z" fill="#f4ecd2"/>
+        <path d="M6 32 Q20 29 34 32" stroke="#2f4224" stroke-width="2" fill="none"/>
+      </svg>
+      <div><h1>Understory</h1><small>A field guide to the quiet woods</small></div>
+    </div>
+    <div class="progress">
+      <div class="lbl"><span id="plbl"></span><span id="ptally"></span></div>
+      <div class="steps" id="steps"></div>
+    </div>
+    <div class="scorebox">
+      <div class="stat" id="sScore"><b id="score">0</b><span>Points</span></div>
+      <div class="stat"><b id="correct">0/6</b><span>Correct</span></div>
+    </div>
+  </header>
+  <main id="view" aria-live="polite"></main>
+  <div class="foot">Every species, name and habitat in Understory is invented for this quiz.</div>
+</div>
+
+<script>
+(function(){
+"use strict";
+/* ---------- helpers ---------- */
+const R=seed=>{let s=seed;return()=>{s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}};
+const f=n=>(+n).toFixed(1);
+const pick=(r,a)=>a[Math.floor(r()*a.length)];
+function callout(x,y,lx,ly,l,c){
+  return `<g><line x1="${f(x)}" y1="${f(y)}" x2="${f(lx)}" y2="${f(ly)}" stroke="${c}" stroke-width="1" stroke-dasharray="2 2"/><circle cx="${f(x)}" cy="${f(y)}" r="2" fill="${c}"/><circle cx="${f(lx)}" cy="${f(ly)}" r="8.5" fill="#fbf7ea" stroke="#2a2a22"/><text x="${f(lx)}" y="${f(ly+3.6)}" text-anchor="middle" font-size="10" font-weight="700" fill="#2a2a22" font-family="Georgia,serif">${l}</text></g>`;
+}
+function scaleBar(c){
+  return `<g transform="translate(14,228)" font-family="Georgia,serif"><rect width="40" height="4" fill="${c}"/><rect x="20" width="20" height="4" fill="#fbf7ea" stroke="${c}" stroke-width=".8"/><text y="-4" font-size="8" fill="${c}">0 — 2 cm</text></g>`;
+}
+
+/* ---------- plates ---------- */
+function pLantern(p){
+  const r=R(11);
+  let s=`<defs><linearGradient id="${p}s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1e2a33"/><stop offset="1" stop-color="#3a4733"/></linearGradient><radialGradient id="${p}g"><stop offset="0" stop-color="#ffe6a0" stop-opacity=".75"/><stop offset="1" stop-color="#ffe6a0" stop-opacity="0"/></radialGradient><linearGradient id="${p}c" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f8e08e"/><stop offset="1" stop-color="#d6a443"/></linearGradient></defs><rect width="320" height="240" fill="url(#${p}s)"/>`;
+  for(let k=0;k<20;k++) s+=`<circle cx="${f(r()*320)}" cy="${f(r()*100)}" r="${f(.5+r()*1.1)}" fill="#eef2d2" opacity="${f(.2+r()*.5)}"/>`;
+  s+=`<path d="M0 140 Q40 112 85 132 T170 122 T250 132 T320 118 V240 H0Z" fill="#26301f"/><rect x="0" y="204" width="320" height="36" fill="#2f3b27"/>`;
+  s+=`<rect x="14" y="162" width="290" height="46" rx="23" fill="#ebe5d4"/><rect x="14" y="194" width="290" height="14" rx="7" fill="#d6cfbc"/>`;
+  for(let k=0;k<17;k++) s+=`<rect x="${f(34+r()*240)}" y="${f(168+r()*34)}" width="${f(6+r()*16)}" height="2.4" rx="1" fill="#3b3a33" opacity=".85"/>`;
+  s+=`<ellipse cx="292" cy="185" rx="12" ry="22" fill="#cfbf98" stroke="#9e8c6a"/><ellipse cx="292" cy="185" rx="7" ry="13" fill="none" stroke="#9e8c6a"/><ellipse cx="292" cy="185" rx="3" ry="5" fill="none" stroke="#9e8c6a"/>`;
+  for(let k=0;k<6;k++) s+=`<ellipse cx="${f(30+r()*250)}" cy="${f(163+r()*4)}" rx="${f(5+r()*6)}" ry="3" fill="#5c7a3c"/>`;
+  const M=[[78,166,20],[128,168,30],[178,165,17],[226,167,25]];
+  M.forEach(([x,y,z])=>{s+=`<circle cx="${x}" cy="${f(y-z*1.5)}" r="${f(z*2.4)}" fill="url(#${p}g)"/>`;});
+  M.forEach(([x,y,z])=>{
+    const top=y-z*1.15;
+    s+=`<path d="M${f(x-z*.24)} ${y} L${f(x-z*.15)} ${f(top)} L${f(x+z*.15)} ${f(top)} L${f(x+z*.24)} ${y}Z" fill="#f4ecd2"/>`;
+    let d=`M${f(x-z*.82)} ${f(top)}`;
+    for(let j=0;j<=8;j++){const xx=x-z*.82+j*(z*1.64/8);const yy=top+(j%2?z*.18:z*.44);d+=` L${f(xx)} ${f(yy)}`;}
+    d+=` L${f(x+z*.82)} ${f(top)}Z`;
+    s+=`<path d="${d}" fill="#fcf6e4" opacity=".9"/>`;
+    for(let j=0;j<4;j++){const xx=x-z*.6+j*z*.4;s+=`<circle cx="${f(xx)}" cy="${f(top+z*.2)}" r="${f(z*.06)}" fill="#c9bfa4"/>`;}
+    s+=`<path d="M${x-z} ${f(top+2)} Q${f(x-z*.95)} ${f(top-z*1.25)} ${x} ${f(top-z*1.3)} Q${f(x+z*.95)} ${f(top-z*1.25)} ${x+z} ${f(top+2)} Q${x} ${f(top-z*.1)} ${x-z} ${f(top+2)}Z" fill="url(#${p}c)"/>`;
+    s+=`<ellipse cx="${f(x-z*.3)}" cy="${f(top-z*.75)}" rx="${f(z*.28)}" ry="${f(z*.14)}" fill="#fff6cf" opacity=".55"/>`;
+  });
+  s+=callout(118,108,44,60,'A','#f3ecd4')+callout(146,146,160,72,'B','#f3ecd4')+callout(84,200,96,226,'C','#f3ecd4')+scaleBar('#e9e4d0');
+  return s;
+}
+function pBracket(p){
+  const r=R(23);
+  let s=`<defs><linearGradient id="${p}s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e4e9d7"/><stop offset="1" stop-color="#c3cfb2"/></linearGradient></defs><rect width="320" height="240" fill="url(#${p}s)"/>`;
+  s+=`<rect x="22" y="0" width="16" height="240" fill="#b6bfa3"/><rect x="256" y="0" width="26" height="240" fill="#b0b99c"/><rect x="300" y="0" width="11" height="240" fill="#bcc4a9"/>`;
+  s+=`<path d="M0 214 Q160 200 320 214 V240 H0Z" fill="#8c9a6c"/>`;
+  s+=`<path d="M98 0 H186 V226 Q196 236 204 240 H82 Q94 232 96 222Z" fill="#76604a"/>`;
+  for(let k=0;k<14;k++){const x=101+r()*82;s+=`<path d="M${f(x)} 0 Q${f(x+2+r()*3)} 120 ${f(x)} 236" stroke="#5c4937" stroke-width="${f(1+r()*1.2)}" fill="none" opacity=".6"/>`;}
+  const S=[[141,62,92,30],[141,112,112,40],[141,170,82,28]];
+  const cols=['#a4a59c','#76786f','#b8b7ad','#62645e','#8f9087'];
+  S.forEach(([cx,y,w,h])=>{
+    const arc=(ww,hh,c)=>`<path d="M${f(cx-ww)} ${y} A${f(ww)} ${f(hh)} 0 0 0 ${f(cx+ww)} ${y}Z" fill="${c}"/>`;
+    s+=`<ellipse cx="${cx}" cy="${y+h*.55+4}" rx="${w*.9}" ry="5" fill="#3c2f23" opacity=".25"/>`;
+    s+=arc(w,h,'#f2ebd7');
+    cols.forEach((c,k)=>{s+=arc(w-6-k*w*.165,h-4.5-k*h*.175,c);});
+    s+=`<line x1="${cx-w}" y1="${y}" x2="${cx+w}" y2="${y}" stroke="#4d3e31" stroke-width="2.2"/>`;
+  });
+  s+=callout(220,140,272,156,'A','#2a2a22')+callout(152,72,236,36,'B','#2a2a22')+callout(108,208,62,186,'C','#2a2a22')+scaleBar('#3d3a2e');
+  return s;
+}
+function pCoral(p){
+  const r=R(37);
+  let s=`<rect width="320" height="240" fill="#d6e0c8"/><path d="M0 0 H320 V62 Q240 54 160 64 T0 60Z" fill="#bccaa4"/>`;
+  s+=`<path d="M0 66 Q80 56 160 70 T320 64 V110 Q240 118 160 106 T0 110Z" fill="#93b6bb"/>`;
+  for(let k=0;k<7;k++){const x=r()*280,y=74+r()*28;s+=`<path d="M${f(x)} ${f(y)} q14 -3 28 0" stroke="#e8f3f2" stroke-width="1.2" fill="none" opacity=".7"/>`;}
+  s+=`<path d="M0 110 Q160 98 320 110 V240 H0Z" fill="#a9b98a"/><ellipse cx="160" cy="214" rx="168" ry="50" fill="#557636"/>`;
+  for(let k=0;k<150;k++){const a=r()*Math.PI*2,d=Math.sqrt(r());s+=`<circle cx="${f(160+Math.cos(a)*d*160)}" cy="${f(214+Math.sin(a)*d*44)}" r="${f(.8+r()*1.6)}" fill="${pick(r,['#6f9147','#446229','#7fa155'])}"/>`;}
+  const segs=[],tips=[];
+  function b(x,y,a,len,d,w){
+    const x2=x+Math.cos(a)*len,y2=y+Math.sin(a)*len;segs.push([x,y,x2,y2,w]);
+    if(d===0){tips.push([x2,y2]);return;}
+    const sp=.3+r()*.22;
+    b(x2,y2,a-sp,len*(.68+r()*.12),d-1,w*.72);
+    b(x2,y2,a+sp,len*(.68+r()*.12),d-1,w*.72);
+  }
+  [[118,198,26,4,7],[190,202,30,4,8.5],[252,208,18,3,5.5]].forEach(([x,y,l,d,w])=>b(x,y,-Math.PI/2+(r()-.5)*.2,l,d,w));
+  segs.forEach(([a,b2,c,d,w])=>{s+=`<line x1="${f(a)}" y1="${f(b2)}" x2="${f(c)}" y2="${f(d)}" stroke="#c4b399" stroke-width="${f(w+1.8)}" stroke-linecap="round"/>`;});
+  segs.forEach(([a,b2,c,d,w])=>{s+=`<line x1="${f(a)}" y1="${f(b2)}" x2="${f(c)}" y2="${f(d)}" stroke="#f1e6d3" stroke-width="${f(w)}" stroke-linecap="round"/>`;});
+  tips.forEach(([x,y])=>{s+=`<circle cx="${f(x)}" cy="${f(y)}" r="3.1" fill="#8b5aa6"/><circle cx="${f(x-.9)}" cy="${f(y-.9)}" r="1" fill="#c3a2d6"/>`;});
+  let top=tips[0];tips.forEach(t=>{if(t[1]<top[1])top=t;});
+  s+=callout(top[0],top[1],Math.min(top[0]+56,300),Math.max(top[1]-18,16),'A','#2a2a22')+callout(192,170,276,140,'B','#2a2a22')+callout(56,216,40,172,'C','#2a2a22')+scaleBar('#22301a');
+  return s;
+}
+function pPuff(p){
+  const r=R(41);
+  let s=`<defs><radialGradient id="${p}b" cx=".38" cy=".32" r=".75"><stop offset="0" stop-color="#fffaee"/><stop offset=".6" stop-color="#e7dbba"/><stop offset="1" stop-color="#b9a780"/></radialGradient></defs><rect width="320" height="240" fill="#e8ddc3"/>`;
+  [[30,14],[90,10],[270,18],[300,9]].forEach(([x,w])=>{s+=`<rect x="${x}" y="0" width="${w}" height="150" fill="#cdbd9b"/>`;});
+  s+=`<path d="M0 150 Q160 138 320 150 V240 H0Z" fill="#b28f60"/>`;
+  for(let k=0;k<130;k++){const x=r()*320,y=148+r()*92,l=12+r()*16,a=r()*Math.PI;s+=`<line x1="${f(x)}" y1="${f(y)}" x2="${f(x+Math.cos(a)*l)}" y2="${f(y+Math.sin(a)*l*.5)}" stroke="${pick(r,['#7e5f37','#9c7b4a','#c4a36c'])}" stroke-width="1.2" stroke-linecap="round"/>`;}
+  [[96,190,24,0],[168,182,34,1],[236,196,19,0]].forEach(([x,y,z,sp])=>{
+    s+=`<ellipse cx="${x}" cy="${f(y+z*.8)}" rx="${z}" ry="${f(z*.25)}" fill="#5b4426" opacity=".35"/>`;
+    s+=`<ellipse cx="${x}" cy="${y}" rx="${z}" ry="${f(z*.88)}" fill="url(#${p}b)" stroke="#a8956b" stroke-width=".8"/>`;
+    s+=`<path d="M${f(x-z*.6)} ${f(y+z*.6)} q${f(z*.3)} ${f(z*.12)} ${f(z*.6)} 0 t${f(z*.6)} 0" stroke="#a8956b" fill="none" stroke-width=".8"/>`;
+    for(let k=0;k<12;k++){const a=r()*Math.PI*2,d=Math.sqrt(r())*.75;s+=`<circle cx="${f(x+Math.cos(a)*d*z)}" cy="${f(y+Math.sin(a)*d*z*.85)}" r=".8" fill="#a3916a"/>`;}
+    if(sp){
+      const cy=y-z*.8;let pts=[];
+      for(let j=0;j<12;j++){const a=-Math.PI/2+j*Math.PI/6,rad=j%2?z*.14:z*.42;pts.push(f(x+Math.cos(a)*rad)+','+f(cy+Math.sin(a)*rad*.55));}
+      s+=`<polygon points="${pts.join(' ')}" fill="#5a4229" stroke="#f3ead2" stroke-width="1"/>`;
+      for(let k=0;k<9;k++) s+=`<circle cx="${f(x-8+r()*22+k*1.5)}" cy="${f(cy-8-k*6)}" r="${f(3+r()*5+k*.4)}" fill="#8c6d45" opacity="${f(.12+r()*.2)}"/>`;
+    }
+  });
+  s+=callout(176,155,232,118,'A','#2a2a22')+callout(180,208,214,232,'B','#2a2a22')+callout(46,200,64,166,'C','#2a2a22')+scaleBar('#3d2f1e');
+  return s;
+}
+function pCup(p){
+  const r=R(53);
+  let s=`<defs><linearGradient id="${p}s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3d3532"/><stop offset="1" stop-color="#211c1a"/></linearGradient><linearGradient id="${p}o" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f08a3c"/><stop offset="1" stop-color="#b24b1c"/></linearGradient></defs><rect width="320" height="240" fill="url(#${p}s)"/>`;
+  [[40,8],[110,12],[290,10]].forEach(([x,w])=>{s+=`<rect x="${x}" y="0" width="${w}" height="140" fill="#18120f" opacity=".8"/>`;});
+  s+=`<path d="M0 140 Q160 128 320 140 V240 H0Z" fill="#2b2522"/>`;
+  for(let k=0;k<170;k++) s+=`<circle cx="${f(r()*320)}" cy="${f(138+r()*102)}" r="${f(.5+r()*1.3)}" fill="${pick(r,['#6a625c','#8d847b','#4a423e'])}"/>`;
+  s+=`<g transform="rotate(-8 235 150)"><rect x="168" y="140" width="150" height="16" rx="8" fill="#141110"/>`;
+  for(let k=0;k<9;k++) s+=`<path d="M${180+k*15} 142 l4 6 l-3 6" stroke="#3b2f28" fill="none"/>`;
+  s+=`</g>`;
+  [[36,206],[62,226],[292,214]].forEach(([x,y])=>{s+=`<path d="M${x} ${y} q-4 -7 -1 -12 M${x} ${y} q4 -6 2 -11" stroke="#7aa250" stroke-width="1.6" fill="none" stroke-linecap="round"/>`;});
+  const C=[[92,182,26],[160,172,36],[232,192,22],[128,212,16]].sort((a,b)=>a[1]-b[1]);
+  C.forEach(([x,y,z])=>{
+    s+=`<ellipse cx="${x}" cy="${f(y+z*.88)}" rx="${f(z*.8)}" ry="${f(z*.18)}" fill="#000" opacity=".4"/>`;
+    s+=`<path d="M${x-z} ${y} Q${f(x-z*.92)} ${f(y+z*.85)} ${x} ${f(y+z*.9)} Q${f(x+z*.92)} ${f(y+z*.85)} ${x+z} ${y}Z" fill="url(#${p}o)"/>`;
+    s+=`<ellipse cx="${x}" cy="${y}" rx="${z}" ry="${f(z*.34)}" fill="#f6a457"/><ellipse cx="${x}" cy="${y+1}" rx="${f(z*.84)}" ry="${f(z*.26)}" fill="#e47a32"/><ellipse cx="${f(x-z*.25)}" cy="${f(y-z*.04)}" rx="${f(z*.3)}" ry="${f(z*.07)}" fill="#f7b073" opacity=".7"/>`;
+    const n=Math.round(z/4);
+    for(let j=0;j<n;j++){const a=.15+j*(Math.PI-.3)/(n-1)+(r()-.5)*.15;const px=x+Math.cos(a)*z*.98,py=y+Math.sin(a)*z*.34;
+      s+=`<ellipse cx="${f(px)}" cy="${f(py-1)}" rx="1.9" ry="2.3" fill="#e2f2f5" opacity=".92"/><circle cx="${f(px-.6)}" cy="${f(py-1.8)}" r=".6" fill="#fff"/>`;}
+    if(z>30) s+=`<path d="M${f(x+z*.62)} ${f(y+z*.27)} q1 5 0 10" stroke="#e2f2f5" stroke-width="1.2" opacity=".7" fill="none"/><ellipse cx="${f(x+z*.62)}" cy="${f(y+z*.27+12)}" rx="2.2" ry="2.8" fill="#e2f2f5" opacity=".9"/>`;
+  });
+  s+=callout(178,183,226,104,'A','#efe5d6')+callout(150,200,60,124,'B','#efe5d6')+callout(270,224,298,192,'C','#efe5d6')+scaleBar('#d8cfc2');
+  return s;
+}
+function pParasol(p){
+  const r=R(67);
+  let s=`<defs><linearGradient id="${p}s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ebf0dc"/><stop offset="1" stop-color="#d0dab8"/></linearGradient></defs><rect width="320" height="240" fill="url(#${p}s)"/>`;
+  s+=`<path d="M0 120 Q30 92 60 112 Q90 84 130 108 Q170 88 210 110 Q250 86 290 106 Q310 96 320 104 V160 H0Z" fill="#b5c497"/>`;
+  s+=`<path d="M0 170 Q160 158 320 170 V240 H0Z" fill="#8fa863"/>`;
+  const grass=()=>{let g='';for(let k=0;k<45;k++){const x=r()*320,y=176+r()*64,h=8+r()*18,l=-4+r()*8;g+=`<path d="M${f(x)} ${f(y)} Q${f(x+l*.3)} ${f(y-h*.6)} ${f(x+l)} ${f(y-h)}" stroke="${pick(r,['#6d8b45','#87a35a','#5a7838'])}" stroke-width="1.3" fill="none"/>`;}return g;};
+  s+=grass();
+  s+=`<path d="M126 176 Q196 172 222 104" fill="none" stroke="#2a2a22" stroke-width="1" stroke-dasharray="3 3"/><line x1="113" y1="176" x2="128" y2="176" stroke="#2a2a22" stroke-width="1.4"/>`;
+  s+=`<ellipse cx="120" cy="215" rx="12" ry="7" fill="#e8dbbe" stroke="#c8b48e"/>`;
+  s+=`<path d="M112 214 Q115 160 116.5 96 H123.5 Q125 160 128 214Z" fill="#efe4cc" stroke="#c8b48e"/>`;
+  for(let k=0;k<7;k++){const y=140+k*10;s+=`<path d="M116 ${y} l4 2.5 l4 -2.5" stroke="#b89a6c" fill="none" stroke-width="1.1"/>`;}
+  s+=`<ellipse cx="120" cy="131" rx="13.5" ry="4.2" fill="#e4d9c0" stroke="#a8987a"/><ellipse cx="120" cy="127.5" rx="12" ry="3.5" fill="#f8f1df" stroke="#a8987a"/>`;
+  s+=`<path d="M48 96 Q120 112 192 96 Q120 100 48 96Z" fill="#f4eddd" stroke="#c9b892"/>`;
+  for(let k=0;k<12;k++){const x=56+k*11.6;s+=`<line x1="${f(x)}" y1="${f(97+Math.sin((x-48)/144*Math.PI)*3)}" x2="${f(120+(x-120)*.15)}" y2="103" stroke="#d8ccb0" stroke-width=".6"/>`;}
+  s+=`<path d="M44 96 Q62 60 120 48 Q178 60 196 96 Q120 86 44 96Z" fill="#dcc8a2" stroke="#a88a62"/>`;
+  s+=`<ellipse cx="120" cy="52" rx="15" ry="7" fill="#6e4e33"/>`;
+  [[62,38,5],[70,52,7],[78,62,9],[87,70,11]].forEach(([y,hw,n])=>{for(let j=0;j<n;j++){const x=120-hw+j*(2*hw/(n-1))+(r()-.5)*3;s+=`<path d="M${f(x-3.4)} ${y} Q${f(x)} ${y+3.6} ${f(x+3.4)} ${y} Q${f(x)} ${y+1.2} ${f(x-3.4)} ${y}Z" fill="#86603f"/>`;}});
+  s+=`<circle cx="252" cy="72" r="38" fill="#fbf7ea" stroke="#2a2a22" stroke-width="1.2"/><circle cx="252" cy="70" r="20" fill="#efe4cc" stroke="#b8a27b" stroke-width="2"/><circle cx="252" cy="70" r="10" fill="#cdbb95" stroke="#a88f68"/>`;
+  for(let k=0;k<10;k++){const a=k*Math.PI/5;s+=`<line x1="${f(252+Math.cos(a)*11)}" y1="${f(70+Math.sin(a)*11)}" x2="${f(252+Math.cos(a)*18)}" y2="${f(70+Math.sin(a)*18)}" stroke="#d7c8a6" stroke-width=".7"/>`;}
+  s+=`<text x="252" y="101" text-anchor="middle" font-size="8" font-style="italic" font-family="Georgia,serif" fill="#2a2a22">stem section</text>`;
+  s+=grass();
+  s+=callout(133,129,170,148,'A','#2a2a22')+callout(150,66,190,30,'B','#2a2a22')+callout(270,52,294,26,'C','#2a2a22')+scaleBar('#22301a');
+  return s;
+}
+
+/* ---------- questions ---------- */
+const Q=[
+ {plate:pLantern,type:'Identify',species:'Lanternwick Cap',latin:'Lucerna velata',
+  prompt:'A small cluster glows faintly at dusk along a fallen birch log. Which species is shown on this plate?',
+  clues:[['A','Cap','Domed, pale gold, softly luminous after sunset'],['B','Veil','Lacy white skirt hanging from the cap rim'],['C','Substrate','Fallen, softening birch wood']],
+  habitat:'Damp hollows · late autumn',
+  choices:['Lanternwick Cap','Birchlight Bell','Ember Hood','Gilded Mooncap'],answer:0,
+  hint:'Several glowing species share these woods. Only one keeps a lacy veil hanging from its cap edge.',
+  explain:'Lanternwick Cap pairs a faint golden glow with a lace-like veil that stays attached to the rim. Birchlight Bell also favors birch but has a narrow bell cap and no veil; Ember Hood glows reddish on conifer stumps; Gilded Mooncap is gold but never glows.'},
+ {plate:pBracket,type:'Distinguish',species:'Ashen Bracket',latin:'Stratoporus cinereus',
+  prompt:'This shelf is an Ashen Bracket. Its look-alike, the Tinderwing, grows on the same trees in the same tiers. Which feature tells them apart?',
+  clues:[['A','Margin','Thick cream-white rim on every shelf'],['B','Upper surface','Zoned in bands of ash and slate gray'],['C','Host','Standing dead oak, several tiers high']],
+  habitat:'Open oak woods · year-round',
+  choices:['The cream-white growing margin','Gray concentric banding','Shelves stacked in tiers','Growth on standing dead oak'],answer:0,
+  hint:'Tinderwing is also gray-banded and tiered on oak. Look at the very edge of each shelf.',
+  explain:'Both brackets form gray-banded tiers on dead oak, so those features can’t separate them. The edge is the giveaway: Ashen Bracket’s actively growing margin is cream-white, while Tinderwing’s is rust orange. Brackets add a new band at that margin each growing season.'},
+ {plate:pCoral,type:'Habitat',species:'Mossgrave Coral',latin:'Corallium vadosum',
+  prompt:'Mossgrave Coral is shown in its typical surroundings. Where would you most expect to come across it?',
+  clues:[['A','Tips','Blunt branch tips tinted violet'],['B','Branches','Pale and many-forked, rising from a single base'],['C','Base','Buried deep in thick, wet moss']],
+  habitat:'Early summer · after heavy rain',
+  choices:['Thick moss beds on shaded stream banks','Dry needle litter on sunny pine ridges','Freshly burned clearings','The bark of living beech trunks'],answer:0,
+  hint:'Its base is always buried in something that stays wet. What on the plate keeps it damp?',
+  explain:'Mossgrave Coral rises from saturated moss along shaded streams — the moss holds water against its base. In field guides, the setting drawn on a plate is often as much a clue as the specimen’s shape.'},
+ {plate:pPuff,type:'Identify',species:'Thimble Puffkin',latin:'Lycoperdella stellata',
+  prompt:'Round, papery fruiting bodies sit in pine needle litter. One has split open at the top. Name the specimen.',
+  clues:[['A','Crown','Opens in a small six-point star at the very top'],['B','Outer skin','Stays smooth and intact around the base'],['C','Ground','Deep pine needle litter']],
+  habitat:'Pine stands · late summer',
+  choices:['Earthstar Pip','Thimble Puffkin','Pebble Smokeball','Needlebed Drum'],answer:1,
+  hint:'Where does the split happen? One look-alike peels open at the base, another opens through a single round pore.',
+  explain:'Thimble Puffkin opens with a star-shaped split at its crown and puffs spores like smoke when raindrops strike it. Earthstar Pip’s outer skin peels back into rays at the base; Pebble Smokeball vents through one round pore; Needlebed Drum stays sealed until it crumbles.'},
+ {plate:pCup,type:'Name origin',species:'Weeping Sallowcup',latin:'Pyropeziza lacrimans',
+  prompt:'Bright cups cluster on ash the season after a ground fire. What does the “weeping” in Weeping Sallowcup describe?',
+  clues:[['A','Rim','Beaded with clear droplets on cool mornings'],['B','Cup','Shallow, orange, smooth inside'],['C','Ground','Charred soil and ash after a fire']],
+  habitat:'Burn scars · spring',
+  choices:['Clear droplets beading along the cup rim','Cup edges that droop downward with age','Dark streaks running down the outer wall','Spores drifting off in damp air'],answer:0,
+  hint:'Check label A on the plate — the name describes something you can see there.',
+  explain:'The cups exude clear droplets along the rim, especially on cool mornings, so they appear to weep. “Sallow” is an old word for a yellowish tint, nodding to their glow against dark ash. Fire-ground fungi often appear in the first seasons after a burn, then fade as plants return.'},
+ {plate:pParasol,type:'Confirm',species:'Hollowstem Parasol',latin:'Macrolepis cava',
+  prompt:'A tall, scaly parasol stands at the forest edge. Which pair of features confirms Hollowstem Parasol rather than the similar Meadow Shagcap?',
+  clues:[['A','Ring','Double-edged ring that slides along the stem'],['B','Cap','Brown scales on cream, dark central bump'],['C','Stem section','Hollow core when seen in cross-section']],
+  habitat:'Grassy clearings · early autumn',
+  choices:['Sliding double ring and a hollow stem','Scaly cap and grassy habitat','Great height and pale gills','Dark central bump and brown scales'],answer:0,
+  hint:'Meadow Shagcap is also tall, scaly and fond of grassland. Focus on the stem.',
+  explain:'Meadow Shagcap shares the scaly cap, central bump, height and grassy setting. Its ring, however, is fixed in place and its stem is solid. A freely sliding ring plus a hollow core is the Hollowstem Parasol’s signature — which is why the plate includes a cross-section.'}
+];
+const N=Q.length, PTS=100, HINT_PTS=60;
+
+/* ---------- state ---------- */
+const state={i:0,answers:[],hints:[],orders:[]};
+let lastScore=0;
+function shuffle(a){a=a.slice();for(let k=a.length-1;k>0;k--){const j=Math.floor(Math.random()*(k+1));[a[k],a[j]]=[a[j],a[k]];}return a;}
+function start(){
+  state.i=0;state.answers=[];state.hints=[];
+  state.orders=Q.map(q=>shuffle(q.choices.map((_,k)=>k)));
+  render();
+  const h=document.querySelector('#view h2');if(h)h.focus({preventScroll:true});
+}
+const score=()=>state.answers.reduce((s,a)=>s+(a&&a.correct?(a.hint?HINT_PTS:PTS):0),0);
+const nCorrect=()=>state.answers.filter(a=>a&&a.correct).length;
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const svg=(q,p)=>`<svg viewBox="0 0 320 240" role="img" aria-label="Field illustration">${q.plate(p)}</svg>`;
+
+const view=document.getElementById('view');
+
+function renderHeader(){
+  const done=state.i>=N;
+  document.getElementById('steps').innerHTML=Q.map((_,k)=>{
+    const a=state.answers[k];let c='step';
+    if(a)c+=a.correct?' ok':' miss';else if(k===state.i&&!done)c+=' cur';
+    if(state.hints[k])c+=' hinted';
+    return `<div class="${c}" title="Plate ${k+1}${a?(a.correct?' — correct':' — missed'):''}"></div>`;
+  }).join('');
+  const answered=state.answers.filter(Boolean).length,ok=nCorrect();
+  document.getElementById('plbl').innerHTML=done?'<b>Survey complete</b>':`<b>Plate ${state.i+1}</b> of ${N}`;
+  document.getElementById('ptally').textContent=`${ok} correct · ${answered-ok} missed`;
+  const sc=score();
+  document.getElementById('score').textContent=sc;
+  document.getElementById('correct').textContent=`${ok}/${N}`;
+  if(sc>lastScore){const b=document.getElementById('sScore');b.classList.remove('bump');void b.offsetWidth;b.classList.add('bump');}
+  lastScore=sc;
+}
+
+function renderQuestion(){
+  const k=state.i,q=Q[k],a=state.answers[k],order=state.orders[k],hint=!!state.hints[k];
+  const L='ABCD';
+  const choices=order.map((ci,pos)=>{
+    let cls='choice',mark='';
+    if(a){
+      if(ci===q.answer){cls+=' correct';mark='✓ Field match';}
+      else if(ci===a.choice){cls+=' wrong';mark='✗ Your pick';}
+      else cls+=' dim';
+    }
+    return `<button class="${cls}" data-choice="${ci}" ${a?'disabled':''}><span class="key">${L[pos]}</span><span class="txt">${esc(q.choices[ci])}</span><span class="mark">${mark}</span></button>`;
+  }).join('');
+  const leaf=`<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 14 C2 6 7 2 14 2 C14 9 10 14 2 14Z" fill="#c99a2e"/><path d="M2 14 L10 6" stroke="#fbf0cb" stroke-width="1.2"/></svg>`;
+  let hintHtml='';
+  if(hint) hintHtml=`<div class="hint" role="note">${leaf}<span><b>Field hint:</b> ${esc(q.hint)}</span></div>`;
+  else if(!a) hintHtml=`<div class="hintrow"><button class="btn-ghost" data-act="hint">Show a field hint<small>(correct answer worth ${HINT_PTS} instead of ${PTS})</small></button></div>`;
+  let fb='';
+  if(a){
+    const pts=a.correct?(a.hint?HINT_PTS:PTS):0;
+    fb=`<div class="feedback ${a.correct?'ok':'miss'}"><h3>${a.correct?'Correct — well spotted':'Not quite — the field guide says: '+esc(q.choices[q.answer])}</h3><p>${esc(q.explain)}</p><div class="pts">+${pts} points${a.hint?' · hint used':''}</div></div>
+    <div class="actions"><span class="kbd"><kbd>Enter</kbd> to continue</span><button class="btn" data-act="next">${k===N-1?'See field results →':'Next specimen →'}</button></div>`;
+  } else {
+    fb=`<div class="actions"><span class="kbd">Press <kbd>1</kbd>–<kbd>4</kbd> to answer · <kbd>H</kbd> for a hint</span></div>`;
+  }
+  const name=a?`<div class="plate-name">${esc(q.species)}<i>${esc(q.latin)}</i></div>`:`<div class="plate-name unk">Specimen under study</div>`;
+  view.innerHTML=`<div class="quiz">
+    <section class="plate" aria-label="Specimen plate">
+      <div class="plate-head"><span class="plate-no">Plate ${pad(k+1)} / ${pad(N)}</span>${name}</div>
+      <div class="fig">${svg(q,'q'+k)}${a?`<div class="stamp ${a.correct?'ok':'miss'}">${a.correct?'Identified':'Missed'}</div>`:''}</div>
+      <ul class="notes">${q.clues.map(c=>`<li><span class="k">${c[0]}</span><span class="f">${esc(c[1])}</span><span>${esc(c[2])}</span></li>`).join('')}</ul>
+      <div class="habitat"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1 L13 9 H10 L14 15 H2 L6 9 H3Z" fill="#4c6a3a"/></svg><span>${esc(q.habitat)}</span></div>
+    </section>
+    <section class="ask">
+      <span class="chip">${esc(q.type)}</span>
+      <h2 tabindex="-1">${esc(q.prompt)}</h2>
+      <div class="choices" role="group" aria-label="Answer choices">${choices}</div>
+      ${hintHtml}
+      ${fb}
+    </section>
+  </div>`;
+}
+
+function renderResults(){
+  const ok=nCorrect(),sc=score(),hints=state.hints.filter(Boolean).length;
+  const rank=ok===6?'Canopy Naturalist':ok>=4?'Trail Naturalist':ok>=2?'Leaf-litter Apprentice':'Seedling Surveyor';
+  const missed=Q.map((q,k)=>({q,k,a:state.answers[k]})).filter(x=>!x.a.correct);
+  const thumbs=Q.map((q,k)=>{const c=state.answers[k].correct;return `<div class="th ${c?'ok':'miss'}" title="${esc(q.species)}">${svg(q,'t'+k)}<span>${c?'✓':'✗'}</span></div>`;}).join('');
+  const list=missed.length?missed.map(({q,k,a})=>`<article class="mcard">
+      <div class="mt">${svg(q,'m'+k)}</div>
+      <div>
+        <div class="plate-no">Plate ${pad(k+1)} · ${esc(q.type)}${state.hints[k]?' · hint used':''}</div>
+        <h3>${esc(q.species)} <i>${esc(q.latin)}</i></h3>
+        <p class="q">${esc(q.prompt)}</p>
+        <div class="ans"><span class="yours">Your answer: <s>${esc(q.choices[a.choice])}</s></span><span class="right">Field guide: <b>${esc(q.choices[q.answer])}</b></span></div>
+        <p class="ex">${esc(q.explain)}</p>
+      </div></article>`).join('')
+    :`<div class="clean"><b>A clean survey.</b> Every specimen was matched to its plate — the margins, veils and stems all read correctly.</div>`;
+  view.innerHTML=`<div class="results">
+    <section class="summary">
+      <div class="eyebrow">Field survey complete</div>
+      <div class="big">${ok}<span>/${N}</span></div>
+      <div class="rank">${rank}</div>
+      <p>${sc} of ${N*PTS} points · ${hints} hint${hints===1?'':'s'} used</p>
+      <div class="thumbs">${thumbs}</div>
+      <button class="btn" data-act="replay">↻ Walk the trail again</button>
+    </section>
+    <section class="missed">
+      <h2 tabindex="-1">${missed.length?`Missed specimens (${missed.length})`:'Nothing missed'}</h2>
+      ${missed.length?`<p class="lede">Review the plates you misread. Replaying reshuffles the answer order.</p>`:''}
+      ${list}
+    </section>
+  </div>`;
+}
+
+function render(){renderHeader();if(state.i>=N)renderResults();else renderQuestion();}
+
+function choose(ci){
+  const k=state.i;if(k>=N||state.answers[k])return;
+  state.answers[k]={choice:ci,correct:ci===Q[k].answer,hint:!!state.hints[k]};
+  render();
+  const n=view.querySelector('[data-act="next"]');if(n)n.focus({preventScroll:true});
+}
+function showHint(){
+  const k=state.i;if(k>=N||state.answers[k]||state.hints[k])return;
+  state.hints[k]=true;render();
+  const c=view.querySelector('.choice');if(c)c.focus({preventScroll:true});
+}
+function next(){
+  if(state.i>=N||!state.answers[state.i])return;
+  state.i++;render();
+  window.scrollTo({top:0});
+  const h=view.querySelector('h2');if(h)h.focus({preventScroll:true});
+}
+
+view.addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b||b.disabled)return;
+  if(b.dataset.choice!==undefined)choose(+b.dataset.choice);
+  else if(b.dataset.act==='hint')showHint();
+  else if(b.dataset.act==='next')next();
+  else if(b.dataset.act==='replay')start();
+});
+document.addEventListener('keydown',e=>{
+  if(e.metaKey||e.ctrlKey||e.altKey)return;
+  if(state.i>=N)return;
+  const key=e.key.toLowerCase();
+  const onButton=e.target&&e.target.tagName==='BUTTON';
+  const pos='1234'.indexOf(key)>=0?'1234'.indexOf(key):'abcd'.indexOf(key);
+  if(pos>=0&&!state.answers[state.i]){e.preventDefault();choose(state.orders[state.i][pos]);}
+  else if(key==='h'){showHint();}
+  else if((key==='enter'&&!onButton)||key==='n'){if(state.answers[state.i]){e.preventDefault();next();}}
+});
+
+start();
+})();
+</script>
+</body>
+</html>

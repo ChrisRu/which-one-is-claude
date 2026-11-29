@@ -1,0 +1,688 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>Understory — Woodland fungi quiz</title>
+<style>
+  :root {
+    --paper: #f6f4eb;
+    --card: #fdfcf6;
+    --ink: #233c30;
+    --muted: #586459;
+    --green: #294c39;
+    --line: #dcded0;
+    --amber: #d7a24f;
+    --serif: Georgia, 'Times New Roman', serif;
+    --sans: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  }
+
+  * { box-sizing: border-box; }
+  body { margin: 0; color: var(--ink); background: var(--paper); font: 15px/1.5 var(--sans); }
+  button, input { font: inherit; }
+  button { cursor: pointer; }
+  button:focus-visible, summary:focus-visible { outline: 2px solid #537d60; outline-offset: 4px; }
+  [hidden] { display: none !important; }
+  .wrap { width: min(924px, calc(100% - 64px)); margin-inline: auto; }
+  .masthead { border-bottom: 1px solid var(--line); }
+  .masthead .wrap { min-height: 64px; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+  .brand { display: flex; align-items: center; gap: 10px; font: bold 27px/1 var(--serif); letter-spacing: -.045em; }
+  .brand-mark { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: var(--green); }
+  .sprig { position: relative; display: block; width: 1px; height: 17px; background: #f3e8be; transform: rotate(22deg); }
+  .sprig::before, .sprig::after { content: ''; position: absolute; width: 7px; height: 9px; background: #f3e8be; }
+  .sprig::before { top: 0; left: 1px; border-radius: 8px 1px 8px 1px; }
+  .sprig::after { top: 5px; right: 1px; border-radius: 1px 8px 1px 8px; }
+  .eyebrow { font-size: 10px; line-height: 1.35; font-weight: 750; letter-spacing: .16em; text-transform: uppercase; }
+  .masthead .eyebrow { color: var(--muted); text-align: right; }
+  .intro { display: flex; align-items: end; justify-content: space-between; gap: 24px; margin-block: 26px 22px; }
+  h1, h2, h3, p { margin: 0; }
+  h1 { font: normal clamp(36px, 5vw, 51px)/1 var(--serif); letter-spacing: -.057em; }
+  .intro p { margin-top: 9px; color: var(--muted); font-size: 14px; }
+  .stats { min-width: 196px; padding-bottom: 2px; }
+  .stat-labels { display: flex; justify-content: space-between; gap: 16px; margin-bottom: 8px; }
+  .stat-labels span:last-child { letter-spacing: .07em; }
+  .steps { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; margin: 0; padding: 0; list-style: none; }
+  .steps li { height: 5px; border-radius: 4px; background: #dcded0; }
+  .steps .current { background: var(--green); }
+  .steps .correct { background: #75977b; }
+  .steps .missed { background: #bd7c53; }
+
+  .quiz-card {
+    display: grid;
+    grid-template-columns: minmax(0, .94fr) minmax(0, 1.06fr);
+    background: var(--card);
+    border: 1px solid #d6dacb;
+    border-radius: 18px;
+    overflow: hidden;
+    box-shadow: 0 9px 28px #243c3010;
+  }
+
+  .plate { position: relative; min-width: 0; margin: 0; display: flex; flex-direction: column; background: #e9ecd9; border-right: 1px solid #d5dac6; }
+  .plate-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 21px 22px 0; }
+  .plate-header .eyebrow { display: inline-flex; align-items: center; gap: 8px; }
+  .plate-header .eyebrow::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: #9f692b; }
+  .plate-index { font: italic 14px var(--serif); color: #51614f; }
+  .art { flex: 1; display: grid; align-items: center; min-width: 0; }
+  canvas { display: block; width: 100%; height: auto; }
+  figcaption { display: flex; align-items: center; gap: 11px; margin-inline: 22px; border-top: 1px solid #c9d1ba; padding-block: 13px 15px; }
+  figcaption .eyebrow { color: #505f4e; }
+  figcaption span:last-child { font: italic 15px var(--serif); }
+
+  .question { min-width: 0; padding: 24px 26px 22px; }
+  .question > .eyebrow { color: #775225; margin-bottom: 7px; }
+  h2 { font: normal clamp(26px, 3.15vw, 35px)/1.08 var(--serif); letter-spacing: -.039em; }
+  h2:focus { outline: none; }
+  .clue { color: var(--muted); margin-top: 8px; font-size: 13px; max-width: 46ch; }
+  fieldset { padding: 0; margin: 17px 0 0; border: 0; min-width: 0; display: grid; gap: 7px; }
+  .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
+  .option { position: relative; display: block; }
+  .choice {
+    min-height: 42px;
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    padding: 6px 10px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    color: var(--ink);
+    font-size: 13px;
+    font-weight: 650;
+    background: #fbfaf3;
+  }
+  input:not(:disabled) + .choice { cursor: pointer; }
+  input:not(:disabled) + .choice:hover { border-color: #839d85; background: #f0f3e8; }
+  input:focus-visible + .choice { outline: 2px solid #537d60; outline-offset: 2px; }
+  input:checked + .choice { border-color: #5e8266; background: #eaf1e4; }
+  .letter { display: grid; place-items: center; flex: 0 0 24px; height: 24px; border-radius: 5px; background: #eceee2; color: #455b4d; font-size: 11px; font-weight: 750; }
+  input:checked + .choice .letter, .choice.is-correct .letter { background: var(--green); color: white; }
+  .choice.is-correct { background: #eaf2e4; border-color: #7f9c80; }
+  .choice.is-wrong { background: #f7eae2; border-color: #c18b73; }
+  .choice.is-wrong .letter { background: #8a4933; color: white; }
+  .choice .tag { margin-left: auto; font-size: 11px; text-align: right; }
+  .is-wrong .tag { color: #813c29; }
+  .actions { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 16px; }
+  .actions.answered { justify-content: flex-end; }
+  .hint-button { padding: 6px 0; border: 0; background: transparent; color: var(--green); font-size: 12px; font-weight: 700; display: inline-flex; align-items: center; gap: 7px; }
+  .hint-button:hover { text-decoration: underline; text-underline-offset: 3px; }
+  .hint-icon { display: grid; place-items: center; width: 17px; height: 17px; border: 1px solid #879485; border-radius: 50%; font-size: 11px; }
+  .primary { min-height: 40px; padding: 8px 14px; border: 1px solid var(--green); border-radius: 7px; background: var(--green); color: #fffdf4; font-size: 12px; font-weight: 720; }
+  .primary:hover:not(:disabled) { background: #1c3d2a; }
+  .primary:disabled { cursor: default; color: #596658; background: #e7eadf; border-color: #e0e4d8; }
+  .arrow { margin-left: 8px; font-size: 14px; }
+  .note { border-radius: 7px; margin-top: 11px; padding: 8px 10px; font-size: 12px; color: #3e5745; background: #edf1e5; }
+  .note.hint { background: #f4edd9; color: #62491e; }
+  .note.incorrect { background: #f6ebe2; color: #683d2b; }
+  .footer { padding-block: 15px 20px; color: var(--muted); font-size: 11px; }
+  .footer::before { content: '✦'; margin-right: 7px; color: #976a32; }
+
+  .results { grid-template-columns: minmax(0, .75fr) minmax(0, 1.25fr); }
+  .result-score { background: #e9ecd9; padding: 32px 26px; border-right: 1px solid #d5dac6; display: flex; flex-direction: column; align-items: flex-start; }
+  .big-score { margin: 13px 0 5px; font: 76px/.95 var(--serif); letter-spacing: -.08em; }
+  .big-score span { font-size: 37px; color: #546754; letter-spacing: -.07em; }
+  .result-score p { color: #4d6150; max-width: 26ch; font-size: 13px; }
+  .result-score .primary { margin-top: 22px; }
+  .review { padding: 27px; min-width: 0; }
+  .review h2 { margin-bottom: 14px; }
+  .review > p { color: var(--muted); font-size: 14px; }
+  details { border-top: 1px solid var(--line); padding: 10px 0; }
+  details:last-child { border-bottom: 1px solid var(--line); }
+  summary { cursor: pointer; color: var(--ink); font-size: 13px; font-weight: 680; }
+  .review-number { font-weight: 500; font-variant-numeric: tabular-nums; color: var(--muted); margin-right: 6px; }
+  .review-note { padding: 5px 0 0 16px; font-size: 12px; color: var(--muted); }
+  .review-note p + p { margin-top: 4px; }
+
+  @media (max-width: 760px) {
+    .wrap { width: calc(100% - 36px); }
+    .question { padding-inline: 17px; }
+    .plate-header { padding-inline: 15px; }
+    figcaption { margin-inline: 15px; }
+  }
+  @media (max-width: 580px) {
+    .wrap { width: calc(100% - 28px); }
+    .masthead .wrap { min-height: 53px; }
+    .brand { font-size: 24px; }
+    .brand-mark { width: 28px; height: 28px; }
+    .intro { align-items: stretch; flex-direction: column; gap: 13px; margin-block: 20px 15px; }
+    .intro p { margin-top: 6px; }
+    .stats { width: 100%; }
+    .quiz-card { grid-template-columns: 1fr; }
+    .plate, .result-score { border-right: 0; border-bottom: 1px solid #d5dac6; }
+    .plate-header { padding-top: 13px; }
+    .art { display: block; }
+    canvas { width: min(100%, 340px); margin: -12px auto -11px; }
+    figcaption { padding-block: 8px 10px; }
+    .question { padding: 19px 15px 16px; }
+    .result-score, .review { padding: 20px; }
+  }
+</style>
+</head>
+<body>
+<header class="masthead">
+  <div class="wrap">
+    <div class="brand"><span class="brand-mark" aria-hidden="true"><span class="sprig"></span></span>Understory</div>
+    <span class="eyebrow">Woodland field guide</span>
+  </div>
+</header>
+
+<main class="wrap">
+  <div class="intro">
+    <div>
+      <h1>The fungi quiz</h1>
+      <p>Read the forest floor. Match six specimens to their names.</p>
+    </div>
+    <div class="stats" id="stats"></div>
+  </div>
+  <div id="app"></div>
+  <p class="footer">All specimens in this field guide are fictional.</p>
+</main>
+
+<script>
+'use strict';
+
+const questions = [
+  {
+    type: 'trumpet', habitat: 'Mossy oak hollow',
+    alt: 'Three amber fungi with shallow funnel caps, wavy rims, and ridges running down their thick stalks.',
+    title: 'Which fungus fits this specimen?',
+    clue: 'Under an old oak, golden caps rise from a soft bed of moss.',
+    choices: ['Copperbutton', 'Goldruff Trumpet', 'Honeyveil Bonnet', 'Saffron Saucer'], answer: 1,
+    hint: 'Follow the ridges beneath the ruffled cap. They continue down the stalk.',
+    explanation: 'The Goldruff Trumpet has a shallow funnel, a ruffled rim, and ridges that run down the stalk. It favors moss in the shade of older oaks.'
+  },
+  {
+    type: 'shelf', habitat: 'Fallen birch',
+    alt: 'Three overlapping stalkless fans with alternating cream, blue-green, and dark green bands attached to a fallen birch limb.',
+    title: 'What is growing on this birch?',
+    clue: 'Overlapping fans hug a fallen branch in a damp ravine.',
+    choices: ['Birch Lace', 'Ashcomb Fan', 'Riverbark Crust', 'Fernstripe Bracket'], answer: 3,
+    hint: 'Look for alternating green and cream bands and a broad point of attachment to the wood.',
+    explanation: 'The Fernstripe Bracket forms stalkless fans with bands that follow the curve of the rim. New shelves often overlap on damp birch limbs.'
+  },
+  {
+    type: 'bonnet', habitat: 'Beech leaf litter',
+    alt: 'Three violet bell caps with fine vertical grooves and tall, slender stalks standing among rusty leaves.',
+    title: 'Which bonnet is in the leaf litter?',
+    clue: 'Slender stalks thread through a mat of wet beech leaves.',
+    choices: ['Duskthread Bonnet', 'Indigo Bell', 'Lilac Needlecap', 'Honeyveil Bonnet'], answer: 0,
+    hint: 'The violet caps are finely grooved, and the stalks are almost as thin as the leaf veins.',
+    explanation: 'Duskthread Bonnets have grooved violet bells and threadlike stalks. Loose beech litter gives the delicate stalks room to rise.'
+  },
+  {
+    type: 'cup', habitat: 'Decaying hazel twigs',
+    alt: 'Three rust-red open cups with rolled rims and darker centers, sitting directly on pieces of decaying wood.',
+    title: 'Which fungus makes these cups?',
+    clue: 'After rain, red-orange cups collect droplets among broken twigs.',
+    choices: ['Copperbutton', 'Russet Peel', 'Emberwell Cup', 'Saffron Saucer'], answer: 2,
+    hint: 'The centers are deep and dark, and the rolled rims sit directly on the wood.',
+    explanation: 'The Emberwell Cup has a rolled lip around a deep, red-orange bowl. Its base attaches directly to decaying hazel twigs.'
+  },
+  {
+    type: 'puff', habitat: 'Sandy woodland path',
+    alt: 'A cluster of cream-colored rounded fungi with tapered bases and raised brown flecks, growing in sandy soil.',
+    title: 'Which puffball lines the path?',
+    clue: 'A tight cluster of pale, rounded bodies grows where the path turns sandy.',
+    choices: ['Buttonstone Puff', 'Speckled Pearpuff', 'Rainpearl Puff', 'Dun Globe'], answer: 1,
+    hint: 'Look for pear-shaped bodies with raised cinnamon flecks.',
+    explanation: 'A Speckled Pearpuff narrows toward its base. Its raised cinnamon flecks are easiest to see on younger specimens along sandy paths.'
+  },
+  {
+    type: 'ink', habitat: 'Grassy clearing edge',
+    alt: 'Tall pale stems with narrow slate-colored caps, shaggy scales, and dark droplets hanging from the oldest cap.',
+    title: 'Which cap is beginning to drip?',
+    clue: 'At the clearing edge, one of the tall caps is darkening from its rim upward.',
+    choices: ['Stormveil Bell', 'Sootfringe Bonnet', 'Slate Shagcap', 'Quilltip Inkcap'], answer: 3,
+    hint: 'Compare the pale scales higher on the cap with the dark droplets along the oldest rim.',
+    explanation: 'Quilltip Inkcaps have narrow, scaly caps that darken and liquefy from the rim as they mature. The youngest caps still have closed edges.'
+  }
+];
+
+const app = document.getElementById('app');
+const stats = document.getElementById('stats');
+const letters = ['A', 'B', 'C', 'D'];
+let index = 0;
+let answers = [];
+
+function updateStats() {
+  const done = answers.length === questions.length;
+  const score = answers.filter((answer, number) => answer === questions[number].answer).length;
+  const indicators = questions.map((question, number) => {
+    if (number < answers.length) return answers[number] === question.answer ? 'correct' : 'missed';
+    return number === index ? 'current' : '';
+  });
+  stats.innerHTML = `
+    <div class="stat-labels eyebrow">
+      <span>${done ? '6 specimens complete' : `Specimen ${index + 1} of ${questions.length}`}</span>
+      <span>Score ${score}/${questions.length}</span>
+    </div>
+    <ol class="steps" aria-hidden="true">${indicators.map(state => `<li class="${state}"></li>`).join('')}</ol>`;
+}
+
+function showQuestion(moveFocus = false) {
+  const question = questions[index];
+  updateStats();
+  app.innerHTML = `
+    <section class="quiz-card" aria-labelledby="question-title">
+      <figure class="plate">
+        <div class="plate-header"><span class="eyebrow">Specimen plate</span><span class="plate-index">No. ${String(index + 1).padStart(2, '0')}</span></div>
+        <div class="art">
+          <canvas id="specimen-art" width="840" height="704" role="img" aria-label="${question.alt}">${question.alt}</canvas>
+        </div>
+        <figcaption><span class="eyebrow">Habitat</span><span>${question.habitat}</span></figcaption>
+      </figure>
+      <form class="question" id="question-form" aria-labelledby="question-title">
+        <p class="eyebrow">Field notes</p>
+        <h2 id="question-title" tabindex="-1">${question.title}</h2>
+        <p class="clue">${question.clue}</p>
+        <fieldset>
+          <legend class="sr-only">Choose one fungus</legend>
+          ${question.choices.map((choice, number) => `
+            <label class="option" data-choice="${number}">
+              <input class="sr-only" type="radio" name="fungus" value="${number}">
+              <span class="choice"><span class="letter" aria-hidden="true">${letters[number]}</span>${choice}<span class="tag"></span></span>
+            </label>`).join('')}
+        </fieldset>
+        <p class="note hint" id="hint" hidden>${question.hint}</p>
+        <div id="feedback" role="status" aria-atomic="true"></div>
+        <div class="actions">
+          <button class="hint-button" type="button" aria-expanded="false" aria-controls="hint"><span class="hint-icon" aria-hidden="true">?</span><span>Show hint</span></button>
+          <button class="primary" type="submit" disabled>Check answer<span class="arrow" aria-hidden="true">→</span></button>
+        </div>
+      </form>
+    </section>`;
+
+  drawSpecimen(document.getElementById('specimen-art'), question.type, index + 41);
+  const form = document.getElementById('question-form');
+  const hint = form.querySelector('#hint');
+  const hintButton = form.querySelector('.hint-button');
+  const submit = form.querySelector('[type="submit"]');
+
+  form.addEventListener('change', () => { submit.disabled = false; });
+  hintButton.addEventListener('click', () => {
+    hint.hidden = !hint.hidden;
+    hintButton.setAttribute('aria-expanded', String(!hint.hidden));
+    hintButton.lastElementChild.textContent = hint.hidden ? 'Show hint' : 'Hide hint';
+  });
+  form.addEventListener('submit', event => {
+    event.preventDefault();
+    const checked = form.querySelector('input:checked');
+    if (!checked || answers.length !== index) return;
+    const picked = Number(checked.value);
+    const correct = picked === question.answer;
+    answers.push(picked);
+    updateStats();
+
+    for (const option of form.querySelectorAll('.option')) {
+      const number = Number(option.dataset.choice);
+      option.querySelector('input').disabled = true;
+      const choice = option.querySelector('.choice');
+      if (number === question.answer) {
+        choice.classList.add('is-correct');
+        choice.querySelector('.tag').textContent = '✓ Correct';
+      } else if (number === picked) {
+        choice.classList.add('is-wrong');
+        choice.querySelector('.tag').textContent = '× Your pick';
+      }
+    }
+
+    hint.hidden = true;
+    const feedback = form.querySelector('#feedback');
+    const message = document.createElement('p');
+    message.className = correct ? 'note' : 'note incorrect';
+    const verdict = document.createElement('strong');
+    verdict.textContent = correct ? 'Correct. ' : 'Missed this one. ';
+    message.append(verdict, question.explanation);
+    feedback.append(message);
+
+    const actions = form.querySelector('.actions');
+    actions.classList.add('answered');
+    const next = document.createElement('button');
+    next.type = 'button';
+    next.className = 'primary';
+    next.innerHTML = `${index === questions.length - 1 ? 'See results' : 'Next specimen'}<span class="arrow" aria-hidden="true">→</span>`;
+    next.addEventListener('click', () => {
+      if (answers.length === questions.length) {
+        showResults();
+      } else {
+        index += 1;
+        showQuestion(true);
+      }
+    });
+    actions.replaceChildren(next);
+    next.focus({ preventScroll: true });
+    next.scrollIntoView({ block: 'nearest' });
+  });
+
+  if (moveFocus) focusHeading('question-title');
+}
+
+function focusHeading(id) {
+  window.scrollTo(0, 0);
+  document.getElementById(id).focus({ preventScroll: true });
+}
+
+function showResults() {
+  const missed = questions.map((question, number) => ({ question, number, picked: answers[number] }))
+    .filter(item => item.picked !== item.question.answer);
+  const score = questions.length - missed.length;
+  updateStats();
+  app.innerHTML = `
+    <section class="quiz-card results" aria-labelledby="results-title">
+      <div class="result-score">
+        <div class="eyebrow">Quiz complete</div>
+        <div class="big-score" aria-label="${score} out of ${questions.length}">${score}<span> / ${questions.length}</span></div>
+        <p>${score === questions.length ? 'You matched every specimen.' : `You matched ${score} of the ${questions.length} woodland specimens.`}</p>
+        <button class="primary" type="button" id="replay">Play again<span class="arrow" aria-hidden="true">↻</span></button>
+      </div>
+      <div class="review">
+        <h2 id="results-title" tabindex="-1">${missed.length ? 'Missed specimens' : 'A perfect round'}</h2>
+        ${missed.length ? missed.map(({ question, number, picked }) => `
+          <details>
+            <summary><span class="review-number">${String(number + 1).padStart(2, '0')}</span>${question.choices[question.answer]}</summary>
+            <div class="review-note">
+              <p>${question.title} ${question.clue}</p>
+              <p><strong>Your pick:</strong> ${question.choices[picked]}</p>
+              <p>${question.explanation}</p>
+            </div>
+          </details>`).join('') : '<p>You recognized the shapes, textures, and habitats of all six fungi in the guide.</p>'}
+      </div>
+    </section>`;
+
+  document.getElementById('replay').addEventListener('click', () => {
+    index = 0;
+    answers = [];
+    showQuestion(true);
+  });
+  focusHeading('results-title');
+}
+
+function drawSpecimen(canvas, type, seed) {
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+  ctx.scale(2, 2);
+  const width = 420;
+  const height = 352;
+  let randomState = seed;
+  function random() {
+    randomState = (Math.imul(1664525, randomState) + 1013904223) >>> 0;
+    return randomState / 4294967296;
+  }
+
+  function gradient(x1, y1, x2, y2, colors) {
+    const fill = ctx.createLinearGradient(x1, y1, x2, y2);
+    colors.forEach((color, position) => fill.addColorStop(position / (colors.length - 1), color));
+    return fill;
+  }
+
+  function shape(path, fill, stroke, weight = 1) {
+    const form = new Path2D(path);
+    if (fill) {
+      ctx.fillStyle = fill;
+      ctx.fill(form);
+    }
+    if (stroke) {
+      ctx.strokeStyle = stroke;
+      ctx.lineWidth = weight;
+      ctx.stroke(form);
+    }
+    return form;
+  }
+
+  function oval(x, y, rx, ry, color, tilt = 0) {
+    ctx.beginPath();
+    ctx.ellipse(x, y, rx, ry, tilt, 0, Math.PI * 2);
+    ctx.fillStyle = color;
+    ctx.fill();
+  }
+
+  function place(x, y, size, angle, paint) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(angle);
+    ctx.scale(size, size);
+    paint();
+    ctx.restore();
+  }
+
+  function grain(form, x, y, w, h, count, colors, size) {
+    ctx.save();
+    ctx.clip(form);
+    for (let n = 0; n < count; n += 1) {
+      oval(x + random() * w, y + random() * h, .28 + random() * size, .24 + random() * size * .65, colors[n % colors.length]);
+    }
+    ctx.restore();
+  }
+
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+
+  const glow = ctx.createRadialGradient(211, 151, 12, 211, 151, 183);
+  glow.addColorStop(0, '#f9f7e6');
+  glow.addColorStop(1, '#f9f7e600');
+  ctx.fillStyle = glow;
+  ctx.fillRect(0, 0, width, height);
+
+  const grid = new Path2D();
+  for (let x = 31; x < 402; x += 22) { grid.moveTo(x, 16); grid.lineTo(x, 326); }
+  for (let y = 17; y < 333; y += 22) { grid.moveTo(24, y); grid.lineTo(396, y); }
+  ctx.strokeStyle = '#4c684019';
+  ctx.lineWidth = .6;
+  ctx.stroke(grid);
+
+  for (let n = 0; n < 1500; n += 1) {
+    oval(random() * width, random() * height, .25 + random() * .6, .25, n % 3 ? '#3f593922' : '#ffffff99');
+  }
+
+  const scaleX = 39;
+  shape(`M${scaleX} 231v66m-3 -66h6m-6 22h6m-6 22h6m-6 22h6`, null, '#647d5b85', .85);
+  shape('M327 37h19m-9 -9v18 M78 58h12m-6 -6v12', null, '#647d5b74', .8);
+
+  function leaf(x, y, size, angle, color) {
+    place(x, y, size, angle, () => {
+      shape('M-23 1 Q-10 -14 1 -8 Q12 -9 22 -2 Q12 11 0 8 Q-12 12 -23 1Z', color, '#4e4d384f', .65);
+      shape('M-25 2 Q-6 0 18 -2 M-13 1l6 -5 M-4 0l7 5 M2 -1l7 -5', null, '#4e4d387d', .65);
+    });
+  }
+
+  function ground() {
+    const groundColor = {
+      trumpet: ['#657650', '#8d9860', '#adb079', '#43543a'],
+      shelf: ['#666e50', '#888764', '#a5a582', '#3e5141'],
+      bonnet: ['#7c6350', '#9b7d56', '#b69973', '#544c38'],
+      cup: ['#665641', '#907455', '#b19a6b', '#4b4a32'],
+      puff: ['#8b795b', '#ad946b', '#c4a77f', '#6e6049'],
+      ink: ['#647450', '#879066', '#a7a77b', '#4b5940']
+    }[type];
+
+    oval(216, 302, 136, 19, '#58654a23');
+    oval(222, 302, 110, 12, '#58654a32');
+    for (let n = 0; n < 290; n += 1) {
+      const x = 78 + random() * 284;
+      const breadth = Math.sin((x - 78) / 284 * Math.PI);
+      const y = 300 + (random() - .44) * 35 * breadth;
+      oval(x, y, .8 + random() * 5 * breadth, .45 + random() * 2, groundColor[n % 4], (random() - .5) * .62);
+    }
+    if (type === 'trumpet' || type === 'ink') {
+      for (let n = 0; n < 35; n += 1) {
+        const x = 104 + random() * 230;
+        const y = 296 + random() * 10;
+        const dx = (random() - .5) * 17;
+        const dy = 4 + random() * 18;
+        shape(`M${x} ${y}q${dx * .2} ${-dy * .65} ${dx} ${-dy}`, null, groundColor[n % 4], 1);
+      }
+    }
+    if (type === 'bonnet' || type === 'cup') {
+      leaf(134, 299, 1.06, -.32, '#a87948');
+      leaf(300, 297, 1.04, .2, '#9a6648');
+      leaf(266, 309, .72, .23, '#b58b56');
+    }
+  }
+
+  function trumpet() {
+    const stalk = shape('M-25 8 C-10 16 21 18 31 7 C12 36 10 62 13 91 C15 113 10 142 3 153 Q-6 159 -20 152 C-24 148 -15 126 -18 105 C-20 78 -29 50 -25 8Z',
+      gradient(-26, 0, 17, 8, ['#886039', '#e3b66d', '#f1cb84', '#9b683b']), '#795434');
+    grain(stalk, -28, 23, 62, 136, 170, ['#714b3425', '#ffe2a86c'], .85);
+    for (let n = 0; n < 12; n += 1) {
+      const x = -24 + 4.5 * n;
+      shape(`M${x} 16 Q${x * .68 - 3} 47 ${-15 + n * 2.1} ${67 + n % 4 * 13}`, null, n % 2 ? '#8f603b83' : '#ffdb947d', .7);
+    }
+
+    const top = shape('M-75 -6 C-82 -15 -71 -23 -59 -22 C-53 -22 -51 -32 -40 -30 C-29 -27 -30 -22 -20 -22 C-11 -24 -12 -35 2 -34 C16 -34 19 -22 28 -22 C42 -24 37 -31 50 -29 C61 -27 63 -17 73 -17 Q88 -15 82 -6 C75 8 41 12 25 12 L-37 16 C-54 15 -72 9 -75 -6Z',
+      gradient(0, -37, 5, 20, ['#e6b65f', '#cd8e38', '#a7682d']), '#80542e', 1.1);
+    grain(top, -83, -37, 172, 55, 230, ['#633d2127', '#fce5a47d', '#87502145'], 1.15);
+
+    const underside = shape('M-75 -6 C-61 3 -55 -6 -45 -5 C-32 -3 -27 2 -16 -2 C-4 -8 3 -7 14 -2 C25 3 30 2 39 -1 C50 -6 54 1 64 -1 Q75 -1 82 -6 Q77 10 54 17 C34 24 21 26 16 39 Q1 49 -19 39 C-32 29 -45 27 -58 17 Q-73 7 -75 -6Z',
+      gradient(0, -5, 0, 47, ['#f2ca80', '#c78b47', '#ad7238']), '#8d5f32', 1.05);
+    ctx.save();
+    ctx.clip(underside);
+    for (let n = 0; n < 34; n += 1) {
+      const x = -74 + n * 4.55;
+      const end = -17 + n * 1.07;
+      const startY = -4 + 2.5 * Math.cos(n * 1.1);
+      shape(`M${x} ${startY} C${x * .88} 10 ${end * 1.32} 27 ${end} ${42 - Math.abs(n - 17) * .42}`,
+        null, n % 3 === 0 ? '#fff0b3a0' : '#8351258b', n % 3 === 0 ? 1.1 : .7);
+    }
+    ctx.restore();
+    shape('M-73 -6 C-60 3 -55 -6 -45 -5 C-32 -3 -27 2 -16 -2 C-4 -8 3 -7 14 -2 C25 3 30 2 39 -1 C50 -6 54 1 64 -1 Q75 -1 81 -6', null, '#ffe0a0', 1.85);
+    shape('M-51 -16 Q-38 -15 -26 -8 M26 -10 Q39 -12 50 -17 M-10 -22 Q0 -27 10 -21', null, '#8d582d82', .95);
+  }
+
+  function shelf() {
+    const shell = shape('M-79 7 C-75 -10 -53 -39 -8 -46 C36 -52 76 -29 90 1 Q84 18 57 25 Q21 34 -22 31 Q-62 29 -79 7Z',
+      '#e0d8b6', '#4b594b', 1.4);
+    ctx.save();
+    ctx.clip(shell);
+    const colors = ['#f1e4bd', '#8a9f88', '#476c62', '#c7c9a1', '#648374', '#a1b19d', '#3d625a', '#e1d6aa', '#778d72', '#b7bc90'];
+    colors.forEach((color, band) => {
+      const inset = band * 7;
+      shape(`M${-79 + inset} ${7 - band * 3} C${-68 + inset} -31 ${-35 + inset * .4} ${-48 + band * 2} -4 ${-47 + band * 2} C${29 - inset * .25} ${-50 + band * 2} ${70 - inset} -29 ${89 - inset} ${3 - band * 3} Q${59 - inset * .6} ${43 - band * 5} -5 ${32 - band * 5} Q${-62 + inset} ${30 - band * 5} ${-79 + inset} ${7 - band * 3}Z`, color);
+    });
+    grain(shell, -82, -50, 174, 87, 330, ['#31473a43', '#f9e9b77e'], .8);
+    ctx.restore();
+    shape('M-78 8 Q-56 36 -1 31 Q63 33 88 4', null, '#f3e8c7', 2.4);
+  }
+
+  function log() {
+    place(211, 254, 1, -.23, () => {
+      const bark = shape('M-130 -16 Q-53 -25 34 -22 Q98 -24 134 -11 L138 28 Q66 40 -7 40 Q-76 47 -131 35 Q-151 15 -130 -16Z',
+        gradient(0, -20, 0, 44, ['#f0e6cf', '#bdb7a2', '#99947e']), '#686854', 1.1);
+      grain(bark, -150, -23, 293, 70, 470, ['#5d66534d', '#eee8d897'], .9);
+      for (let n = 0; n < 45; n += 1) {
+        const x = -124 + random() * 250;
+        const y = -12 + random() * 47;
+        const length = 4 + random() * 21;
+        shape(`M${x} ${y}q${length * .5} ${-2 + random() * 3} ${length} -1`, null, n % 3 ? '#535a4488' : '#f4f0d9b0', .6 + random() * 1.8);
+      }
+      oval(134, 8, 12, 20, '#817d64', -.08);
+      oval(136, 8, 8, 16, '#b5a686', -.08);
+    });
+  }
+
+  function bell(inky, mature = false) {
+    const colors = inky ? ['#aaa78e', '#e5dcc2', '#838575'] : ['#695873', '#c1a8c4', '#8b718e'];
+    const height = inky ? 139 : 154;
+    const stalk = shape(`M-6 -4 Q-5 55 -9 95 Q-14 ${height - 4} -8 ${height} Q-4 ${height + 5} 1 ${height - 1} Q-1 129 4 91 Q9 46 6 -4Z`,
+      gradient(-12, 0, 9, 0, colors), '#544b58', .9);
+    grain(stalk, -15, 1, 27, height, 140, ['#f3ebd983', '#3f3b514b'], .7);
+
+    const cap = inky
+      ? 'M-38 10 C-31 -8 -31 -55 -8 -63 C13 -75 35 -40 38 5 L32 13 L26 10 L20 17 L14 14 L8 20 L1 14 L-5 17 L-13 12 L-20 17 L-25 11 L-32 15Z'
+      : 'M-51 10 C-34 -4 -32 -31 -16 -43 C6 -61 27 -36 34 -15 Q40 1 49 9 Q43 17 36 14 Q30 20 22 16 Q13 22 6 18 Q-4 23 -13 19 Q-22 22 -29 17 Q-43 20 -51 10Z';
+    const hat = shape(cap, inky
+      ? gradient(-24, -43, 20, 20, mature ? ['#bcbeb1', '#777f77', '#333d3b'] : ['#c4c1ad', '#a2a696', '#586460'])
+      : gradient(-28, -36, 23, 19, ['#c6aeca', '#8b718e', '#57465f']),
+      inky ? '#4a544a' : '#534159', 1.1);
+    grain(hat, -52, -70, 105, 95, 260, inky ? ['#eae1b880', '#343d3a55'] : ['#e6c7e67e', '#48345354'], .9);
+    ctx.save();
+    ctx.clip(hat);
+    for (let n = 0; n < 17; n += 1) {
+      const x = -48 + n * 6;
+      shape(`M${x * .18 - 4} ${inky ? -58 : -44} Q${x * .5 - 6} -10 ${x} 17`, null, inky ? '#444e4a7a' : n % 3 ? '#48344f93' : '#e0bfe294', .85);
+    }
+    if (inky) {
+      for (let n = 0; n < 56; n += 1) {
+        const x = -35 + random() * 70;
+        const y = -61 + random() * 67;
+        shape(`M${x - 3} ${y + 2}l3 -3l${2 + random() * 5} 1l-2 2Z`, '#e7ddbeaa', '#565f5375', .55);
+      }
+    }
+    ctx.restore();
+
+    if (inky && mature) {
+      for (let n = 0; n < 7; n += 1) {
+        const x = -31 + n * 10;
+        const drop = 5 + random() * 14;
+        shape(`M${x} 10 q-2 ${drop * .73} 0 ${drop} q3 2 3 -2 l-1 ${-drop + 2}Z`, '#303936');
+        oval(x + 1, 10 + drop, 1.8, 2.5, '#343d39');
+      }
+    }
+  }
+
+  function cup() {
+    const bowl = shape('M-63 -10 C-51 12 -64 47 -27 65 Q1 81 30 61 C55 46 51 21 64 -8 Q22 27 -63 -10Z',
+      gradient(-52, 3, 35, 56, ['#dc925c', '#b65738', '#712f29']), '#663b2a', 1);
+    grain(bowl, -65, -5, 132, 82, 260, ['#f1b27d69', '#702c286e'], .85);
+    const rim = shape('M-64 -8 Q-72 -20 -51 -27 Q-34 -37 -15 -32 Q6 -39 27 -31 Q43 -34 54 -22 Q73 -16 62 -4 Q55 9 36 10 Q21 18 1 14 Q-24 21 -37 9 Q-56 10 -64 -8Z',
+      gradient(0, -34, 0, 18, ['#cf7347', '#a43f2b', '#632722', '#ce6a43']), '#f1a371', 2.5);
+    grain(rim, -68, -37, 138, 57, 220, ['#f7ab7359', '#69222174'], 1.15);
+    shape('M-57 -8 Q-42 7 -19 11 Q4 15 25 10 Q46 9 58 -3', null, '#e8a57e', 1.1);
+    oval(-15, -4, 4.4, 2.1, '#f3bc937f', .07);
+    oval(-16, -5, 1.3, .65, '#fff0c5aa');
+  }
+
+  function puff() {
+    const body = shape('M-16 71 C-26 62 -35 52 -43 35 C-56 14 -50 -13 -32 -28 C-11 -50 23 -43 41 -22 C58 -4 56 24 43 41 Q29 56 18 71 Q0 80 -16 71Z',
+      gradient(-32, -26, 35, 60, ['#faf0d5', '#d7c199', '#a08667']), '#8b7156', 1.15);
+    grain(body, -56, -44, 113, 123, 340, ['#fff2d589', '#99745645', '#bc946568'], 1);
+    ctx.save();
+    ctx.clip(body);
+    for (let n = 0; n < 92; n += 1) {
+      const x = -48 + random() * 95;
+      const y = -42 + random() * 111;
+      const r = .7 + random() * 2.1;
+      oval(x + .5, y + .6, r, r * .58, '#7a573daa', -.3);
+      oval(x - .35, y - .32, r * .55, r * .31, '#f3d3a6ab', -.3);
+    }
+    ctx.restore();
+  }
+
+  ground();
+
+  if (type === 'trumpet') {
+    place(143, 186, .72, -.37, trumpet);
+    place(278, 192, .68, .32, trumpet);
+    place(213, 134, 1.04, -.06, trumpet);
+    leaf(170, 293, .72, .18, '#9c8255');
+    leaf(254, 301, .84, -.24, '#887d4d');
+  } else if (type === 'shelf') {
+    log();
+    place(222, 164, .76, -.12, shelf);
+    place(153, 204, .79, -.22, shelf);
+    place(251, 219, 1.1, .04, shelf);
+  } else if (type === 'bonnet') {
+    place(156, 194, .68, -.28, () => bell(false));
+    place(274, 179, .78, .28, () => bell(false));
+    place(207, 134, 1.08, -.08, () => bell(false));
+    leaf(204, 304, .91, -.26, '#a28050');
+  } else if (type === 'cup') {
+    place(156, 224, .77, -.32, cup);
+    place(275, 211, .84, .29, cup);
+    place(210, 223, 1.08, -.1, cup);
+    leaf(217, 310, .8, .35, '#8d784a');
+  } else if (type === 'puff') {
+    place(153, 235, .77, -.24, puff);
+    place(267, 228, .79, .27, puff);
+    place(206, 196, 1.1, -.13, puff);
+    place(228, 257, .58, .13, puff);
+  } else if (type === 'ink') {
+    place(151, 193, .71, -.21, () => bell(true));
+    place(271, 173, .86, .19, () => bell(true));
+    place(212, 141, 1.13, -.05, () => bell(true, true));
+    leaf(217, 305, .8, -.31, '#938654');
+  }
+}
+
+showQuestion();
+</script>
+</body>
+</html>

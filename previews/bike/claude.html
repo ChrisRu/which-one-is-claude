@@ -1,0 +1,685 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dockline · Dispatch</title>
+<style>
+:root{
+  --bg:#e8ece9;--panel:#fff;--ink:#14212b;--mute:#5f6d76;--faint:#8b979e;--line:#dde3e0;--soft:#f4f6f4;
+  --teal:#0d7c72;--teal2:#e1f1ee;--navy:#13232e;
+  --crit:#cf3f35;--critbg:#fbe6e3;--low:#d4861a;--lowbg:#fcefda;--ok:#2d9563;--okbg:#e0f2e8;--full:#5a54c9;--fullbg:#eae9fa;--off:#a3adb2;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{font:13px/1.4 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;background:var(--bg);color:var(--ink);-webkit-font-smoothing:antialiased}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+.num{font-variant-numeric:tabular-nums}
+.app{display:flex;flex-direction:column;height:100vh;min-height:660px}
+
+/* top bar */
+.top{flex:none;display:flex;align-items:center;gap:14px;height:50px;padding:0 16px;background:var(--navy);color:#e4ece9}
+.brand{display:flex;align-items:center;gap:9px;font-weight:700;font-size:15px;letter-spacing:.2px}
+.brand small{font-weight:500;color:#8fa7a8;font-size:12px;letter-spacing:0}
+.logo{width:26px;height:26px;border-radius:7px;background:#1f8f83;display:grid;place-items:center}
+.top .sp{flex:1}
+.chip-t{display:flex;align-items:center;gap:6px;padding:4px 10px;border-radius:20px;background:#1d3240;color:#c7d6d3;font-size:12px;white-space:nowrap}
+.chip-t.peak{background:#3b2f1a;color:#f3c77b}
+.dot{width:7px;height:7px;border-radius:50%;background:#40d29a;box-shadow:0 0 0 3px rgba(64,210,154,.18)}
+.clock{font-size:17px;font-weight:700;letter-spacing:.5px;min-width:52px;text-align:right}
+.clock span{animation:blink 2s steps(1) infinite}
+@keyframes blink{50%{opacity:.25}}
+.who{display:flex;align-items:center;gap:8px;font-size:12px;color:#aebfbe}
+.av{width:28px;height:28px;border-radius:50%;background:#e3b45a;color:#2b1f05;display:grid;place-items:center;font-weight:700;font-size:11px}
+
+/* kpis */
+.kpis{flex:none;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;padding:10px 12px}
+.kpi{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:9px 12px;min-width:0;position:relative;overflow:hidden}
+.kpi .l{font-size:11px;color:var(--mute);text-transform:uppercase;letter-spacing:.6px;font-weight:600}
+.kpi .v{font-size:22px;font-weight:700;line-height:1.15;margin-top:2px}
+.kpi .v small{font-size:13px;color:var(--faint);font-weight:600}
+.kpi .s{font-size:11.5px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kpi .bar{height:4px;background:var(--soft);border-radius:3px;margin-top:5px;overflow:hidden}
+.kpi .bar i{display:block;height:100%;background:var(--teal);border-radius:3px;transition:width .4s}
+.kpi.hot{border-color:#f0c2bc}
+.kpi.hot::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--crit)}
+
+/* layout */
+main{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1.28fr) minmax(330px,1fr);gap:10px;padding:0 12px 12px}
+.col{display:flex;flex-direction:column;gap:10px;min-height:0;min-width:0}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;display:flex;flex-direction:column;min-height:0;min-width:0}
+.ch{display:flex;align-items:center;gap:8px;padding:9px 12px 7px;flex:none}
+.ch h2{margin:0;font-size:12px;text-transform:uppercase;letter-spacing:.7px;color:var(--mute);font-weight:700}
+.ch .sp{flex:1}
+.legend{display:flex;gap:10px;font-size:11px;color:var(--mute);flex-wrap:wrap}
+.legend i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:4px;vertical-align:0}
+.legend .route{width:14px;height:0;border-top:2px dashed var(--teal);border-radius:0;vertical-align:2px}
+
+/* map */
+.mapwrap{padding:0 10px 8px}
+#map{width:100%;height:auto;display:block;max-height:205px;border-radius:8px;background:#f1f3ee}
+#map .st{cursor:pointer;transition:opacity .2s}
+#map .st:hover circle.b{stroke:#14212b}
+#map .st.dim{opacity:.22}
+#map .lbl{font-size:9.5px;fill:#33424b;font-weight:600;pointer-events:none}
+#map .cnt{font-size:10px;font-weight:800;fill:#fff;pointer-events:none}
+#map .dl{font-size:8.5px;letter-spacing:1.6px;fill:#9aa6a5;font-weight:700}
+#map .trip{fill:none;stroke:var(--teal);stroke-width:2.2;stroke-dasharray:6 5}
+#map .trip.go{animation:dash 1s linear infinite}
+#map .trip.urg{stroke:#c0392b}
+@keyframes dash{to{stroke-dashoffset:-11}}
+.ring{fill:none;stroke:#14212b;stroke-width:2;stroke-dasharray:3 2}
+
+/* list */
+.listcard{flex:1}
+.tools{display:flex;gap:8px;padding:0 12px 8px;flex-wrap:wrap;align-items:center;flex:none}
+.search{flex:1;min-width:140px;display:flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:7px;padding:0 8px;background:var(--soft)}
+.search input{border:0;background:transparent;outline:0;padding:6px 0;width:100%}
+.search:focus-within{border-color:var(--teal);background:#fff}
+select.sm{border:1px solid var(--line);border-radius:7px;padding:5px 6px;background:#fff}
+.chips{display:flex;gap:5px;flex-wrap:wrap;padding:0 12px 8px;flex:none}
+.chip{border:1px solid var(--line);background:#fff;border-radius:20px;padding:3px 10px;font-size:12px;color:var(--mute)}
+.chip b{font-weight:700;color:var(--ink);margin-left:3px}
+.chip:hover{border-color:#b9c4c0}
+.chip.on{background:var(--navy);border-color:var(--navy);color:#fff}
+.chip.on b{color:#9fe3cf}
+.tbl{flex:1;min-height:0;overflow:auto;border-top:1px solid var(--line)}
+.row{display:grid;grid-template-columns:minmax(120px,1.5fr) minmax(110px,1.3fr) 54px 72px 88px;gap:8px;align-items:center;padding:7px 12px;border-bottom:1px solid #eef1ef;cursor:pointer}
+.row.hd{position:sticky;top:0;background:#fafbfa;z-index:1;font-size:10.5px;text-transform:uppercase;letter-spacing:.6px;color:var(--faint);font-weight:700;cursor:default;padding-top:6px;padding-bottom:6px}
+.row:not(.hd):hover{background:#f6f8f7}
+.row.sel{background:var(--teal2);box-shadow:inset 3px 0 0 var(--teal)}
+.row:focus-visible{outline:2px solid var(--teal);outline-offset:-2px}
+.nm{font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dist{font-size:11px;color:var(--faint);display:flex;gap:6px;align-items:center}
+.abadge{display:inline-flex;align-items:center;gap:2px;background:var(--critbg);color:var(--crit);border-radius:10px;padding:0 6px;font-size:10.5px;font-weight:700}
+.rv{font-size:10.5px;font-weight:700;border-radius:10px;padding:0 5px;background:var(--teal2);color:var(--teal)}
+.fill{display:flex;align-items:center;gap:7px}
+.fill .tr{flex:1;height:7px;background:#eef1ef;border-radius:4px;overflow:hidden;display:flex}
+.fill .tr i{display:block;height:100%}
+.fill .tx{font-size:12px;font-weight:700;min-width:38px;text-align:right}
+.fill .tx small{color:var(--faint);font-weight:500}
+.fleet{font-size:11.5px;color:var(--mute)}
+.pill{display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:700;border-radius:20px;padding:2px 8px;white-space:nowrap}
+.pill::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+.p-critical{background:var(--critbg);color:var(--crit)}
+.p-low{background:var(--lowbg);color:#a86507}
+.p-ok{background:var(--okbg);color:#1f7a4e}
+.p-full{background:var(--fullbg);color:var(--full)}
+.empty-st{padding:28px;text-align:center;color:var(--faint)}
+
+/* detail */
+.detail{flex:none;max-height:56%;overflow:auto}
+.dh{padding:11px 14px 0;display:flex;gap:10px;align-items:flex-start}
+.dh h3{margin:0;font-size:17px;line-height:1.2}
+.dh .meta{font-size:11.5px;color:var(--mute);margin-top:2px}
+.dh .sp{flex:1}
+.dstats{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;padding:10px 14px 0}
+.ds{background:var(--soft);border-radius:8px;padding:6px 8px}
+.ds .l{font-size:10.5px;color:var(--mute);text-transform:uppercase;letter-spacing:.5px;font-weight:600}
+.ds .v{font-size:18px;font-weight:750}
+.ds .v small{font-size:11px;color:var(--faint);font-weight:600}
+.docks{display:flex;flex-wrap:wrap;gap:3px;padding:10px 14px 0}
+.dk{width:13px;height:17px;border-radius:3px;border:1.5px solid #c9d2ce;background:#fff}
+.dk.r{background:var(--ok);border-color:var(--ok)}
+.dk.d{background:#f0b658;border-color:#d4861a}
+.dk.o{background:repeating-linear-gradient(45deg,#cfd6d8 0 3px,#eef1f2 3px 6px);border-color:#b3bcbf}
+.dk.in{border-style:dashed;border-color:var(--teal);background:var(--teal2)}
+.dk.out{background:var(--ok);border-color:#0b4f3a;opacity:.45}
+.dkey{display:flex;gap:10px;flex-wrap:wrap;padding:5px 14px 0;font-size:10.5px;color:var(--mute)}
+.dkey span{display:inline-flex;align-items:center;gap:4px}
+.dkey .dk{width:9px;height:11px}
+.trend{display:flex;gap:12px;padding:8px 14px 0;align-items:stretch}
+.trend svg{flex:1;min-width:0;height:62px}
+.risk{width:150px;flex:none;font-size:11.5px;color:var(--mute);display:flex;flex-direction:column;justify-content:center;gap:3px}
+.risk b{color:var(--ink)}
+.risk .warn{color:var(--crit);font-weight:650}
+.dnote{margin:8px 14px 0;font-size:11.5px;color:var(--mute);border-left:3px solid var(--line);padding-left:8px}
+.dal{margin:8px 14px 0;display:flex;flex-direction:column;gap:4px}
+.dal div{font-size:11.5px;background:var(--lowbg);color:#7b4c06;border-radius:6px;padding:4px 8px}
+.dal div.c{background:var(--critbg);color:#8f241c}
+.dact{display:flex;gap:6px;flex-wrap:wrap;padding:10px 14px 12px}
+.btn{border:1px solid var(--line);background:#fff;border-radius:7px;padding:6px 11px;font-weight:600;font-size:12px;display:inline-flex;align-items:center;gap:5px}
+.btn:hover{border-color:#aab6b2;background:#fafbfa}
+.btn.pri{background:var(--teal);border-color:var(--teal);color:#fff}
+.btn.pri:hover{background:#0a6a61}
+.btn.pri:disabled{background:#a9c9c5;border-color:#a9c9c5;cursor:not-allowed}
+.btn.ghost{border-color:transparent;color:var(--mute)}
+.btn.ghost:hover{color:var(--crit);background:var(--critbg)}
+.btn.xs{padding:3px 8px;font-size:11.5px}
+
+/* ops panel */
+.ops{flex:1}
+.tabs{display:flex;border-bottom:1px solid var(--line);padding:0 8px;flex:none}
+.tab{border:0;background:none;padding:10px 10px 8px;font-weight:650;color:var(--mute);border-bottom:2px solid transparent;margin-bottom:-1px;display:flex;align-items:center;gap:5px;font-size:12.5px}
+.tab.on{color:var(--ink);border-bottom-color:var(--teal)}
+.tab .bd{background:var(--soft);border-radius:10px;padding:0 6px;font-size:11px;color:var(--mute)}
+.tab .bd.r{background:var(--crit);color:#fff}
+.tab .bd.t{background:var(--teal);color:#fff}
+.pbody{flex:1;min-height:0;overflow:auto;padding:10px 12px 12px}
+.sugg{display:flex;align-items:center;gap:8px;background:#fff8ea;border:1px solid #f2dcae;border-radius:8px;padding:7px 10px;margin-bottom:10px;font-size:12px}
+.sugg .t{flex:1}
+.sugg b{font-weight:700}
+.fgrid{display:grid;grid-template-columns:1fr auto 1fr;gap:6px 8px;align-items:end}
+.fgrid2{display:grid;grid-template-columns:110px 1fr 1fr;gap:8px;margin-top:8px}
+label.f{display:flex;flex-direction:column;gap:3px;font-size:11px;font-weight:650;color:var(--mute);text-transform:uppercase;letter-spacing:.4px;min-width:0}
+label.f select,label.f input{border:1px solid var(--line);border-radius:7px;padding:6px 7px;background:#fff;text-transform:none;letter-spacing:0;font-weight:500;color:var(--ink);font-size:12.5px;width:100%;min-width:0}
+label.f select:focus,label.f input:focus{outline:2px solid rgba(13,124,114,.25);border-color:var(--teal)}
+.swap{height:31px;width:31px;border:1px solid var(--line);border-radius:7px;background:#fff;color:var(--mute)}
+.swap:hover{color:var(--teal);border-color:var(--teal)}
+.stepper{display:flex;border:1px solid var(--line);border-radius:7px;overflow:hidden;background:#fff}
+.stepper button{border:0;background:var(--soft);width:28px;font-weight:700}
+.stepper input{border:0 !important;border-radius:0 !important;text-align:center;padding:6px 0 !important;outline:0 !important}
+.preview{margin-top:10px;display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.pv{border:1px solid var(--line);border-radius:8px;padding:6px 9px;font-size:12px}
+.pv .l{font-size:10.5px;color:var(--faint);text-transform:uppercase;letter-spacing:.5px;font-weight:700}
+.pv .n{font-weight:700;font-size:14px}
+.pv .n .ar{color:var(--faint);font-weight:500;margin:0 3px}
+.ferr{color:var(--crit);font-size:12px;margin-top:8px;min-height:16px;font-weight:600}
+.fok{color:var(--teal)}
+.frow{display:flex;justify-content:space-between;align-items:center;margin-top:4px;gap:8px}
+.frow .hint{font-size:11.5px;color:var(--faint)}
+
+.trip{border:1px solid var(--line);border-radius:9px;padding:9px 11px;margin-bottom:8px;background:#fff;transition:box-shadow .3s,border-color .3s}
+.trip.flash{border-color:var(--teal);box-shadow:0 0 0 3px rgba(13,124,114,.18)}
+.trip .th{display:flex;align-items:center;gap:7px;font-size:11.5px;color:var(--mute)}
+.trip .th b{color:var(--ink);font-size:12px}
+.trip .sp{flex:1}
+.tag{font-size:10.5px;font-weight:700;border-radius:10px;padding:1px 7px}
+.tag.sch{background:#eef1f2;color:#4d5b63}
+.tag.go{background:var(--teal2);color:var(--teal)}
+.tag.urg{background:var(--critbg);color:var(--crit)}
+.tag.late{background:var(--crit);color:#fff}
+.trip .rt{font-size:14px;font-weight:700;margin:4px 0 2px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.trip .rt a{color:inherit;text-decoration:none;border-bottom:1px dashed #b8c3bf;cursor:pointer}
+.trip .rt .arr{color:var(--teal)}
+.trip .mt{font-size:11.5px;color:var(--mute)}
+.trip .ta{display:flex;gap:6px;margin-top:7px}
+.prog{height:4px;background:var(--soft);border-radius:3px;margin-top:7px;overflow:hidden}
+.prog i{display:block;height:100%;background:var(--teal);transition:width 1s linear}
+.sec{font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.6px;color:var(--faint);margin:12px 0 6px}
+.done{display:flex;gap:8px;font-size:12px;color:var(--mute);padding:5px 0;border-bottom:1px solid #eef1ef}
+.done b{color:var(--ink);font-weight:600}
+.done .ck{color:var(--ok);font-weight:800}
+.nothing{color:var(--faint);text-align:center;padding:18px 8px;font-size:12.5px}
+
+.al{display:flex;gap:9px;border:1px solid var(--line);border-radius:9px;padding:8px 10px;margin-bottom:7px}
+.al .ic{width:4px;border-radius:3px;flex:none;background:var(--off)}
+.al.critical .ic{background:var(--crit)}
+.al.warn .ic{background:var(--low)}
+.al.info .ic{background:#5b8fb8}
+.al .bd{flex:1;min-width:0}
+.al .tt{font-weight:700;font-size:12.5px;display:flex;gap:6px;align-items:center}
+.al .tt small{font-weight:500;color:var(--faint);margin-left:auto;white-space:nowrap}
+.al .tx{font-size:12px;color:var(--mute);margin-top:1px}
+.al .aa{display:flex;gap:5px;margin-top:6px;flex-wrap:wrap}
+.al.acked{opacity:.55}
+.lnk{color:var(--teal);cursor:pointer;font-weight:600}
+.lg{display:flex;gap:10px;font-size:12px;padding:6px 0;border-bottom:1px solid #eef1ef}
+.lg .t{color:var(--faint);font-weight:700;width:38px;flex:none}
+.lg.ok .x::before{content:"✓ ";color:var(--ok);font-weight:800}
+.lg.warn .x::before{content:"! ";color:var(--low);font-weight:800}
+
+.toasts{position:fixed;right:14px;bottom:14px;display:flex;flex-direction:column;gap:8px;z-index:20;pointer-events:none}
+.toast{background:var(--navy);color:#eaf2ef;border-radius:9px;padding:9px 13px;font-size:12.5px;box-shadow:0 8px 24px rgba(0,0,0,.2);max-width:340px;animation:tin .25s ease-out;border-left:4px solid #40d29a}
+.toast.err{border-left-color:var(--crit)}
+@keyframes tin{from{transform:translateY(8px);opacity:0}}
+
+@media (max-width:880px){
+  .app{height:auto;min-height:0}
+  main{grid-template-columns:1fr}
+  .kpis{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .tbl{max-height:440px}
+  .detail{max-height:none}
+  .pbody{max-height:460px}
+  .top .hide-s{display:none}
+}
+@media (max-width:560px){
+  .kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .row{grid-template-columns:minmax(100px,1.4fr) minmax(90px,1.2fr) 74px}
+  .row > :nth-child(3),.row > :nth-child(4){display:none}
+  .dstats{grid-template-columns:repeat(2,1fr)}
+  .trend{flex-direction:column}.risk{width:auto}
+  .fgrid2{grid-template-columns:1fr}
+  .top .hide-xs{display:none}
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <div class="brand">
+      <div class="logo"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round"><circle cx="4" cy="11" r="2.6"/><circle cx="12" cy="11" r="2.6"/><path d="M4 11l3-6h3l2 6M7 5h-1.5M9.5 8H5.6"/></svg></div>
+      Dockline <small>Fleet Dispatch</small>
+    </div>
+    <div class="chip-t hide-xs"><span class="dot"></span>Live · Morning shift</div>
+    <div class="chip-t peak hide-s">Commuter peak 07:30–09:00</div>
+    <div class="sp"></div>
+    <div class="chip-t hide-s">6°C · light drizzle · SW 14 km/h</div>
+    <div class="clock num" id="clock">07:12</div>
+    <div class="who hide-xs"><div class="av">MA</div><span>Desk B</span></div>
+  </header>
+
+  <section class="kpis" id="kpis"></section>
+
+  <main>
+    <div class="col">
+      <div class="card mapcard">
+        <div class="ch"><h2>Network overview</h2><div class="sp"></div>
+          <div class="legend"><span><i style="background:var(--crit)"></i>Critical</span><span><i style="background:var(--low)"></i>Low</span><span><i style="background:var(--ok)"></i>Balanced</span><span><i style="background:var(--full)"></i>Near full</span><span><i class="route"></i>Trip</span></div>
+        </div>
+        <div class="mapwrap"><svg id="map" viewBox="0 0 620 230" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Station map"></svg></div>
+      </div>
+      <div class="card listcard">
+        <div class="ch"><h2>Stations</h2><div class="sp"></div><span class="fleet" id="listcount"></span></div>
+        <div class="tools">
+          <label class="search"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="#8b979e" stroke-width="2"><circle cx="7" cy="7" r="5"/><path d="M11 11l4 4"/></svg><input id="q" placeholder="Search station, district or code" autocomplete="off"></label>
+          <select class="sm" id="district" aria-label="District"><option value="">All districts</option></select>
+          <select class="sm" id="sort" aria-label="Sort"><option value="urgency">Sort: Urgency</option><option value="fill">Sort: Fill % (low first)</option><option value="name">Sort: Name</option><option value="cap">Sort: Capacity</option></select>
+        </div>
+        <div class="chips" id="chips"></div>
+        <div class="tbl" id="tbl"></div>
+      </div>
+    </div>
+    <div class="col">
+      <div class="card detail" id="detail"></div>
+      <div class="card ops">
+        <div class="tabs" id="tabs"></div>
+        <div class="pbody" id="panel"></div>
+      </div>
+    </div>
+  </main>
+</div>
+<div class="toasts" id="toasts"></div>
+
+<script>
+(function(){
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const START=7*60+12, T0=Date.now(), SPEED=15000; // 1 sim minute per 15s
+const now=()=>START+(Date.now()-T0)/SPEED;
+const fmt=m=>{m=Math.floor(m);return String(Math.floor(m/60)%24).padStart(2,'0')+':'+String(m%60).padStart(2,'0')};
+
+const S={
+  stations:[
+    {id:'hq',name:'Herring Quay',code:'HQ-04',district:'Harbourside',cap:18,ready:2,dis:0,off:0,flow:-6,x:80,y:150,hist:[9,9,8,8,7,5,4,3,2],note:'Ferry terminal feeder. Heavy commuter outflow 07:15–08:45; empties every weekday without a top-up.'},
+    {id:'nm',name:'North Market',code:'NM-01',district:'Old Town',cap:20,ready:17,dis:0,off:0,flow:4,x:300,y:55,hist:[11,11,12,12,13,14,15,16,17],note:'Market traders and residential arrivals fill it early. Riders get stranded once full.'},
+    {id:'ls',name:'Lantern Square',code:'LS-02',district:'Old Town',cap:24,ready:11,dis:1,off:0,flow:-1,x:240,y:100,hist:[13,13,13,12,12,12,11,11,11],note:'Central hub. Card kiosk offline — app unlocks only.'},
+    {id:'mb',name:'Millrace Bridge',code:'MB-07',district:'Riverside',cap:16,ready:4,dis:2,off:1,flow:-2,x:330,y:150,hist:[8,8,7,7,6,6,5,4,4],note:'Dock 3 out of service (damaged bollard). Bridge works narrow the van bay — 10 min dwell.'},
+    {id:'cf',name:'Copperfield Station',code:'CF-11',district:'Rail Quarter',cap:30,ready:14,dis:3,off:0,flow:-5,x:470,y:58,hist:[22,22,21,20,19,18,16,15,14],note:'Rail interchange. Train arrivals every 6–8 min pull bikes out steadily until 09:30.'},
+    {id:'ot',name:'Old Tannery',code:'OT-05',district:'Eastgate',cap:15,ready:9,dis:0,off:1,flow:1,x:540,y:138,hist:[8,8,8,8,8,9,9,9,9],note:'Workspace cluster. Dock 11 offline after repeated lock faults.'},
+    {id:'rg',name:'Riverside Gardens',code:'RG-08',district:'Riverside',cap:22,ready:19,dis:0,off:0,flow:3,x:420,y:168,hist:[13,13,14,15,16,16,17,18,19],note:'Residential arrivals heading to the riverside path. Good donor station before 08:00.'},
+    {id:'sw',name:'Saltworks Lane',code:'SW-03',district:'Harbourside',cap:12,ready:5,dis:1,off:0,flow:-1,x:132,y:198,hist:[6,6,6,6,5,5,5,5,5],note:'Small kerbside station by the boatyards.'},
+    {id:'hl',name:'Harbour Library',code:'HL-06',district:'Harbourside',cap:14,ready:7,dis:0,off:0,flow:2,x:180,y:160,hist:[5,5,5,6,6,6,7,7,7],note:'Students arrive from 08:00. Usually stable.'},
+    {id:'fp',name:'Fenwick Park',code:'FP-09',district:'Eastgate',cap:18,ready:3,dis:0,off:0,flow:-3,x:568,y:196,hist:[8,8,7,7,6,5,4,4,3],note:'Park-edge housing estate. School run outflow 07:40–08:20.'}
+  ],
+  vehicles:[{id:'V1',name:'Van 1 · Pelican',cap:12},{id:'V2',name:'Van 2 · Gannet',cap:12},{id:'T3',name:'Cargo trike T3',cap:6}],
+  trips:[
+    {id:'RB-1043',from:'rg',to:'mb',n:5,veh:'V2',pri:'Standard',status:'enroute',created:418,dep:424,eta:446,note:'Top up before school run'},
+    {id:'RB-1042',from:'cf',to:'ls',n:6,veh:'V1',pri:'Standard',status:'done',created:391,dep:395,eta:410,doneAt:409}
+  ],
+  fleet:[
+    {id:'A1',sev:'warn',st:'ot',t:412,title:'Dock 11 lock fault',body:'Old Tannery dock 11 failed release 3× — taken offline. Field tech booked for 09:30.'},
+    {id:'A2',sev:'warn',st:'cf',t:400,title:'3 bikes locked out: flat tyre',body:'DL-1182, DL-1907 and DL-2033 reported by riders at Copperfield Station. Add to workshop pickup.'},
+    {id:'A3',sev:'critical',st:'mb',t:423,title:'Bike DL-2417 outside geofence',body:'Last GPS ping 410 m east of Millrace Bridge, stationary 41 min. Possible abandonment — notify street team.'},
+    {id:'A4',sev:'info',st:null,t:425,title:'Cargo trike T3 battery at 22%',body:'Swap battery at depot before assigning more than one trip.'},
+    {id:'A5',sev:'info',st:'ls',t:375,title:'Kiosk card reader offline',body:'Lantern Square payment terminal down; app unlocks unaffected. Vendor ticket #4471.'}
+  ],
+  acked:new Set(),
+  log:[
+    {t:375,k:'warn',x:'Lantern Square kiosk reported offline'},
+    {t:395,k:'',x:'RB-1042 departed Copperfield Station with 6 bikes (Van 1)'},
+    {t:409,k:'ok',x:'RB-1042 complete — Lantern Square topped up to 11'},
+    {t:412,k:'warn',x:'Old Tannery dock 11 taken offline'},
+    {t:418,k:'',x:'RB-1043 scheduled: Riverside Gardens → Millrace Bridge, 5 bikes'},
+    {t:424,k:'',x:'RB-1043 departed Riverside Gardens (Van 2)'},
+    {t:432,k:'',x:'Shift handover — Desk B on duty'}
+  ],
+  sel:'hq',filter:'all',q:'',district:'',sort:'urgency',tab:'dispatch',next:1044,flash:null,showAcked:false,
+  form:{from:'',to:'',n:6,veh:'V1',pri:'Urgent',note:''}
+};
+
+const byId=id=>S.stations.find(s=>s.id===id);
+const veh=id=>S.vehicles.find(v=>v.id===id);
+const empty=s=>Math.max(0,s.cap-s.ready-s.dis-s.off);
+const active=()=>S.trips.filter(t=>t.status!=='done');
+const outRes=id=>active().filter(t=>t.from===id).reduce((a,t)=>a+t.n,0);
+const inRes=id=>active().filter(t=>t.to===id).reduce((a,t)=>a+t.n,0);
+const availFrom=s=>s.ready-outRes(s.id);
+const availTo=s=>empty(s)-inRes(s.id);
+function status(s){const f=s.ready/s.cap,e=empty(s);if(s.ready<=3||f<.2)return'critical';if(f<.35)return'low';if(e<=3||f>=.85)return'full';return'ok'}
+const LBL={critical:'Critical low',low:'Low',ok:'Balanced',full:'Near full'};
+const COL={critical:'var(--crit)',low:'var(--low)',ok:'var(--ok)',full:'var(--full)'};
+const RANK={critical:0,full:1,low:2,ok:3};
+
+function capAlerts(){
+  const out=[];
+  S.stations.forEach(s=>{
+    const st=status(s);
+    if(st==='critical'){
+      const mins=s.flow<0&&s.ready>0?Math.round(s.ready/-s.flow*60):0;
+      out.push({id:'cap-c-'+s.id,sev:'critical',st:s.id,t:null,auto:true,kind:'to',title:`${s.name} critically low`,
+        body:`${s.ready} ready of ${s.cap} docks.`+(s.ready===0?' Station empty — riders being turned away.':s.flow<0?` Empty in ~${mins} min at current outflow (${-s.flow} bikes/hr).`:'')+(inRes(s.id)?` ${inRes(s.id)} bikes inbound.`:'')});
+    } else if(st==='full'){
+      const e=empty(s);
+      out.push({id:'cap-f-'+s.id,sev:'warn',st:s.id,t:null,auto:true,kind:'from',title:`${s.name} near full`,
+        body:`Only ${e} dock${e===1?'':'s'} free.`+(s.flow>0&&e>0?` Full in ~${Math.round(e/s.flow*60)} min — riders may be unable to return.`:'')+(outRes(s.id)?` ${outRes(s.id)} bikes being collected.`:'')});
+    }
+  });
+  return out;
+}
+const SEVR={critical:0,warn:1,info:2};
+const allAlerts=()=>capAlerts().concat(S.fleet).sort((a,b)=>SEVR[a.sev]-SEVR[b.sev]);
+const openAlerts=()=>allAlerts().filter(a=>!S.acked.has(a.id));
+const stAlerts=id=>openAlerts().filter(a=>a.st===id);
+
+function projection(s){
+  const h=Math.max(0,(510-now())/60);
+  const max=s.cap-s.dis-s.off;
+  return Math.max(0,Math.min(max,Math.round(s.ready+inRes(s.id)-outRes(s.id)+s.flow*h)));
+}
+
+function log(x,k){S.log.push({t:now(),x,k:k||''})}
+function toast(msg,err){
+  const d=document.createElement('div');d.className='toast'+(err?' err':'');d.textContent=msg;
+  $('#toasts').appendChild(d);setTimeout(()=>{d.style.transition='opacity .3s';d.style.opacity=0;setTimeout(()=>d.remove(),300)},3600);
+}
+
+/* ---------- KPIs ---------- */
+function renderKPIs(){
+  const st=S.stations;
+  const ready=st.reduce((a,s)=>a+s.ready,0),cap=st.reduce((a,s)=>a+s.cap,0),dis=st.reduce((a,s)=>a+s.dis,0),emp=st.reduce((a,s)=>a+empty(s),0);
+  const c={critical:0,low:0,ok:0,full:0};st.forEach(s=>c[status(s)]++);
+  const act=active(),moving=act.filter(t=>t.status==='enroute').reduce((a,t)=>a+t.n,0),sched=act.filter(t=>t.status==='scheduled').length;
+  const al=openAlerts(),crit=al.filter(a=>a.sev==='critical').length;
+  const need=c.critical+c.low+c.full;
+  const pct=Math.round(ready/cap*100);
+  $('#kpis').innerHTML=`
+  <div class="kpi"><div class="l">Ready bikes</div><div class="v num">${ready}<small> / ${cap} docks</small></div><div class="s">${dis} disabled in docks · ${emp} docks free</div></div>
+  <div class="kpi"><div class="l">Network fill</div><div class="v num">${pct}%</div><div class="bar"><i style="width:${pct}%"></i></div></div>
+  <div class="kpi ${c.critical?'hot':''}"><div class="l">Stations needing action</div><div class="v num">${need}<small> of ${st.length}</small></div><div class="s">${c.critical} critical · ${c.low} low · ${c.full} near full</div></div>
+  <div class="kpi"><div class="l">Rebalancing</div><div class="v num">${act.length}<small> active</small></div><div class="s">${moving} bikes in transit · ${sched} scheduled</div></div>
+  <div class="kpi ${crit?'hot':''}"><div class="l">Open alerts</div><div class="v num">${al.length}</div><div class="s">${crit} critical · ${al.length-crit} other</div></div>`;
+}
+
+/* ---------- Map ---------- */
+function matches(s){
+  if(S.q&&!(s.name+' '+s.district+' '+s.code).toLowerCase().includes(S.q))return false;
+  if(S.district&&s.district!==S.district)return false;
+  const st=status(s);
+  if(S.filter==='all')return true;
+  if(S.filter==='action')return st!=='ok';
+  if(S.filter==='alerts')return stAlerts(s.id).length>0;
+  return st===S.filter;
+}
+const R=s=>7+s.cap/4;
+function renderMap(){
+  let h=`<defs><marker id="ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0L10,5L0,10z" fill="#0d7c72"/></marker><marker id="ahr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0L10,5L0,10z" fill="#c0392b"/></marker></defs>
+  <rect width="620" height="230" fill="#f1f3ee"/>
+  <path d="M0,100 L58,110 C72,140 60,190 30,230 L0,230Z" fill="#cfe2e5"/>
+  <path d="M40,118 C110,128 160,118 215,132 S320,165 400,138 S540,98 640,110" fill="none" stroke="#cfe2e5" stroke-width="16" stroke-linecap="round"/>
+  <ellipse cx="568" cy="198" rx="46" ry="24" fill="#dcead3"/><ellipse cx="420" cy="172" rx="34" ry="16" fill="#dcead3"/>
+  <path d="M360,22 L620,92" stroke="#b9c1c3" stroke-width="2" stroke-dasharray="10 4"/>
+  <path d="M60,78 L300,40 M300,55 L470,58 M240,100 L330,150 L420,168 M180,160 L330,150 M470,58 L540,138 L568,196" stroke="#e1e5df" stroke-width="5" fill="none" stroke-linecap="round"/>
+  <text class="dl" x="96" y="226">HARBOURSIDE</text><text class="dl" x="190" y="26">OLD TOWN</text><text class="dl" x="330" y="222">RIVERSIDE</text><text class="dl" x="470" y="24">RAIL QUARTER</text><text class="dl" x="612" y="166" text-anchor="end">EASTGATE</text>
+  <rect x="318" y="142" width="24" height="16" rx="2" fill="none" stroke="#b9c7c9" stroke-width="1.2"/>`;
+  active().forEach(t=>{
+    const a=byId(t.from),b=byId(t.to);const dx=b.x-a.x,dy=b.y-a.y,L=Math.hypot(dx,dy)||1,ux=dx/L,uy=dy/L;
+    const sx=a.x+ux*(R(a)+2),sy=a.y+uy*(R(a)+2),ex=b.x-ux*(R(b)+5),ey=b.y-uy*(R(b)+5);
+    const cx=(sx+ex)/2-uy*28,cy=(sy+ey)/2+ux*28;
+    const u=t.pri==='Urgent';
+    h+=`<path class="trip ${t.status==='enroute'?'go':''} ${u?'urg':''}" d="M${sx},${sy} Q${cx},${cy} ${ex},${ey}" marker-end="url(#${u?'ahr':'ah'})"><title>${t.id}: ${esc(a.name)} → ${esc(b.name)} · ${t.n} bikes</title></path>`;
+  });
+  S.stations.forEach(s=>{
+    const st=status(s),r=R(s),m=matches(s);
+    const f=s.ready/s.cap,arc=2*Math.PI*(r+3.5);
+    h+=`<g class="st ${m?'':'dim'}" data-act="select" data-id="${s.id}" tabindex="0" role="button" aria-label="${esc(s.name)}">
+      ${S.sel===s.id?`<circle class="ring" cx="${s.x}" cy="${s.y}" r="${r+8}"/>`:''}
+      <circle cx="${s.x}" cy="${s.y}" r="${r+3.5}" fill="none" stroke="#dfe4e1" stroke-width="3"/>
+      <circle cx="${s.x}" cy="${s.y}" r="${r+3.5}" fill="none" stroke="${COL[st]}" stroke-width="3" stroke-dasharray="${arc*f} ${arc}" transform="rotate(-90 ${s.x} ${s.y})" opacity=".55"/>
+      <circle class="b" cx="${s.x}" cy="${s.y}" r="${r}" fill="${COL[st]}" stroke="#fff" stroke-width="1.5"/>
+      <text class="cnt" x="${s.x}" y="${s.y+3.5}" text-anchor="middle">${s.ready}</text>
+      <text class="lbl" x="${s.x}" y="${s.y+r+13}" text-anchor="middle">${esc(s.name)}</text>
+      <title>${esc(s.name)} — ${s.ready}/${s.cap} ready · ${LBL[st]}</title></g>`;
+  });
+  $('#map').innerHTML=h;
+}
+
+/* ---------- List ---------- */
+function renderChips(){
+  const defs=[['all','All'],['action','Needs action'],['critical','Critical'],['low','Low'],['ok','Balanced'],['full','Near full'],['alerts','With alerts']];
+  const save=S.filter;
+  $('#chips').innerHTML=defs.map(([k,l])=>{S.filter=k;const n=S.stations.filter(matches).length;return`<button class="chip ${save===k?'on':''}" data-act="filter" data-f="${k}">${l}<b>${n}</b></button>`}).join('');
+  S.filter=save;
+}
+function renderList(){
+  renderChips();
+  let rows=S.stations.filter(matches);
+  const srt={urgency:(a,b)=>RANK[status(a)]-RANK[status(b)]||a.ready/a.cap-b.ready/b.cap,fill:(a,b)=>a.ready/a.cap-b.ready/b.cap,name:(a,b)=>a.name.localeCompare(b.name),cap:(a,b)=>b.cap-a.cap}[S.sort];
+  rows.sort(srt);
+  $('#listcount').textContent=`${rows.length} of ${S.stations.length} shown`;
+  let h=`<div class="row hd"><div>Station</div><div>Ready / capacity</div><div>Empty</div><div>Fleet</div><div>Status</div></div>`;
+  if(!rows.length)h+=`<div class="empty-st">No stations match these filters.</div>`;
+  rows.forEach(s=>{
+    const st=status(s),al=stAlerts(s.id).length,i=inRes(s.id),o=outRes(s.id);
+    const w=v=>(v/s.cap*100).toFixed(1)+'%';
+    const fl=[s.dis?`${s.dis} disabled`:'',s.off?`${s.off} dock off`:''].filter(Boolean).join(' · ')||'<span style="color:var(--faint)">—</span>';
+    h+=`<div class="row ${S.sel===s.id?'sel':''}" data-act="select" data-id="${s.id}" tabindex="0" role="button">
+      <div style="min-width:0"><div class="nm">${esc(s.name)}</div><div class="dist">${esc(s.district)} · ${s.code}${al?`<span class="abadge">▲ ${al}</span>`:''}${i?`<span class="rv" title="Inbound">+${i}</span>`:''}${o?`<span class="rv" title="Outbound">−${o}</span>`:''}</div></div>
+      <div class="fill"><div class="tr"><i style="width:${w(s.ready)};background:${COL[st]}"></i><i style="width:${w(s.dis)};background:#f0b658"></i></div><div class="tx num">${s.ready}<small>/${s.cap}</small></div></div>
+      <div class="num" style="font-weight:650">${empty(s)}</div>
+      <div class="fleet">${fl}</div>
+      <div><span class="pill p-${st}">${LBL[st]}</span></div></div>`;
+  });
+  $('#tbl').innerHTML=h;
+}
+
+/* ---------- Detail ---------- */
+function spark(s){
+  const W=300,H=62,pad=4;const pts=s.hist.slice(0,-1).concat([s.ready]);
+  const xs=i=>pad+i*(W*0.72-pad)/(pts.length-1),ys=v=>H-12-(v/s.cap)*(H-20);
+  const line=pts.map((v,i)=>`${i?'L':'M'}${xs(i).toFixed(1)},${ys(v).toFixed(1)}`).join('');
+  const lx=xs(pts.length-1),ly=ys(s.ready),p=projection(s),px=W-pad,py=ys(p);
+  const st=status(s);
+  return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-label="Ready bikes trend">
+    <line x1="0" x2="${W}" y1="${ys(s.cap*.2)}" y2="${ys(s.cap*.2)}" stroke="#f3c9c4" stroke-dasharray="2 3"/>
+    <line x1="0" x2="${W}" y1="${ys(s.cap*.85)}" y2="${ys(s.cap*.85)}" stroke="#d5d3f3" stroke-dasharray="2 3"/>
+    <path d="${line} L${lx},${H-12} L${pad},${H-12}Z" fill="${COL[st]}" opacity=".1"/>
+    <path d="${line}" fill="none" stroke="${COL[st]}" stroke-width="2" vector-effect="non-scaling-stroke"/>
+    <path d="M${lx},${ly} L${px},${py}" stroke="#6b7a82" stroke-width="1.5" stroke-dasharray="4 3" fill="none" vector-effect="non-scaling-stroke"/>
+    <circle cx="${lx}" cy="${ly}" r="3" fill="${COL[st]}"/><circle cx="${px-2}" cy="${py}" r="2.6" fill="#fff" stroke="#6b7a82" stroke-width="1.4"/>
+    <text x="${pad}" y="${H-1}" font-size="9" fill="#8b979e">05:10</text><text x="${lx}" y="${H-1}" font-size="9" fill="#8b979e" text-anchor="middle">now</text><text x="${W-pad}" y="${H-1}" font-size="9" fill="#8b979e" text-anchor="end">08:30</text>
+  </svg>`;
+}
+function renderDetail(){
+  const s=byId(S.sel),st=status(s),e=empty(s),o=outRes(s.id),i=inRes(s.id),p=projection(s);
+  let risk;
+  if(s.flow<0)risk=s.ready>0?`<span class="${s.ready/-s.flow<0.75?'warn':''}">Empty in ~${Math.round(s.ready/-s.flow*60)} min</span> at current outflow`:`<span class="warn">Empty now</span> — riders turned away`;
+  else if(s.flow>0)risk=e>0?`<span class="${e/s.flow<0.75?'warn':''}">Full in ~${Math.round(e/s.flow*60)} min</span> at current inflow`:`<span class="warn">No docks free</span>`;
+  else risk='Stable demand';
+  let docks='';const outShown=Math.min(o,s.ready),inShown=Math.min(i,e);
+  for(let k=0;k<s.ready-outShown;k++)docks+='<i class="dk r"></i>';
+  for(let k=0;k<outShown;k++)docks+='<i class="dk out" title="Reserved for pickup"></i>';
+  for(let k=0;k<s.dis;k++)docks+='<i class="dk d" title="Disabled bike"></i>';
+  for(let k=0;k<inShown;k++)docks+='<i class="dk in" title="Reserved for inbound bike"></i>';
+  for(let k=0;k<e-inShown;k++)docks+='<i class="dk"></i>';
+  for(let k=0;k<s.off;k++)docks+='<i class="dk o" title="Dock out of service"></i>';
+  const al=stAlerts(s.id);
+  $('#detail').innerHTML=`
+    <div class="dh"><div><h3>${esc(s.name)}</h3><div class="meta">${esc(s.district)} · ${s.code} · ${s.cap} docks · demand ${s.flow>0?'+':''}${s.flow} bikes/hr</div></div><div class="sp"></div><span class="pill p-${st}">${LBL[st]}</span></div>
+    <div class="dstats">
+      <div class="ds"><div class="l">Ready</div><div class="v num">${s.ready}<small>/${s.cap}</small></div></div>
+      <div class="ds"><div class="l">Empty docks</div><div class="v num">${e}</div></div>
+      <div class="ds"><div class="l">Disabled</div><div class="v num">${s.dis}</div></div>
+      <div class="ds"><div class="l">Docks off</div><div class="v num">${s.off}</div></div>
+    </div>
+    <div class="docks">${docks}</div>
+    <div class="dkey"><span><i class="dk r"></i>Ready</span><span><i class="dk d"></i>Disabled</span><span><i class="dk"></i>Empty</span><span><i class="dk o"></i>Offline</span>${o?'<span><i class="dk out"></i>Reserved out</span>':''}${i?'<span><i class="dk in"></i>Inbound</span>':''}</div>
+    <div class="trend">${spark(s)}<div class="risk"><div>${risk}</div><div>Projected 08:30: <b class="num">${p}</b> ready</div><div>${i||o?`Queued: ${i?`+${i} in`:''}${i&&o?' · ':''}${o?`−${o} out`:''}`:'No trips queued'}</div></div></div>
+    ${al.length?`<div class="dal">${al.map(a=>`<div class="${a.sev==='critical'?'c':''}"><b>${esc(a.title)}</b> — ${esc(a.body)}</div>`).join('')}</div>`:''}
+    <div class="dnote">${esc(s.note)}</div>
+    <div class="dact">
+      <button class="btn pri" data-act="plan-to" data-id="${s.id}">⇣ Bring bikes here</button>
+      <button class="btn" data-act="plan-from" data-id="${s.id}">⇡ Send bikes from here</button>
+      ${s.dis?`<button class="btn" data-act="repair" data-id="${s.id}">Repair 1 bike on site</button>`:''}
+      ${s.off?`<button class="btn" data-act="restore" data-id="${s.id}">Restore dock</button>`:''}
+    </div>`;
+}
+
+/* ---------- Tabs / panel ---------- */
+function renderTabs(){
+  const a=active().length,al=openAlerts(),c=al.some(x=>x.sev==='critical');
+  const T=[['dispatch','Rebalance',''],['queue','Queue',`<span class="bd ${a?'t':''}">${a}</span>`],['alerts','Alerts',`<span class="bd ${c?'r':''}">${al.length}</span>`],['log','Shift log','']];
+  $('#tabs').innerHTML=T.map(([k,l,b])=>`<button class="tab ${S.tab===k?'on':''}" data-act="tab" data-tab="${k}">${l}${b}</button>`).join('');
+}
+function suggestion(){
+  const half=s=>Math.ceil(s.cap*.5);
+  const dests=S.stations.filter(s=>['critical','low'].includes(status(s))).map(s=>({s,need:half(s)-(s.ready+inRes(s.id))})).filter(d=>d.need>0).sort((a,b)=>a.s.ready/a.s.cap-b.s.ready/b.s.cap);
+  if(!dests.length)return null;
+  const d=dests[0];
+  const src=S.stations.filter(s=>s.id!==d.s.id).map(s=>({s,sur:availFrom(s)-half(s)})).filter(x=>x.sur>0).sort((a,b)=>b.sur-a.sur)[0];
+  if(!src)return null;
+  const n=Math.min(d.need,src.sur,12,availTo(d.s));
+  return n>0?{from:src.s.id,to:d.s.id,n}:null;
+}
+function bestSource(toId){const c=S.stations.filter(s=>s.id!==toId).sort((a,b)=>(availFrom(b)-b.cap*.5)-(availFrom(a)-a.cap*.5))[0];return c?c.id:''}
+function bestDest(fromId){const c=S.stations.filter(s=>s.id!==fromId).sort((a,b)=>(a.ready+inRes(a.id))/a.cap-(b.ready+inRes(b.id))/b.cap)[0];return c?c.id:''}
+
+function renderPanel(){
+  const P=$('#panel');
+  if(S.tab==='dispatch'){
+    const sg=suggestion(),f=S.form;
+    const opt=(sel,kind)=>`<option value="">Select station…</option>`+S.stations.map(s=>`<option value="${s.id}" ${sel===s.id?'selected':''}>${esc(s.name)} — ${kind==='from'?availFrom(s)+' avail.':availTo(s)+' docks free'}</option>`).join('');
+    P.innerHTML=`
+      ${sg?`<div class="sugg"><span>💡</span><div class="t">Suggested: <b>${esc(byId(sg.from).name)} → ${esc(byId(sg.to).name)}</b> · ${sg.n} bikes</div><button class="btn xs" data-act="use-sugg" data-from="${sg.from}" data-to="${sg.to}" data-n="${sg.n}">Use</button></div>`:`<div class="sugg" style="background:var(--okbg);border-color:#bfe3cf"><span>✓</span><div class="t">No low stations without cover — network looks balanced.</div></div>`}
+      <div class="fgrid">
+        <label class="f">Pick up from<select id="f-from">${opt(f.from,'from')}</select></label>
+        <button class="swap" data-act="swap" title="Swap direction" aria-label="Swap">⇄</button>
+        <label class="f">Drop off at<select id="f-to">${opt(f.to,'to')}</select></label>
+      </div>
+      <div class="fgrid2">
+        <label class="f">Bikes<div class="stepper"><button type="button" data-act="step" data-d="-1" aria-label="Fewer">−</button><input id="f-n" type="number" min="1" max="12" value="${f.n}" class="num"><button type="button" data-act="step" data-d="1" aria-label="More">+</button></div></label>
+        <label class="f">Vehicle<select id="f-veh">${S.vehicles.map(v=>{const busy=active().filter(t=>t.veh===v.id).length;return`<option value="${v.id}" ${f.veh===v.id?'selected':''}>${v.name} (${v.cap})${busy?` · ${busy} queued`:''}</option>`}).join('')}</select></label>
+        <label class="f">Priority<select id="f-pri"><option ${f.pri==='Urgent'?'selected':''}>Urgent</option><option ${f.pri==='Standard'?'selected':''}>Standard</option></select></label>
+      </div>
+      <label class="f" style="margin-top:8px">Note for driver<input id="f-note" value="${esc(f.note)}" placeholder="e.g. use loading bay on Quay Street"></label>
+      <div class="preview" id="f-preview"></div>
+      <div class="frow"><div class="ferr" id="f-err"></div><button class="btn pri" id="f-submit" data-act="submit">Schedule trip</button></div>`;
+    updatePreview();
+  } else if(S.tab==='queue'){
+    const a=active().sort((x,y)=>(x.status==='enroute'?0:1)-(y.status==='enroute'?0:1)||(x.pri==='Urgent'?0:1)-(y.pri==='Urgent'?0:1)||x.created-y.created);
+    const t=now();
+    let h=a.length?'':`<div class="nothing">No trips in the queue.<br><span class="lnk" data-act="tab" data-tab="dispatch">Schedule a rebalancing trip →</span></div>`;
+    a.forEach(tr=>{
+      const A=byId(tr.from),B=byId(tr.to),late=t>tr.eta;
+      const prog=tr.status==='enroute'?Math.min(100,Math.max(4,(t-tr.dep)/(tr.eta-tr.dep)*100)):0;
+      h+=`<div class="trip ${S.flash===tr.id?'flash':''}" id="trip-${tr.id}">
+        <div class="th"><b>${tr.id}</b>${tr.pri==='Urgent'?'<span class="tag urg">Urgent</span>':''}<span class="sp"></span>${late?'<span class="tag late">Overdue</span>':''}<span class="tag ${tr.status==='enroute'?'go':'sch'}">${tr.status==='enroute'?'En route':'Scheduled'}</span></div>
+        <div class="rt"><a data-act="select" data-id="${A.id}">${esc(A.name)}</a><span class="arr">→</span><a data-act="select" data-id="${B.id}">${esc(B.name)}</a></div>
+        <div class="mt num">${tr.n} bikes · ${esc(veh(tr.veh).name)} · created ${fmt(tr.created)}${tr.status==='enroute'?` · departed ${fmt(tr.dep)}`:''} · ETA ${fmt(tr.eta)}</div>
+        ${tr.note?`<div class="mt" style="font-style:italic">“${esc(tr.note)}”</div>`:''}
+        ${tr.status==='enroute'?`<div class="prog"><i style="width:${prog}%"></i></div>`:''}
+        <div class="ta">${tr.status==='scheduled'?`<button class="btn xs" data-act="start" data-trip="${tr.id}">Mark departed</button>`:''}<button class="btn xs pri" data-act="complete" data-trip="${tr.id}">✓ Mark complete</button><button class="btn xs ghost" data-act="cancel" data-trip="${tr.id}">Cancel</button></div>
+      </div>`;
+    });
+    const d=S.trips.filter(x=>x.status==='done').sort((x,y)=>y.doneAt-x.doneAt);
+    if(d.length){h+=`<div class="sec">Completed this shift</div>`+d.map(x=>`<div class="done"><span class="ck">✓</span><span class="num">${fmt(x.doneAt)}</span><span><b>${x.id}</b> ${esc(byId(x.from).name)} → ${esc(byId(x.to).name)} · ${x.n} bikes</span></div>`).join('')}
+    P.innerHTML=h;
+    if(S.flash){const el=$('#trip-'+S.flash);if(el)el.scrollIntoView({block:'nearest'});setTimeout(()=>{S.flash=null;const e2=$('.trip.flash');if(e2)e2.classList.remove('flash')},1800)}
+  } else if(S.tab==='alerts'){
+    const all=allAlerts(),open=all.filter(a=>!S.acked.has(a.id)),ack=all.filter(a=>S.acked.has(a.id));
+    const card=(a,isAck)=>`<div class="al ${a.sev} ${isAck?'acked':''}"><div class="ic"></div><div class="bd">
+      <div class="tt">${esc(a.title)}<small>${a.auto?'live':fmt(a.t)}</small></div><div class="tx">${esc(a.body)}</div>
+      <div class="aa">${a.st?`<button class="btn xs" data-act="select" data-id="${a.st}">View station</button>`:''}${a.kind==='to'?`<button class="btn xs" data-act="plan-to" data-id="${a.st}">Plan top-up</button>`:''}${a.kind==='from'?`<button class="btn xs" data-act="plan-from" data-id="${a.st}">Plan collection</button>`:''}${isAck?`<button class="btn xs ghost" data-act="unack" data-alert="${a.id}">Reopen</button>`:`<button class="btn xs" data-act="ack" data-alert="${a.id}">Acknowledge</button>`}</div></div></div>`;
+    let h=open.length?open.map(a=>card(a,false)).join(''):`<div class="nothing">All alerts acknowledged.</div>`;
+    if(ack.length)h+=`<div class="sec"><span class="lnk" data-act="toggle-acked">${S.showAcked?'▾':'▸'} Acknowledged (${ack.length})</span></div>`+(S.showAcked?ack.map(a=>card(a,true)).join(''):'');
+    P.innerHTML=h;
+  } else {
+    P.innerHTML=S.log.slice().reverse().map(l=>`<div class="lg ${l.k}"><span class="t num">${fmt(l.t)}</span><span class="x">${esc(l.x)}</span></div>`).join('');
+  }
+}
+
+function validate(){
+  const f=S.form,A=byId(f.from),B=byId(f.to),v=veh(f.veh),n=f.n;
+  if(!A||!B)return{ok:false,msg:'Choose pickup and drop-off stations.'};
+  if(A.id===B.id)return{ok:false,msg:'Pickup and drop-off must differ.'};
+  if(!Number.isInteger(n)||n<1)return{ok:false,msg:'Enter at least 1 bike.'};
+  if(n>v.cap)return{ok:false,msg:`${v.name} carries max ${v.cap} bikes.`};
+  if(n>availFrom(A))return{ok:false,msg:`${A.name} has only ${availFrom(A)} unreserved ready bike${availFrom(A)===1?'':'s'}.`};
+  if(n>availTo(B))return{ok:false,msg:`${B.name} has only ${availTo(B)} free dock${availTo(B)===1?'':'s'} after queued trips.`};
+  return{ok:true};
+}
+function updatePreview(){
+  const f=S.form,A=byId(f.from),B=byId(f.to),v=validate(),pv=$('#f-preview');if(!pv)return;
+  const box=(lbl,s,delta)=>{if(!s)return`<div class="pv"><div class="l">${lbl}</div><div class="n" style="color:var(--faint)">—</div></div>`;
+    const base=s.ready+inRes(s.id)-outRes(s.id),after=base+delta;
+    const fake=Object.assign({},s,{ready:Math.max(0,Math.min(s.cap,after))});
+    return`<div class="pv"><div class="l">${lbl} · ${esc(s.name)}</div><div class="n num">${base}<span class="ar">→</span>${after}<span style="color:var(--faint);font-weight:500;font-size:12px"> / ${s.cap}</span></div><span class="pill p-${status(fake)}" style="margin-top:3px">${LBL[status(fake)]}</span></div>`};
+  pv.innerHTML=box('Pickup',A,-(f.n||0))+box('Drop-off',B,(f.n||0));
+  $('#f-err').innerHTML=v.ok?`<span class="fok">Ready to schedule · ETA ~${fmt(now()+travel(A,B))}</span>`:esc(v.msg);
+  $('#f-submit').disabled=!v.ok;
+}
+const travel=(A,B)=>8+Math.round(Math.hypot(A.x-B.x,A.y-B.y)/14);
+
+function renderAll(){renderKPIs();renderMap();renderList();renderDetail();renderTabs();renderPanel()}
+function refreshData(){renderKPIs();renderMap();renderList();renderDetail();renderTabs()}
+
+/* ---------- Events ---------- */
+function select(id){S.sel=id;renderMap();renderList();renderDetail();if(window.innerWidth<=880)$('#detail').scrollIntoView({behavior:'smooth',block:'start'})}
+function planTo(id){S.form.to=id;if(!S.form.from||S.form.from===id)S.form.from=bestSource(id);const A=byId(S.form.from),B=byId(id);S.form.n=Math.max(1,Math.min(12,Math.ceil(B.cap*.5)-(B.ready+inRes(id)),availFrom(A),availTo(B)));S.form.pri=status(B)==='critical'?'Urgent':'Standard';S.tab='dispatch';S.sel=id;renderAll()}
+function planFrom(id){S.form.from=id;if(!S.form.to||S.form.to===id)S.form.to=bestDest(id);const A=byId(id),B=byId(S.form.to);S.form.n=Math.max(1,Math.min(12,A.ready-Math.ceil(A.cap*.5)-outRes(id),availTo(B)));S.form.pri='Standard';S.tab='dispatch';S.sel=id;renderAll()}
+
+document.addEventListener('click',e=>{
+  const el=e.target.closest('[data-act]');if(!el)return;
+  const a=el.dataset.act,id=el.dataset.id;
+  if(a==='select')return select(id);
+  if(a==='filter'){S.filter=el.dataset.f;renderMap();renderList();return}
+  if(a==='tab'){S.tab=el.dataset.tab;renderTabs();renderPanel();return}
+  if(a==='plan-to')return planTo(id);
+  if(a==='plan-from')return planFrom(id);
+  if(a==='use-sugg'){Object.assign(S.form,{from:el.dataset.from,to:el.dataset.to,n:+el.dataset.n,pri:'Urgent'});S.sel=el.dataset.to;renderAll();return}
+  if(a==='swap'){const f=S.form;[f.from,f.to]=[f.to,f.from];renderPanel();return}
+  if(a==='step'){S.form.n=Math.max(1,Math.min(12,(S.form.n||0)+(+el.dataset.d)));$('#f-n').value=S.form.n;updatePreview();return}
+  if(a==='submit'){
+    const v=validate();if(!v.ok){toast(v.msg,true);return}
+    const f=S.form,A=byId(f.from),B=byId(f.to),t=now();
+    const tr={id:'RB-'+S.next++,from:f.from,to:f.to,n:f.n,veh:f.veh,pri:f.pri,note:f.note.trim(),status:'scheduled',created:t,eta:t+travel(A,B)};
+    S.trips.push(tr);log(`${tr.id} scheduled: ${A.name} → ${B.name}, ${tr.n} bikes (${veh(tr.veh).name})`);
+    toast(`${tr.id} scheduled · ${A.name} → ${B.name} · ${tr.n} bikes`);
+    S.form={from:'',to:'',n:6,veh:f.veh,pri:'Urgent',note:''};S.tab='queue';S.flash=tr.id;renderAll();return}
+  const tr=el.dataset.trip&&S.trips.find(x=>x.id===el.dataset.trip);
+  if(a==='start'&&tr){const t=now();tr.status='enroute';tr.dep=t;tr.eta=Math.max(tr.eta,t+travel(byId(tr.from),byId(tr.to))-4);log(`${tr.id} departed ${byId(tr.from).name} (${veh(tr.veh).name})`);toast(`${tr.id} marked departed`);refreshData();renderPanel();return}
+  if(a==='complete'&&tr){
+    const A=byId(tr.from),B=byId(tr.to);const n=Math.min(tr.n,A.ready,empty(B));
+    A.ready-=n;B.ready+=n;tr.n=n;tr.status='done';tr.doneAt=now();if(!tr.dep)tr.dep=tr.doneAt;
+    log(`${tr.id} complete — ${B.name} now ${B.ready}/${B.cap}, ${A.name} ${A.ready}/${A.cap}`,'ok');
+    toast(`${tr.id} complete — ${B.name} now ${B.ready}/${B.cap}`);refreshData();renderPanel();return}
+  if(a==='cancel'&&tr){S.trips=S.trips.filter(x=>x!==tr);log(`${tr.id} cancelled (${byId(tr.from).name} → ${byId(tr.to).name})`,'warn');toast(`${tr.id} cancelled — reservations released`);refreshData();renderPanel();return}
+  if(a==='ack'){const al=allAlerts().find(x=>x.id===el.dataset.alert);S.acked.add(el.dataset.alert);if(al)log(`Acknowledged: ${al.title}`);toast('Alert acknowledged');refreshData();renderPanel();return}
+  if(a==='unack'){S.acked.delete(el.dataset.alert);refreshData();renderPanel();return}
+  if(a==='toggle-acked'){S.showAcked=!S.showAcked;renderPanel();return}
+  if(a==='repair'){const s=byId(id);if(s.dis>0){s.dis--;s.ready++;log(`1 bike repaired on site at ${s.name}`,'ok');toast(`${s.name}: bike back in service (${s.ready} ready)`);refreshData();if(S.tab!=='dispatch')renderPanel();else renderPanel()}return}
+  if(a==='restore'){const s=byId(id);if(s.off>0){s.off--;log(`Dock restored at ${s.name}`,'ok');toast(`${s.name}: dock back in service`);refreshData();renderPanel()}return}
+});
+document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches('[data-act="select"][tabindex]')){e.preventDefault();select(e.target.dataset.id)}});
+$('#panel').addEventListener('input',e=>{
+  const t=e.target;if(!t.id||!t.id.startsWith('f-'))return;
+  const k=t.id.slice(2);S.form[k]=k==='n'?parseInt(t.value,10):t.value;updatePreview();
+});
+$('#q').addEventListener('input',e=>{S.q=e.target.value.trim().toLowerCase();renderMap();renderList()});
+$('#sort').addEventListener('change',e=>{S.sort=e.target.value;renderList()});
+const dsel=$('#district');[...new Set(S.stations.map(s=>s.district))].forEach(d=>dsel.insertAdjacentHTML('beforeend',`<option>${d}</option>`));
+dsel.addEventListener('change',e=>{S.district=e.target.value;renderMap();renderList()});
+
+let lastMin=Math.floor(now());
+setInterval(()=>{
+  const t=now(),m=Math.floor(t);
+  const s=fmt(t);$('#clock').innerHTML=s.slice(0,2)+'<span>:</span>'+s.slice(3);
+  if(m!==lastMin){lastMin=m;renderDetail();if(S.tab==='queue')renderPanel()}
+},1000);
+$('#clock').innerHTML='07<span>:</span>12';
+renderAll();
+})();
+</script>
+</body>
+</html>

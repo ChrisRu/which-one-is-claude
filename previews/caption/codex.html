@@ -1,0 +1,1057 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>After the Harbor — Caption Editor</title>
+  <style>
+    html, body { margin: 0; background: #f7f7f5; }
+  </style>
+</head>
+<body>
+  <harbor-caption-editor></harbor-caption-editor>
+
+  <template id="editor-template">
+    <style>
+      :host {
+        --surface: #f7f7f5;
+        --paper: #fff;
+        --ink: #161616;
+        --secondary: #565653;
+        --line: #d5d5d1;
+        --teal: #146a64;
+        --selected: #e9f2ef;
+        --error: #a33028;
+        --mono: ui-monospace, SFMono-Regular, Consolas, "Liberation Mono", monospace;
+        display: block;
+        color: var(--ink);
+        font: 13px Arial, sans-serif;
+      }
+
+      *, *::before, *::after { box-sizing: border-box; }
+      h1, h2, p { margin: 0; }
+      h1 { font-size: 23px; line-height: 1.1; letter-spacing: -.55px; }
+      h2 { font-size: 14px; line-height: 1.2; }
+      button, input, textarea { font: inherit; color: inherit; }
+      button {
+        border: 1px solid var(--line);
+        border-radius: 0;
+        background: var(--paper);
+        min-height: 33px;
+        padding: 0 11px;
+        cursor: pointer;
+        white-space: nowrap;
+      }
+      button:hover:not(:disabled) { background: #eeeee9; }
+      button:disabled { color: #777773; background: var(--surface); cursor: default; }
+      button:focus-visible, input:focus-visible, textarea:focus-visible, [tabindex]:focus-visible {
+        outline: 2px solid var(--teal);
+        outline-offset: 2px;
+      }
+      .primary { color: var(--paper); background: var(--ink); border-color: var(--ink); }
+      .primary:hover:not(:disabled) { background: #363633; }
+      .mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+      .secondary { color: var(--secondary); }
+
+      .app {
+        height: 100vh;
+        height: 100dvh;
+        min-height: 650px;
+        display: grid;
+        grid-template-rows: auto auto minmax(0, 1fr);
+        background: var(--surface);
+      }
+      .toolbar {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 18px;
+        min-height: 72px;
+        padding: 10px 24px;
+        background: var(--paper);
+        border-bottom: 1px solid var(--line);
+      }
+      .project { display: grid; gap: 4px; }
+      .project-label { font-size: 11px; color: var(--secondary); }
+      .actions, .action-group, .transport {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 6px;
+      }
+      .actions { gap: 12px; }
+      .action-group + .action-group {
+        border-left: 1px solid var(--line);
+        padding-left: 12px;
+      }
+      .export-button { border-color: #777773; }
+
+      .timeline {
+        min-width: 0;
+        margin: 20px 24px 0;
+        border: 1px solid var(--line);
+        background: var(--paper);
+      }
+      .timeline-header, .panel-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 10px;
+        border-bottom: 1px solid var(--line);
+      }
+      .timeline-header { min-height: 49px; padding: 7px 14px; }
+      .transport { gap: 12px; }
+      .clock { display: flex; gap: 7px; align-items: center; font-size: 12px; }
+      .play-button {
+        min-width: 76px;
+        display: inline-flex;
+        gap: 8px;
+        align-items: center;
+        justify-content: center;
+      }
+      .play-icon {
+        display: inline-block;
+        width: 0;
+        height: 0;
+        border-top: 4px solid transparent;
+        border-bottom: 4px solid transparent;
+        border-left: 6px solid currentColor;
+      }
+      .play-button[data-playing] .play-icon {
+        width: 7px;
+        height: 9px;
+        border: 0;
+        border-left: 2px solid currentColor;
+        border-right: 2px solid currentColor;
+      }
+      .tracks {
+        display: grid;
+        grid-template-columns: 82px minmax(0, 1fr);
+        padding-right: 16px;
+      }
+      .track-labels {
+        display: grid;
+        grid-template-rows: 26px 66px 34px;
+        padding-left: 14px;
+        border-right: 1px solid var(--line);
+        color: var(--secondary);
+        font-size: 10px;
+        letter-spacing: .45px;
+        text-transform: uppercase;
+      }
+      .track-labels span { display: flex; align-items: center; }
+      .track-labels span + span { border-top: 1px solid var(--line); }
+      .plot { position: relative; height: 126px; cursor: crosshair; }
+      .wave-lane, .caption-lane { position: absolute; inset-inline: 0; border-top: 1px solid var(--line); }
+      .wave-lane { top: 26px; height: 66px; background: var(--surface); }
+      .caption-lane { top: 92px; height: 34px; }
+      canvas { display: block; width: 100%; height: 100%; }
+      .tick {
+        position: absolute;
+        inset-block: 0;
+        width: 1px;
+        background: var(--line);
+        pointer-events: none;
+      }
+      .tick-label {
+        position: absolute;
+        top: 7px;
+        left: 0;
+        transform: translateX(-50%);
+        font: 10px var(--mono);
+        color: var(--secondary);
+        white-space: nowrap;
+      }
+      .tick:first-child .tick-label { transform: none; padding-left: 4px; }
+      .tick:last-child .tick-label { transform: translateX(-100%); padding-right: 4px; }
+      .scrubber { position: absolute; inset: 0 0 34px; }
+      .scrubber:focus-visible { outline-offset: -3px; }
+      .cue-track { position: absolute; inset: 92px 0 0; pointer-events: none; }
+      .cue-bar {
+        position: absolute;
+        top: 5px;
+        height: 23px;
+        min-height: 0;
+        min-width: 1px;
+        overflow: hidden;
+        padding: 0;
+        border: 1px solid #bcbcb6;
+        background: #eaeae6;
+        color: #464643;
+        font: 11px var(--mono);
+        pointer-events: auto;
+      }
+      .cue-bar:hover:not(:disabled) { background: #ddded8; }
+      .cue-bar[aria-pressed="true"], .cue-bar[aria-pressed="true"]:hover:not(:disabled) {
+        color: var(--paper);
+        border-color: var(--teal);
+        background: var(--teal);
+      }
+      .playhead {
+        position: absolute;
+        z-index: 2;
+        inset-block: 0;
+        width: 1px;
+        background: var(--teal);
+        pointer-events: none;
+      }
+      .playhead::before {
+        content: "";
+        position: absolute;
+        top: 0;
+        left: -4px;
+        border-left: 4px solid transparent;
+        border-right: 4px solid transparent;
+        border-top: 5px solid var(--teal);
+      }
+      .now {
+        display: flex;
+        align-items: baseline;
+        gap: 12px;
+        min-height: 42px;
+        padding: 12px 14px;
+        border-top: 1px solid var(--line);
+      }
+      .now-label {
+        flex: none;
+        color: var(--secondary);
+        font-size: 11px;
+        font-weight: bold;
+      }
+      .now-text { white-space: pre-line; overflow-wrap: anywhere; }
+
+      .work {
+        display: grid;
+        grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+        gap: 16px;
+        min-height: 0;
+        margin: 16px 24px 24px;
+      }
+      .panel {
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+        min-height: 0;
+        border: 1px solid var(--line);
+        background: var(--paper);
+      }
+      .panel-header { flex: none; min-height: 45px; padding: 9px 14px; }
+      .panel-meta { font-size: 11px; }
+      .selected-number { color: var(--teal); }
+      .table-scroll { flex: 1; min-height: 0; overflow: auto; }
+      .table-scroll:focus-visible { outline-offset: -2px; }
+      table { width: 100%; border-collapse: separate; border-spacing: 0; table-layout: fixed; }
+      .number-col { width: 47px; }
+      .time-col { width: 101px; }
+      th, td { text-align: left; vertical-align: middle; border-bottom: 1px solid var(--line); }
+      thead th {
+        position: sticky;
+        z-index: 1;
+        top: 0;
+        height: 34px;
+        padding: 0 6px;
+        background: var(--surface);
+        color: var(--secondary);
+        font-size: 10px;
+        letter-spacing: .45px;
+        text-transform: uppercase;
+      }
+      thead th:first-child { padding-left: 14px; }
+      thead th:last-child { padding-left: 8px; }
+      tbody tr { cursor: pointer; }
+      tbody tr:hover { background: var(--surface); }
+      tbody tr.is-selected { background: var(--selected); }
+      tbody td { height: 47px; padding: 5px 6px; }
+      tbody td:first-child { border-left: 3px solid transparent; padding-left: 11px; }
+      tbody tr.is-selected td:first-child { border-left-color: var(--teal); color: var(--teal); }
+      tbody td:last-child { padding: 0 6px 0 3px; }
+      td.mono { font-size: 11px; }
+      .caption-button {
+        display: block;
+        width: 100%;
+        min-height: 44px;
+        padding: 7px 5px;
+        border: 0;
+        background: transparent;
+        text-align: left;
+        white-space: pre-line;
+        overflow-wrap: anywhere;
+        line-height: 1.35;
+      }
+      .caption-button:hover:not(:disabled) { background: transparent; }
+      .caption-button:focus-visible { outline-offset: -2px; }
+
+      .cue-form {
+        display: flex;
+        flex: 1;
+        flex-direction: column;
+        gap: 15px;
+        min-height: 0;
+        overflow: auto;
+        padding: 15px 14px 14px;
+      }
+      .time-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+      .field { display: grid; gap: 6px; min-width: 0; }
+      .field label { font-size: 12px; font-weight: bold; }
+      input, textarea {
+        display: block;
+        width: 100%;
+        min-width: 0;
+        border: 1px solid var(--line);
+        border-radius: 0;
+        padding: 8px 9px;
+        background: var(--paper);
+      }
+      input { height: 35px; font-size: 12px; }
+      textarea { line-height: 1.5; resize: none; }
+      [aria-invalid="true"] { border-color: var(--error); }
+      .text-field {
+        display: flex;
+        flex: 1;
+        flex-direction: column;
+        min-height: 126px;
+      }
+      .text-heading, .form-footer, .dialog-footer {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 10px;
+      }
+      .text-field textarea { flex: 1; min-height: 100px; }
+      .character-count { color: var(--secondary); font-size: 11px; }
+      .feedback { font-size: 12px; line-height: 1.35; color: var(--secondary); }
+      .feedback.is-error { color: var(--error); }
+      .form-footer .primary { padding-inline: 16px; }
+
+      dialog {
+        width: min(600px, calc(100% - 28px));
+        max-height: calc(100% - 28px);
+        padding: 0;
+        color: var(--ink);
+        border: 1px solid var(--line);
+        border-radius: 0;
+        background: var(--paper);
+      }
+      dialog::backdrop { background: rgb(22 22 22 / 30%); }
+      .dialog-body { padding: 14px; }
+      .export-text { height: min(360px, 53vh); background: var(--surface); font: 12px/1.55 var(--mono); }
+      .dialog-footer { margin-top: 12px; }
+
+      @media (max-width: 760px) {
+        .app { height: auto; min-height: 100vh; }
+        .toolbar { flex-wrap: wrap; padding-inline: 14px; gap: 10px; }
+        .timeline { margin: 14px 14px 0; }
+        .work { grid-template-columns: minmax(0, 1fr); margin: 14px; gap: 14px; }
+        .table-scroll { max-height: 321px; }
+        .cue-form { overflow: visible; }
+        .text-field textarea { min-height: 120px; }
+      }
+      @media (max-width: 450px) {
+        .toolbar, .timeline-header, .panel-header { padding-inline: 10px; }
+        .timeline { margin-inline: 8px; }
+        .work { margin-inline: 8px; }
+        .actions { gap: 7px; }
+        .action-group + .action-group { padding-left: 7px; }
+        .actions button { padding-inline: 6px; font-size: 12px; }
+        .timeline-header { flex-wrap: wrap; }
+        .transport { gap: 8px; }
+        .clock { font-size: 10px; gap: 4px; }
+        .play-button { min-width: 60px; padding-inline: 7px; }
+        .tracks { grid-template-columns: 58px minmax(0, 1fr); padding-right: 9px; }
+        .track-labels { font-size: 8px; padding-left: 7px; }
+        .tick:nth-child(even):not(:last-child) .tick-label,
+        .tick:nth-last-child(2) .tick-label { display: none; }
+        .number-col { width: 36px; }
+        .time-col { width: 79px; }
+        thead th:first-child { padding-left: 8px; }
+        tbody td:first-child { padding-left: 5px; }
+        td.mono { padding-inline: 3px; font-size: 10px; }
+        .caption-button { font-size: 12px; }
+      }
+    </style>
+
+    <main class="app">
+      <header class="toolbar">
+        <div class="project">
+          <p class="project-label">Caption editor</p>
+          <h1>After the Harbor</h1>
+        </div>
+        <div class="actions" role="group" aria-label="Caption actions">
+          <div class="action-group">
+            <button type="button" id="add">+ Add cue</button>
+            <button type="button" id="split" title="Split the selected cue at the playhead">Split</button>
+            <button type="button" id="merge">Merge next</button>
+          </div>
+          <div class="action-group">
+            <button type="button" id="undo" disabled>Undo</button>
+            <button type="button" id="export" class="export-button" aria-haspopup="dialog">WebVTT</button>
+          </div>
+        </div>
+      </header>
+
+      <section class="timeline" aria-labelledby="timeline-heading">
+        <header class="timeline-header">
+          <h2 id="timeline-heading">Timeline</h2>
+          <div class="transport">
+            <button type="button" id="play" class="play-button">
+              <span class="play-icon" aria-hidden="true"></span>
+              <span id="play-label">Play</span>
+            </button>
+            <div class="clock mono">
+              <span id="clock" aria-label="Playhead time">00:00:02.000</span>
+              <span class="secondary" aria-hidden="true">/</span>
+              <span class="secondary" aria-label="Duration">00:01:30.000</span>
+            </div>
+          </div>
+        </header>
+
+        <div class="tracks">
+          <div class="track-labels" aria-hidden="true">
+            <span>Time</span>
+            <span>Waveform</span>
+            <span>Captions</span>
+          </div>
+          <div id="plot" class="plot">
+            <div class="wave-lane"><canvas id="waveform" aria-hidden="true"></canvas></div>
+            <div class="caption-lane"></div>
+            <div id="ticks" aria-hidden="true"></div>
+            <div id="scrubber" class="scrubber" role="slider" tabindex="0" aria-label="Playhead"
+                 aria-valuemin="0" aria-valuemax="90" aria-valuenow="2"
+                 aria-valuetext="2 seconds"></div>
+            <div id="cue-track" class="cue-track" role="group" aria-label="Timeline cues"></div>
+            <div id="playhead" class="playhead" aria-hidden="true"></div>
+          </div>
+        </div>
+        <div class="now">
+          <span class="now-label">At playhead</span>
+          <p id="current-caption" class="now-text" aria-live="polite"></p>
+        </div>
+      </section>
+
+      <div class="work">
+        <section class="panel" aria-labelledby="captions-heading">
+          <header class="panel-header">
+            <h2 id="captions-heading">Captions</h2>
+            <span id="cue-total" class="panel-meta secondary"></span>
+          </header>
+          <div id="table-scroll" class="table-scroll" tabindex="0" aria-label="Caption table">
+            <table>
+              <colgroup>
+                <col class="number-col">
+                <col class="time-col">
+                <col class="time-col">
+                <col>
+              </colgroup>
+              <thead>
+                <tr>
+                  <th scope="col">Cue</th>
+                  <th scope="col">In</th>
+                  <th scope="col">Out</th>
+                  <th scope="col">Caption</th>
+                </tr>
+              </thead>
+              <tbody id="cue-rows"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="panel" aria-labelledby="edit-heading">
+          <header class="panel-header">
+            <h2 id="edit-heading">Edit cue</h2>
+            <span id="cue-number" class="panel-meta selected-number mono"></span>
+          </header>
+          <form id="cue-form" class="cue-form" novalidate>
+            <div class="time-fields">
+              <div class="field">
+                <label for="start">Start time</label>
+                <input id="start" class="mono" type="text" inputmode="decimal" spellcheck="false" autocomplete="off">
+              </div>
+              <div class="field">
+                <label for="end">End time</label>
+                <input id="end" class="mono" type="text" inputmode="decimal" spellcheck="false" autocomplete="off">
+              </div>
+            </div>
+            <div class="field text-field">
+              <div class="text-heading">
+                <label for="caption">Caption text</label>
+                <span id="character-count" class="character-count"></span>
+              </div>
+              <textarea id="caption" rows="4" placeholder="Enter caption text" aria-describedby="character-count"></textarea>
+            </div>
+            <div class="form-footer">
+              <p id="feedback" class="feedback" role="status"></p>
+              <button type="submit" class="primary">Save cue</button>
+            </div>
+          </form>
+        </section>
+      </div>
+    </main>
+
+    <dialog id="export-dialog" aria-labelledby="export-heading">
+      <header class="panel-header">
+        <h2 id="export-heading">WebVTT preview</h2>
+        <form method="dialog"><button type="submit">Close</button></form>
+      </header>
+      <div class="dialog-body">
+        <textarea id="export-text" class="export-text" aria-label="WebVTT source" readonly spellcheck="false" wrap="off"></textarea>
+        <div class="dialog-footer">
+          <p id="copy-feedback" class="feedback" role="status"></p>
+          <button id="copy" type="button">Copy WebVTT</button>
+        </div>
+      </div>
+    </dialog>
+  </template>
+
+  <script>
+    const DURATION = 90000;
+    const seedCues = [
+      [2, 7, "The harbor used to wake before the town."],
+      [10, 15, "By five, the first ferry was already gone."],
+      [19, 25, "Nobody called this part of the coast quiet."],
+      [31, 36, "The fog came down around the lighthouse."],
+      [44, 50, "We kept the radio on all winter."],
+      [64, 71, "Tonight, the tide is turning again."]
+    ];
+
+    function timecode(milliseconds) {
+      const hours = Math.floor(milliseconds / 3600000);
+      const minutes = Math.floor(milliseconds / 60000) % 60;
+      const seconds = Math.floor(milliseconds / 1000) % 60;
+      const clock = [hours, minutes, seconds].map(value => String(value).padStart(2, "0")).join(":");
+      return `${clock}.${String(milliseconds % 1000).padStart(3, "0")}`;
+    }
+
+    function parseTime(value) {
+      const time = value.trim();
+      if (/^\d+(?:\.\d{1,3})?$/.test(time)) return Math.round(Number(time) * 1000);
+
+      const parts = /^(?:(\d+):)?(\d{1,2}):([0-5]\d)(?:\.(\d{1,3}))?$/.exec(time);
+      if (!parts) return NaN;
+
+      const [, hours, minutes, seconds, fraction] = parts;
+      if (hours !== undefined && Number(minutes) > 59) return NaN;
+      return ((Number(hours || 0) * 3600 + Number(minutes) * 60 + Number(seconds)) * 1000)
+        + Number((fraction || "").padEnd(3, "0"));
+    }
+
+    function splitText(text, fraction) {
+      const target = text.length * fraction;
+      let boundary;
+
+      for (const space of text.matchAll(/\s+/g)) {
+        if (boundary === undefined || Math.abs(space.index - target) < Math.abs(boundary - target)) {
+          boundary = space.index;
+        }
+      }
+
+      if (boundary === undefined) return [text, text];
+      return [text.slice(0, boundary).trimEnd(), text.slice(boundary).trimStart()];
+    }
+
+    class HarborCaptionEditor extends HTMLElement {
+      constructor() {
+        super();
+
+        const template = document.getElementById("editor-template");
+        this.attachShadow({ mode: "open" }).append(template.content.cloneNode(true));
+        this.ui = Object.fromEntries(
+          Array.from(this.shadowRoot.querySelectorAll("[id]"), element => [element.id, element])
+        );
+        this.cues = seedCues.map(([start, end, text], index) => ({
+          id: index + 1, start: start * 1000, end: end * 1000, text
+        }));
+        this.nextId = this.cues.length + 1;
+        this.selectedId = this.cues[0].id;
+        this.position = this.cues[0].start;
+        this.drafts = new Map();
+        this.history = [];
+        this.playing = false;
+        this.frame = null;
+        this.sliderSecond = this.position / 1000;
+
+        let seed = 12741;
+        this.samples = Array.from({ length: 800 }, (_, index) => {
+          seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+          const noise = seed / 4294967296;
+          const swell = Math.abs(Math.sin(index * .027) * Math.cos(index * .011 + .5));
+          const rhythm = .24 + .76 * Math.abs(Math.sin(index * .113 + .9));
+          return .045 + (.24 + .71 * swell) * rhythm * (.25 + .75 * noise);
+        });
+
+        this.resizeObserver = new ResizeObserver(() => this.drawWaveform());
+        this.renderTicks();
+        this.renderCues();
+        this.renderEditor();
+        this.updatePlayhead();
+        this.bindEvents();
+      }
+
+      connectedCallback() {
+        this.resizeObserver.observe(this.ui.waveform);
+        this.drawWaveform();
+      }
+
+      disconnectedCallback() {
+        this.pause();
+        this.resizeObserver.disconnect();
+      }
+
+      bindEvents() {
+        this.ui.play.addEventListener("click", () => this.playing ? this.pause() : this.play());
+        this.ui.plot.addEventListener("click", event => {
+          const bar = event.target.closest(".cue-bar");
+          if (bar && event.detail === 0) {
+            this.selectCue(Number(bar.dataset.id));
+            return;
+          }
+
+          const rect = this.ui.plot.getBoundingClientRect();
+          const position = (event.clientX - rect.left) / rect.width * DURATION;
+          if (bar) this.selectCue(Number(bar.dataset.id), position);
+          else this.seek(position);
+        });
+        this.ui.scrubber.addEventListener("keydown", event => {
+          const step = event.shiftKey ? 5000 : 1000;
+          const targets = {
+            ArrowLeft: this.position - step,
+            ArrowDown: this.position - step,
+            ArrowRight: this.position + step,
+            ArrowUp: this.position + step,
+            Home: 0,
+            End: DURATION
+          };
+          if (!Object.hasOwn(targets, event.key)) return;
+          event.preventDefault();
+          this.seek(targets[event.key]);
+        });
+        this.ui["cue-rows"].addEventListener("click", event => {
+          const row = event.target.closest("tr[data-id]");
+          if (row) this.selectCue(Number(row.dataset.id));
+        });
+        this.ui["cue-form"].addEventListener("input", () => this.recordDraft());
+        this.ui["cue-form"].addEventListener("submit", event => {
+          event.preventDefault();
+          this.saveCue();
+        });
+        this.ui.add.addEventListener("click", () => this.addCue());
+        this.ui.split.addEventListener("click", () => this.splitCue());
+        this.ui.merge.addEventListener("click", () => this.mergeCue());
+        this.ui.undo.addEventListener("click", () => this.undo());
+        this.ui.export.addEventListener("click", () => this.openExport());
+        this.ui.copy.addEventListener("click", () => this.copyExport());
+      }
+
+      renderTicks() {
+        for (let seconds = 0; seconds <= DURATION / 1000; seconds += 10) {
+          const tick = document.createElement("div");
+          const label = document.createElement("span");
+          tick.className = "tick";
+          tick.style.left = `${seconds * 100000 / DURATION}%`;
+          label.className = "tick-label";
+          label.textContent = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+          tick.append(label);
+          this.ui.ticks.append(tick);
+        }
+      }
+
+      drawWaveform() {
+        const canvas = this.ui.waveform;
+        const width = canvas.clientWidth;
+        const height = canvas.clientHeight;
+        if (!width || !height) return;
+
+        const scale = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.width = Math.round(width * scale);
+        canvas.height = Math.round(height * scale);
+        const context = canvas.getContext("2d");
+        if (!context) return;
+
+        context.setTransform(canvas.width / width, 0, 0, canvas.height / height, 0, 0);
+        const middle = Math.floor(height / 2);
+        context.fillStyle = "#c8c8c3";
+        context.fillRect(0, middle, width, 1);
+
+        const bars = Math.max(1, Math.floor(width / 2.8));
+        const spacing = width / bars;
+        context.fillStyle = "#777974";
+
+        for (let index = 0; index < bars; index++) {
+          const sample = this.samples[Math.floor(index / bars * this.samples.length)];
+          const amplitude = Math.max(1, Math.round(sample * (middle - 4)));
+          context.fillRect(index * spacing + .5, middle - amplitude, 1.35, amplitude * 2 + 1);
+        }
+      }
+
+      renderCues() {
+        const rows = document.createDocumentFragment();
+        const bars = document.createDocumentFragment();
+
+        this.cues.forEach((cue, index) => {
+          const number = String(index + 1).padStart(2, "0");
+          const row = document.createElement("tr");
+          row.dataset.id = cue.id;
+
+          for (const value of [number, timecode(cue.start), timecode(cue.end)]) {
+            const cell = document.createElement("td");
+            cell.className = "mono";
+            cell.textContent = value;
+            row.append(cell);
+          }
+
+          const captionCell = document.createElement("td");
+          const captionButton = document.createElement("button");
+          captionButton.type = "button";
+          captionButton.className = cue.text ? "caption-button" : "caption-button secondary";
+          captionButton.textContent = cue.text || "Empty caption";
+          captionButton.setAttribute("aria-label", `Cue ${number}. ${captionButton.textContent}`);
+          captionCell.append(captionButton);
+          row.append(captionCell);
+          rows.append(row);
+
+          const bar = document.createElement("button");
+          bar.type = "button";
+          bar.className = "cue-bar";
+          bar.dataset.id = cue.id;
+          bar.style.left = `${cue.start / DURATION * 100}%`;
+          bar.style.width = `${(cue.end - cue.start) / DURATION * 100}%`;
+          bar.textContent = number;
+          bar.title = `Cue ${number} · ${cue.text || "Empty caption"}`;
+          bar.setAttribute("aria-label", `Select cue ${number} at ${timecode(cue.start)}`);
+          bars.append(bar);
+        });
+
+        this.ui["cue-rows"].replaceChildren(rows);
+        this.ui["cue-track"].replaceChildren(bars);
+        this.ui["cue-total"].textContent = `${this.cues.length} ${this.cues.length === 1 ? "cue" : "cues"}`;
+        this.markSelection();
+      }
+
+      markSelection() {
+        for (const row of this.ui["cue-rows"].children) {
+          const selected = Number(row.dataset.id) === this.selectedId;
+          row.classList.toggle("is-selected", selected);
+          row.querySelector("button").setAttribute("aria-pressed", String(selected));
+        }
+        for (const bar of this.ui["cue-track"].children) {
+          bar.setAttribute("aria-pressed", String(Number(bar.dataset.id) === this.selectedId));
+        }
+      }
+
+      revealSelection() {
+        const row = this.ui["cue-rows"].querySelector(".is-selected");
+        if (!row) return;
+
+        const scroller = this.ui["table-scroll"];
+        const bounds = scroller.getBoundingClientRect();
+        const visibleTop = bounds.top + scroller.querySelector("thead").offsetHeight;
+        const rowBounds = row.getBoundingClientRect();
+
+        if (rowBounds.top < visibleTop) {
+          scroller.scrollTop -= visibleTop - rowBounds.top;
+        } else if (rowBounds.bottom > bounds.bottom) {
+          scroller.scrollTop += rowBounds.bottom - bounds.bottom;
+        }
+      }
+
+      selectCue(id, position) {
+        const cue = this.cues.find(item => item.id === id);
+        if (!cue) return;
+        if (id !== this.selectedId) {
+          this.selectedId = id;
+          this.markSelection();
+          this.renderEditor();
+          this.revealSelection();
+        }
+        this.seek(position ?? cue.start);
+      }
+
+      fieldValues(cue) {
+        return { start: timecode(cue.start), end: timecode(cue.end), text: cue.text };
+      }
+
+      renderEditor() {
+        const index = this.cues.findIndex(cue => cue.id === this.selectedId);
+        const draft = this.drafts.get(this.selectedId);
+        const fields = draft || this.fieldValues(this.cues[index]);
+
+        this.ui.start.value = fields.start;
+        this.ui.end.value = fields.end;
+        this.ui.caption.value = fields.text;
+        this.ui["cue-number"].textContent = `Cue ${String(index + 1).padStart(2, "0")}`;
+        this.ui.merge.disabled = index === this.cues.length - 1;
+        this.ui.undo.disabled = this.history.length === 0;
+        this.updateCharacterCount();
+        this.feedback(draft ? "Unsaved changes" : "");
+      }
+
+      updateCharacterCount() {
+        const count = Array.from(this.ui.caption.value).length;
+        this.ui["character-count"].textContent = `${count} ${count === 1 ? "character" : "characters"}`;
+      }
+
+      recordDraft() {
+        const cue = this.cues.find(item => item.id === this.selectedId);
+        const original = this.fieldValues(cue);
+        const draft = { start: this.ui.start.value, end: this.ui.end.value, text: this.ui.caption.value };
+        const changed = draft.start !== original.start || draft.end !== original.end || draft.text !== original.text;
+
+        if (changed) this.drafts.set(cue.id, draft);
+        else this.drafts.delete(cue.id);
+
+        this.updateCharacterCount();
+        this.feedback(changed ? "Unsaved changes" : "");
+      }
+
+      feedback(message, error = false, field = null) {
+        this.ui.feedback.classList.toggle("is-error", error);
+        this.ui.start.toggleAttribute("aria-invalid", false);
+        this.ui.end.toggleAttribute("aria-invalid", false);
+        if (field) this.ui[field].setAttribute("aria-invalid", "true");
+        this.ui.feedback.textContent = message;
+      }
+
+      readCue(source) {
+        const draft = this.drafts.get(source.id);
+        if (!draft) return source;
+
+        const start = parseTime(draft.start);
+        const end = parseTime(draft.end);
+        if (!Number.isFinite(start) || start < 0 || start >= DURATION) {
+          throw Object.assign(new Error("Enter a start time from 00:00:00.000 to 00:01:29.999."), { field: "start" });
+        }
+        if (!Number.isFinite(end) || end < 0 || end > DURATION) {
+          throw Object.assign(new Error("Enter an end time within the 90-second timeline."), { field: "end" });
+        }
+        if (end <= start) {
+          throw Object.assign(new Error("End time must be after start time."), { field: "end" });
+        }
+        return { id: source.id, start, end, text: draft.text.trim() };
+      }
+
+      checkOverlap(cue, excludedIds) {
+        const index = this.cues.findIndex(other =>
+          !excludedIds.includes(other.id) && cue.start < other.end && cue.end > other.start
+        );
+        if (index !== -1) {
+          const number = String(index + 1).padStart(2, "0");
+          throw new Error(`This time range overlaps cue ${number}.`);
+        }
+      }
+
+      replaceCues(cues, selectedId) {
+        const replacements = new Map(cues.map(cue => [cue.id, cue]));
+        for (const previous of this.cues) {
+          if (replacements.get(previous.id) !== previous) this.drafts.delete(previous.id);
+        }
+        this.cues = cues;
+        this.selectedId = selectedId;
+        this.renderCues();
+        this.renderEditor();
+        this.revealSelection();
+      }
+
+      commit(cues, selectedId, message, position = this.position) {
+        this.history.push({ cues: this.cues, selectedId: this.selectedId, position: this.position });
+        this.replaceCues(cues.sort((first, second) => first.start - second.start), selectedId);
+        this.seek(position);
+        this.feedback(message);
+      }
+
+      saveCue() {
+        const source = this.cues.find(cue => cue.id === this.selectedId);
+        try {
+          const edited = this.readCue(source);
+          this.checkOverlap(edited, [source.id]);
+          if (edited.start === source.start && edited.end === source.end && edited.text === source.text) {
+            this.drafts.delete(source.id);
+            this.renderEditor();
+            this.feedback("Cue is up to date.");
+            return;
+          }
+          this.commit(this.cues.map(cue => cue.id === edited.id ? edited : cue), edited.id, "Cue saved.");
+        } catch (error) {
+          this.feedback(error.message, true, error.field);
+        }
+      }
+
+      addCue() {
+        let start = this.position;
+
+        for (const cue of this.cues) {
+          if (cue.end <= start) continue;
+          if (cue.start > start) break;
+          start = cue.end;
+        }
+
+        const next = this.cues.find(cue => cue.start > start);
+        const end = Math.min(start + 3000, next ? next.start : DURATION);
+        if (end <= start) {
+          this.feedback("Move the playhead earlier to add a cue.", true);
+          return;
+        }
+
+        const cue = { id: this.nextId++, start, end, text: "" };
+        this.commit([...this.cues, cue], cue.id, "Cue added.", start);
+        this.ui.caption.focus();
+      }
+
+      splitCue() {
+        const source = this.cues.find(cue => cue.id === this.selectedId);
+        try {
+          const cue = this.readCue(source);
+          this.checkOverlap(cue, [source.id]);
+          const cut = this.position;
+          if (cut <= cue.start || cut >= cue.end) {
+            throw new Error("Move the playhead inside the selected cue to split it.");
+          }
+
+          const [left, right] = splitText(cue.text, (cut - cue.start) / (cue.end - cue.start));
+          const first = { ...cue, end: cut, text: left };
+          const second = { ...cue, id: this.nextId++, start: cut, text: right };
+          const remaining = this.cues.filter(item => item.id !== cue.id);
+          this.commit([...remaining, first, second], second.id, `Cue split at ${timecode(cut)}.`);
+        } catch (error) {
+          this.feedback(error.message, true, error.field);
+        }
+      }
+
+      mergeCue() {
+        const index = this.cues.findIndex(cue => cue.id === this.selectedId);
+        const next = this.cues[index + 1];
+        if (!next) return;
+
+        try {
+          const first = this.readCue(this.cues[index]);
+          let second;
+          try {
+            second = this.readCue(next);
+          } catch (error) {
+            throw new Error(`Next cue has an invalid time. ${error.message}`);
+          }
+
+          const merged = {
+            id: first.id,
+            start: Math.min(first.start, second.start),
+            end: Math.max(first.end, second.end),
+            text: [first.text, second.text].filter(Boolean).join(" ")
+          };
+          this.checkOverlap(merged, [first.id, second.id]);
+          const remaining = this.cues.filter(cue => cue.id !== first.id && cue.id !== second.id);
+          this.commit([...remaining, merged], merged.id, "Cues merged.");
+        } catch (error) {
+          this.feedback(error.message, true, error.field);
+        }
+      }
+
+      undo() {
+        const previous = this.history.pop();
+        if (!previous) return;
+
+        this.replaceCues(previous.cues, previous.selectedId);
+        this.seek(previous.position);
+        this.feedback("Last change undone.");
+      }
+
+      seek(position) {
+        this.position = Math.max(0, Math.min(DURATION, Math.round(position)));
+        if (this.playing) {
+          this.anchorPosition = this.position;
+          this.anchorTime = performance.now();
+        }
+        this.updatePlayhead();
+      }
+
+      updatePlayhead() {
+        this.ui.playhead.style.left = `${this.position / DURATION * 100}%`;
+        this.ui.clock.textContent = timecode(this.position);
+
+        const second = Math.floor(this.position / 1000);
+        if (second !== this.sliderSecond) {
+          this.sliderSecond = second;
+          this.ui.scrubber.setAttribute("aria-valuenow", String(second));
+          this.ui.scrubber.setAttribute("aria-valuetext", `${second} ${second === 1 ? "second" : "seconds"}`);
+        }
+
+        const cue = this.cues.find(item => item.start <= this.position && this.position < item.end);
+        const current = this.ui["current-caption"];
+        const text = cue ? cue.text || "Empty caption" : "No caption";
+        if (current.textContent !== text) current.textContent = text;
+        current.classList.toggle("secondary", !cue || !cue.text);
+      }
+
+      play() {
+        if (this.position >= DURATION) this.seek(0);
+        this.playing = true;
+        this.anchorPosition = this.position;
+        this.anchorTime = performance.now();
+        this.updateTransport();
+
+        const tick = now => {
+          if (!this.playing) return;
+          this.position = Math.min(DURATION, this.anchorPosition + Math.max(0, Math.round(now - this.anchorTime)));
+          this.updatePlayhead();
+          if (this.position >= DURATION) this.pause();
+          else this.frame = requestAnimationFrame(tick);
+        };
+        this.frame = requestAnimationFrame(tick);
+      }
+
+      pause() {
+        this.playing = false;
+        if (this.frame !== null) cancelAnimationFrame(this.frame);
+        this.frame = null;
+        this.updateTransport();
+      }
+
+      updateTransport() {
+        this.ui.play.toggleAttribute("data-playing", this.playing);
+        this.ui["play-label"].textContent = this.playing ? "Pause" : "Play";
+      }
+
+      openExport() {
+        const blocks = this.cues.map(cue => {
+          const timing = `${timecode(cue.start)} --> ${timecode(cue.end)}`;
+          const text = cue.text.replace(/\r\n?/g, "\n")
+            .split("\n")
+            .filter(line => line.trim())
+            .join("\n")
+            .replaceAll("&", "&amp;")
+            .replaceAll("<", "&lt;")
+            .replaceAll(">", "&gt;");
+          return text ? `${timing}\n${text}` : timing;
+        });
+
+        this.ui["export-text"].value = `WEBVTT\n\n${blocks.join("\n\n")}\n`;
+        this.ui["copy-feedback"].textContent = "";
+        this.ui["export-dialog"].showModal();
+      }
+
+      async copyExport() {
+        const preview = this.ui["export-text"];
+        let copied = false;
+
+        if (navigator.clipboard?.writeText) {
+          try {
+            await navigator.clipboard.writeText(preview.value);
+            copied = true;
+          } catch {}
+        }
+
+        if (!copied && this.ui["export-dialog"].open) {
+          preview.focus();
+          preview.select();
+          try {
+            copied = document.execCommand("copy");
+          } catch {}
+        }
+
+        this.ui["copy-feedback"].textContent = copied
+          ? "WebVTT copied."
+          : "Text selected. Press Ctrl+C or ⌘C to copy.";
+      }
+    }
+
+    customElements.define("harbor-caption-editor", HarborCaptionEditor);
+  </script>
+</body>
+</html>

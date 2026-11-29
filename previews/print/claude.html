@@ -1,0 +1,888 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quarter Press · Proofing Desk</title>
+<style>
+  html,body{margin:0;height:100%;background:#fff;}
+  qp-proof-studio{display:block;height:100%;}
+</style>
+</head>
+<body>
+<qp-proof-studio></qp-proof-studio>
+
+<script>
+(() => {
+/* ------------------------------------------------------------------ */
+/*  Catalogue                                                          */
+/* ------------------------------------------------------------------ */
+const FORMATS = {
+  bc:      { label: 'Business card', size: '3.5 × 2',  w: 3.5, h: 2 },
+  pc:      { label: 'Postcard',      size: '6 × 4',    w: 6,   h: 4 },
+  inv:     { label: 'Invitation',    size: '5 × 7',    w: 5,   h: 7 },
+  letter:  { label: 'Flyer',         size: '8.5 × 11', w: 8.5, h: 11 },
+  tabloid: { label: 'Tabloid poster',size: '11 × 17',  w: 11,  h: 17 },
+  poster:  { label: 'Poster',        size: '18 × 24',  w: 18,  h: 24 }
+};
+const PAPERS = {
+  gloss100t: { label: 'Gloss Text 100lb',     price: 0.09, tone: '#ffffff', weight: 'text' },
+  matte80c:  { label: 'Matte Cover 80lb',     price: 0.12, tone: '#fbfbf9', weight: 'cover' },
+  silk100c:  { label: 'Silk Cover 100lb',     price: 0.17, tone: '#fdfdfc', weight: 'cover' },
+  cotton130: { label: 'Cotton Cover 130lb',   price: 0.38, tone: '#f8f4ea', weight: 'cover' },
+  kraft110:  { label: 'Recycled Kraft 110lb', price: 0.22, tone: '#d3b993', weight: 'cover', kraft: true }
+};
+const INKS = {
+  none: { label: 'None',             n: 0 },
+  k:    { label: '1/c Black',        n: 1 },
+  kr:   { label: '2/c Black + Red',  n: 2 },
+  cmyk: { label: '4/c CMYK',         n: 4 }
+};
+const STATUS = { review: 'Awaiting approval', changes: 'Changes requested', approved: 'Approved' };
+const BL = 0.125;
+const SANS = "'Helvetica Neue',Helvetica,Arial,sans-serif";
+const SERIF = "Georgia,'Times New Roman',serif";
+
+/* ------------------------------------------------------------------ */
+/*  Helpers                                                            */
+/* ------------------------------------------------------------------ */
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const money = n => n.toLocaleString('en-US', { style: 'currency', currency: 'USD' });
+const unitMoney = n => n < 1 ? '$' + n.toFixed(3) : money(n);
+const fmtNow = () => new Date().toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+const fmtDay = d => d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+function addBiz(d, n) { d = new Date(d); while (n > 0) { d.setDate(d.getDate() + 1); const w = d.getDay(); if (w > 0 && w < 6) n--; } return d; }
+const R = (x, y, w, h, f, ex = '') => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${f}" ${ex}/>`;
+const C = (x, y, r, ex) => `<circle cx="${x}" cy="${y}" r="${r}" ${ex}/>`;
+function fit(str, maxW, maxSize, k = 0.62) {
+  const size = Math.min(maxSize, maxW / (str.length * k));
+  return { size, len: str.length * k * size };
+}
+function T(x, y, str, size, o = {}) {
+  let a = `x="${x}" y="${y}" font-size="${size}" font-family="${o.serif ? SERIF : SANS}" fill="${o.fill || '#161616'}"`;
+  if (o.w) a += ` font-weight="${o.w}"`;
+  if (o.anchor) a += ` text-anchor="${o.anchor}"`;
+  if (o.italic) a += ` font-style="italic"`;
+  if (o.op != null) a += ` opacity="${o.op}"`;
+  if (o.fit) a += ` textLength="${o.fit}" lengthAdjust="spacingAndGlyphs"`;
+  return `<text ${a}>${esc(str)}</text>`;
+}
+function dims(spec) {
+  const f = FORMATS[spec.format];
+  const a = Math.min(f.w, f.h), b = Math.max(f.w, f.h);
+  return spec.orient === 'portrait' ? { W: a, H: b } : { W: b, H: a };
+}
+function palette(mode, paperKey) {
+  const paper = PAPERS[paperKey].tone;
+  const k = '#161616';
+  if (mode === 'k')  return { mode, k, a: '#5e5e5e', c2: '#2a2a2a', c3: '#9d9d9d', paper };
+  if (mode === 'kr') return { mode, k, a: '#d4251c', c2: '#161616', c3: '#ee918a', paper };
+  return { mode, k, a: '#d4251c', c2: '#173f63', c3: '#f2b632', paper };
+}
+
+/* ------------------------------------------------------------------ */
+/*  Artwork (drawn in inches, trim box = 0..W, 0..H)                   */
+/* ------------------------------------------------------------------ */
+const ART = {
+  halden: {
+    front(W, H, P) {
+      const s = Math.min(W, H), b = BL;
+      let o = R(-b, -b, W + 2 * b, H + 2 * b, P.paper);
+      const bw = Math.max(W * 0.085, s * 0.12);
+      o += R(-b, -b, bw + b, H + 2 * b, P.a);
+      o += R(bw + s * 0.035, -b, s * 0.01, H + 2 * b, P.k);
+      const x0 = bw + s * 0.13;
+      const mf = fit('H&R', W - x0 - s * 0.15, s * 0.3, 0.72);
+      o += `<text x="${x0}" y="${H * 0.42}" font-family="${SERIF}" font-weight="700" font-size="${mf.size}" fill="${P.k}" textLength="${mf.len}" lengthAdjust="spacingAndGlyphs">H<tspan fill="${P.a}">&amp;</tspan>R</text>`;
+      o += T(x0, H * 0.42 + s * 0.16, 'Marit Halden', s * 0.085, { w: 700, fill: P.k });
+      o += T(x0, H * 0.42 + s * 0.25, 'Principal Architect, AIA', s * 0.055, { fill: P.k, op: 0.7 });
+      const avail = W - x0 - s * 0.1, cs = Math.min(s * 0.05, avail / (31 * 0.55)), xr = W - s * 0.1;
+      o += T(xr, H - s * 0.25, '+1 (503) 555-0142', cs, { anchor: 'end', w: 700, fill: P.k });
+      o += T(xr, H - s * 0.17, 'marit@haldenrowe.studio', cs, { anchor: 'end', fill: P.k });
+      o += T(xr, H - s * 0.09, '1180 NW Hoyt St · Portland, OR', cs, { anchor: 'end', fill: P.k, op: 0.7 });
+      return o;
+    },
+    back(W, H, P) {
+      const s = Math.min(W, H), b = BL;
+      let o = R(-b, -b, W + 2 * b, H + 2 * b, P.k);
+      const g = s * 0.09;
+      let lines = '';
+      for (let x = 0; x <= W + b; x += g) lines += `M${x} ${-b}V${H + b}`;
+      for (let y = 0; y <= H + b; y += g) lines += `M${-b} ${y}H${W + b}`;
+      o += `<path d="${lines}" stroke="${P.paper}" stroke-opacity=".08" stroke-width="${s * 0.003}" fill="none"/>`;
+      const wm = fit('HALDEN & ROWE', W * 0.72, s * 0.12, 0.68);
+      const y = H / 2 + wm.size * 0.2;
+      o += T(W / 2, y, 'HALDEN & ROWE', wm.size, { anchor: 'middle', w: 700, fill: P.paper, fit: wm.len });
+      o += R(W / 2 - s * 0.08, y + s * 0.07, s * 0.16, s * 0.012, P.mode === 'k' ? P.paper : P.a);
+      const tg = fit('ARCHITECTURE · INTERIORS · EST. 2009', W * 0.7, s * 0.04, 0.62);
+      o += T(W / 2, y + s * 0.18, 'ARCHITECTURE · INTERIORS · EST. 2009', tg.size, { anchor: 'middle', fill: P.paper, op: 0.75, fit: tg.len });
+      return o;
+    }
+  },
+
+  northside: {
+    front(W, H, P) {
+      const s = Math.min(W, H), b = BL;
+      let o = R(-b, -b, W + 2 * b, H + 2 * b, P.c2);
+      const cx = W * 0.66, cy = H * 0.3, r = s * 0.4;
+      o += C(cx, cy, r, `fill="${P.a}"`);
+      for (let i = 1; i <= 6; i++) o += C(cx, cy, r * (0.3 + i * 0.105), `fill="none" stroke="${P.c2}" stroke-opacity=".22" stroke-width="${s * 0.003}"`);
+      o += C(cx, cy, r * 0.28, `fill="${P.c3}"`);
+      o += C(cx, cy, r * 0.03, `fill="${P.c2}"`);
+      o += C(W * 0.22, H * 0.47, s * 0.2, `fill="none" stroke="${P.c3}" stroke-width="${s * 0.02}"`);
+      o += C(W * 0.12, H * 0.1, s * 0.035, `fill="${P.c3}"`);
+      const h1 = fit('NORTHSIDE', W * 0.86, H * 0.12, 0.66), h2 = fit('JAZZ WEEK', W * 0.86, H * 0.12, 0.66);
+      const hs = Math.min(h1.size, h2.size), x = W * 0.07;
+      let y = H * 0.64;
+      o += T(x, y, 'NORTHSIDE', hs, { w: 900, fill: P.paper, fit: 9 * 0.66 * hs });
+      y += hs * 0.98;
+      o += T(x, y, 'JAZZ WEEK', hs, { w: 900, fill: P.c3, fit: 9 * 0.66 * hs });
+      y += H * 0.045;
+      o += R(x, y, W * 0.86, Math.max(s * 0.004, 0.01), P.paper);
+      y += H * 0.045;
+      const d1 = fit('JUNE 12–19, 2027', W * 0.4, H * 0.032, 0.62), d2 = fit('CANAL STREET PAVILION', W * 0.44, H * 0.032, 0.62);
+      const ds = Math.min(d1.size, d2.size);
+      o += T(x, y, 'JUNE 12–19, 2027', ds, { w: 700, fill: P.paper });
+      o += T(W * 0.93, y, 'CANAL STREET PAVILION', ds, { w: 700, anchor: 'end', fill: P.paper });
+      y += H * 0.05;
+      const l1 = 'Ines Obara Quartet  ·  The Lowlight Five', l2 = 'Sam Achterberg Trio  ·  Ruby Vane & the Hours';
+      const ls = Math.min(fit(l1, W * 0.86, H * 0.026, 0.55).size, fit(l2, W * 0.86, H * 0.026, 0.55).size);
+      o += T(x, y, l1, ls, { fill: P.paper, op: 0.85 });
+      o += T(x, y + ls * 1.4, l2, ls, { fill: P.paper, op: 0.85 });
+      const fs = Math.min(H * 0.018, W * 0.024);
+      o += T(x, H * 0.955, 'northsidejazz.org', fs, { fill: P.paper, op: 0.7 });
+      o += T(W * 0.93, H * 0.955, 'Tickets from $24', fs, { fill: P.paper, op: 0.7, anchor: 'end', w: 700 });
+      return o;
+    },
+    back(W, H, P) {
+      const s = Math.min(W, H), b = BL;
+      let o = R(-b, -b, W + 2 * b, H + 2 * b, P.paper);
+      o += R(-b, -b, W + 2 * b, H * 0.06 + b, P.c2);
+      const x = W * 0.08, tt = fit('Jazz Week Schedule', W * 0.84, H * 0.065, 0.6);
+      let y = H * 0.15;
+      o += T(x, y, 'Jazz Week Schedule', tt.size, { w: 900, fill: P.k, fit: tt.len });
+      y += H * 0.03;
+      o += R(x, y, W * 0.84, s * 0.008, P.a);
+      y += H * 0.07;
+      const rows = [
+        ['FRI 12', 'Ines Obara Quartet', 'Main Stage · 7:30 pm'],
+        ['SAT 13', 'The Lowlight Five', 'Main Stage · 8 pm'],
+        ['SUN 14', 'Sunday Brass Brunch', 'Riverside Lawn · 11 am'],
+        ['MON 15', 'Tomas Wierda Solo', 'Club Tent · 10 pm'],
+        ['TUE 16', 'Student Big Band Night', 'Main Stage · 7 pm'],
+        ['WED 17', 'Sam Achterberg Trio', 'Club Tent · 9 pm'],
+        ['THU 18', 'Open Jam Session', 'Riverside Lawn · 6 pm'],
+        ['FRI 19', 'Ruby Vane & the Hours', 'Closing night · 8 pm']
+      ];
+      const rh = H * 0.083, ds = Math.min(H * 0.026, W * 0.035), as = Math.min(H * 0.028, W * 0.042);
+      rows.forEach((r, i) => {
+        const yy = y + i * rh;
+        o += T(x, yy, r[0], ds, { w: 800, fill: P.a });
+        o += T(W * 0.3, yy, r[1], as, { w: 700, fill: P.k });
+        o += T(W * 0.3, yy + as * 1.15, r[2], as * 0.68, { fill: P.k, op: 0.65 });
+        if (i < rows.length - 1) o += R(x, yy + rh * 0.58, W * 0.84, s * 0.002, P.k, 'opacity=".18"');
+      });
+      o += T(x, H * 0.95, 'Canal Street Pavilion · Gates 5 pm · northsidejazz.org', Math.min(H * 0.02, W * 0.022), { fill: P.k, op: 0.7 });
+      return o;
+    }
+  },
+
+  marrow: {
+    front(W, H, P) {
+      const s = Math.min(W, H), b = BL;
+      let o = R(-b, -b, W + 2 * b, H + 2 * b, P.paper);
+      const f1 = s * 0.055, f2 = s * 0.078;
+      o += `<rect x="${f1}" y="${f1}" width="${W - 2 * f1}" height="${H - 2 * f1}" fill="none" stroke="${P.k}" stroke-width="${s * 0.007}"/>`;
+      o += `<rect x="${f2}" y="${f2}" width="${W - 2 * f2}" height="${H - 2 * f2}" fill="none" stroke="${P.k}" stroke-width="${s * 0.0025}"/>`;
+      const land = W > H * 1.1, cx = land ? W * 0.39 : W / 2, cw = land ? W * 0.52 : W * 0.72;
+      let y = land ? H * 0.25 : H * 0.16;
+      const top = 'YOU’RE INVITED TO THE OPENING OF', tl = fit(top, cw, s * 0.036, 0.64);
+      o += T(cx, y, top, tl.size, { anchor: 'middle', w: 700, fill: P.k, fit: tl.len });
+      const hl = fit('Marrow', cw, land ? H * 0.17 : H * 0.16, 0.56);
+      y += hl.size * 1.02;
+      o += T(cx, y, 'Marrow', hl.size, { serif: 1, w: 700, anchor: 'middle', fill: P.k, fit: hl.len });
+      y += hl.size * 0.92;
+      o += T(cx, y, '& Rye', hl.size, { serif: 1, w: 700, italic: 1, anchor: 'middle', fill: P.a });
+      const st = land ? { x: W * 0.78, y: H * 0.5, r: s * 0.2 } : { x: W / 2, y: H * 0.615, r: s * 0.17 };
+      o += C(st.x, st.y, st.r, `fill="${P.a}"`);
+      o += C(st.x, st.y, st.r * 0.86, `fill="none" stroke="${P.paper}" stroke-width="${s * 0.004}" stroke-dasharray="${s * 0.012} ${s * 0.01}"`);
+      o += T(st.x, st.y - st.r * 0.36, '★ ★ ★', st.r * 0.16, { anchor: 'middle', fill: P.paper });
+      o += T(st.x, st.y + st.r * 0.04, 'GRAND', st.r * 0.3, { anchor: 'middle', w: 800, fill: P.paper });
+      o += T(st.x, st.y + st.r * 0.34, 'OPENING', st.r * 0.22, { anchor: 'middle', w: 800, fill: P.paper });
+      o += T(st.x, st.y + st.r * 0.58, 'BAKERY · CAFÉ', st.r * 0.1, { anchor: 'middle', w: 700, fill: P.paper, op: 0.85 });
+      y = land ? y + hl.size * 0.75 : H * 0.79;
+      const when = 'Saturday, March 6 · 8 am – 2 pm', inf = fit(when, cw, s * 0.048, 0.55);
+      o += T(cx, y, when, inf.size, { anchor: 'middle', w: 700, fill: P.k });
+      y += inf.size * 1.45;
+      o += T(cx, y, '412 Larkin Avenue, Eastside', inf.size * 0.88, { anchor: 'middle', fill: P.k, op: 0.8 });
+      y += inf.size * 1.4;
+      o += T(cx, y, 'First 100 guests take home a free loaf', inf.size * 0.85, { anchor: 'middle', serif: 1, italic: 1, fill: P.a });
+      return o;
+    },
+    back(W, H, P) {
+      const s = Math.min(W, H), b = BL;
+      let o = R(-b, -b, W + 2 * b, H + 2 * b, P.paper);
+      const div = W * 0.56, x0 = s * 0.09;
+      o += `<line x1="${div}" y1="${H * 0.1}" x2="${div}" y2="${H * 0.9}" stroke="${P.k}" stroke-opacity=".6" stroke-width="${s * 0.003}"/>`;
+      const avail = div - x0 - s * 0.06;
+      const hd = fit('finally on Larkin.', avail, s * 0.07, 0.5);
+      let y = H * 0.2;
+      o += T(x0, y, 'Fresh bread,', hd.size, { serif: 1, w: 700, fill: P.k });
+      y += hd.size * 1.15;
+      o += T(x0, y, 'finally on Larkin.', hd.size, { serif: 1, w: 700, fill: P.k });
+      const body = ['After six years of farmers’', 'markets, our ovens finally', 'have a home. Join us for', 'sourdough, rye & coffee —', 'and meet the bakers.'];
+      const bs = Math.min(hd.size * 0.62, avail / (27 * 0.5));
+      y += hd.size * 1.0;
+      body.forEach(l => { o += T(x0, y, l, bs, { fill: P.k, op: 0.85 }); y += bs * 1.5; });
+      y += bs * 0.6;
+      o += T(x0, y, '— Ana & Teo', bs, { serif: 1, italic: 1, fill: P.mode === 'k' ? P.k : P.a });
+      o += T(x0, H * 0.9, 'M&R', s * 0.07, { serif: 1, w: 700, fill: P.mode === 'k' ? P.k : P.a });
+      const sw = s * 0.16, sh = s * 0.2, sx = W - s * 0.09 - sw, sy = s * 0.09;
+      o += `<rect x="${sx}" y="${sy}" width="${sw}" height="${sh}" fill="none" stroke="${P.k}" stroke-width="${s * 0.003}" stroke-dasharray="${s * 0.01} ${s * 0.008}"/>`;
+      o += T(sx + sw / 2, sy + sh * 0.46, 'PLACE', sw * 0.13, { anchor: 'middle', fill: P.k, op: 0.6, w: 700 });
+      o += T(sx + sw / 2, sy + sh * 0.64, 'STAMP', sw * 0.13, { anchor: 'middle', fill: P.k, op: 0.6, w: 700 });
+      for (let i = 0; i < 4; i++) {
+        const ly = H * 0.5 + i * H * 0.1;
+        o += `<line x1="${div + s * 0.06}" y1="${ly}" x2="${W - s * 0.09}" y2="${ly}" stroke="${P.k}" stroke-opacity=".5" stroke-width="${s * 0.0025}"/>`;
+      }
+      return o;
+    }
+  }
+};
+
+/* ------------------------------------------------------------------ */
+/*  Quote engine                                                       */
+/* ------------------------------------------------------------------ */
+function quote(spec) {
+  const { W, H } = dims(spec), g = 0.25;
+  const small = Math.max(W, H) + g <= 19 && Math.min(W, H) + g <= 13;
+  const sheet = small ? { w: 13, h: 19, label: '13 × 19″', f: 1 } : { w: 25, h: 38, label: '25 × 38″', f: 4.2 };
+  const a = { c: Math.floor(sheet.w / (W + g)), r: Math.floor(sheet.h / (H + g)) };
+  const b = { c: Math.floor(sheet.w / (H + g)), r: Math.floor(sheet.h / (W + g)) };
+  const rot = b.c * b.r > a.c * a.r, lay = rot ? b : a;
+  const ups = Math.max(1, lay.c * lay.r);
+  const qty = clamp(spec.qty || 0, 25, 25000);
+  const fN = INKS[spec.inkFront].n, bN = INKS[spec.inkBack].n, sides = bN ? 2 : 1, colors = fN + bN;
+  const run = Math.ceil(qty / ups);
+  const sheets = run + Math.ceil(run * 0.04) + 20 * sides;
+  const paper = PAPERS[spec.paper];
+  const r2 = n => Math.round(n * 100) / 100;
+  const lines = [
+    ['Prepress & proofing', 45],
+    [`Plates & make-ready · ${colors} ${colors === 1 ? 'plate' : 'plates'}`, colors * 24],
+    [`Paper · ${sheets} sheets`, r2(sheets * paper.price * sheet.f)],
+    [`Press run · ${fN}/${bN}`, r2(sheets * colors * 0.022 * sheet.f + run * 0.01)],
+    ['Trim, count & pack', r2(15 + qty * 0.006)]
+  ];
+  const sub = lines.reduce((s, l) => s + l[1], 0);
+  if (spec.rush) lines.push(['Rush turnaround +30%', r2(sub * 0.3)]);
+  const total = r2(lines.reduce((s, l) => s + l[1], 0));
+  return { W, H, sheet, lay: { c: lay.c, r: lay.r, rot }, ups, qty, sheets, lines, total, unit: total / qty, fN, bN, colors };
+}
+
+/* ------------------------------------------------------------------ */
+/*  Seed data                                                          */
+/* ------------------------------------------------------------------ */
+function seedJobs() {
+  const jobs = [
+    {
+      id: 'QP-2471', title: 'Business cards', client: 'Halden & Rowe Architects', contact: 'Marit Halden', due: 'Dec 4', art: 'halden',
+      spec: { format: 'bc', orient: 'landscape', paper: 'cotton130', qty: 500, inkFront: 'kr', inkBack: 'k', rush: false },
+      status: 'review', rev: 2, note: '',
+      log: [
+        { t: 'Nov 28, 3:40 PM', m: 'Proof v2 issued — Back ink 2/c → 1/c' },
+        { t: 'Nov 27, 11:02 AM', m: 'Marit Halden asked for a 1-color back' },
+        { t: 'Nov 26, 9:14 AM', m: 'Proof v1 sent to Marit Halden' }
+      ]
+    },
+    {
+      id: 'QP-2476', title: 'Festival poster', client: 'Northside Jazz Collective', contact: 'Leo Brandt', due: 'Dec 9', art: 'northside',
+      spec: { format: 'poster', orient: 'portrait', paper: 'gloss100t', qty: 150, inkFront: 'cmyk', inkBack: 'none', rush: false },
+      status: 'changes', rev: 1, note: 'Please confirm the spelling “Ruby Vane & the Hours” and bump the run to 200 — we added two venues.', noteBy: 'Leo Brandt',
+      log: [
+        { t: 'Nov 28, 5:22 PM', m: 'Leo Brandt requested changes' },
+        { t: 'Nov 28, 10:05 AM', m: 'Proof v1 sent to Leo Brandt' },
+        { t: 'Nov 27, 4:48 PM', m: 'Artwork received (PDF/X-4, 1 page)' }
+      ]
+    },
+    {
+      id: 'QP-2480', title: 'Opening invitations', client: 'Marrow & Rye Bakery', contact: 'Ana Ferreira', due: 'Dec 2', art: 'marrow',
+      spec: { format: 'inv', orient: 'portrait', paper: 'kraft110', qty: 250, inkFront: 'kr', inkBack: 'k', rush: false },
+      status: 'approved', rev: 3, note: '', approvedAt: 'Nov 27, 4:12 PM', approvedBy: 'Ana Ferreira',
+      log: []
+    }
+  ];
+  jobs.forEach(j => { j.quoted = quote(j.spec).total; j.issued = { ...j.spec }; });
+  jobs[2].log = [
+    { t: 'Nov 27, 4:12 PM', m: `Ana Ferreira approved proof v3 · ${money(jobs[2].quoted)}` },
+    { t: 'Nov 27, 1:30 PM', m: 'Proof v3 issued — Paper → Recycled Kraft 110lb' },
+    { t: 'Nov 25, 2:05 PM', m: 'Proof v2 issued — Qty 200 → 250' }
+  ];
+  return jobs;
+}
+
+/* ------------------------------------------------------------------ */
+/*  Styles + template                                                  */
+/* ------------------------------------------------------------------ */
+const CSS = `
+:host{--ink:#141414;--mute:#6e6e6c;--line:#e6e6e3;--field:#cfcfcb;--red:#d4251c;display:block;height:100%;color:var(--ink);background:#fff;font:13px/1.4 'Helvetica Neue',Helvetica,Arial,sans-serif;-webkit-font-smoothing:antialiased}
+*{box-sizing:border-box}
+button{font:inherit;color:inherit}
+.app{height:100%;display:flex;flex-direction:column;min-height:0}
+.top{display:flex;align-items:stretch;border-bottom:1px solid var(--ink);flex:none}
+.brand{display:flex;align-items:center;gap:10px;padding:0 18px;border-right:1px solid var(--line);flex:none}
+.mark{width:22px;height:22px;background:var(--red);position:relative;flex:none}
+.mark::after{content:'';position:absolute;right:0;top:0;width:11px;height:11px;background:#fff}
+.brand b{display:block;font-size:15px;letter-spacing:-.01em;white-space:nowrap}
+.brand small{display:block;color:var(--mute);font-size:10.5px;text-transform:uppercase;letter-spacing:.09em}
+.tabs{display:flex;flex:1;overflow-x:auto;scrollbar-width:none}
+.tab{all:unset;box-sizing:border-box;cursor:pointer;padding:10px 16px 11px;border-right:1px solid var(--line);min-width:180px;position:relative;display:flex;flex-direction:column;gap:1px}
+.tab:hover{background:#fafaf9}
+.tab:focus-visible{outline:2px solid var(--ink);outline-offset:-2px}
+.tab[aria-selected=true]::after{content:'';position:absolute;left:0;right:0;bottom:-1px;height:3px;background:var(--red)}
+.tab .no{font-size:10.5px;color:var(--mute);letter-spacing:.03em;white-space:nowrap}
+.tab .ti{font-weight:700;white-space:nowrap}
+.tab .st{font-size:11px;display:flex;align-items:center;gap:6px;color:var(--mute)}
+.dot{width:8px;height:8px;border-radius:50%;border:1.5px solid var(--ink);display:inline-block;flex:none}
+.dot.changes{background:var(--red);border-color:var(--red)}
+.dot.approved{background:var(--ink)}
+.count{display:flex;align-items:center;padding:0 18px;color:var(--mute);font-size:11px;white-space:nowrap;border-left:1px solid var(--line)}
+main{flex:1;display:grid;grid-template-columns:minmax(0,1fr) 330px;min-height:0}
+.proofcol{display:flex;flex-direction:column;min-width:0;min-height:0}
+.bar{display:flex;align-items:center;gap:14px;padding:10px 16px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.seg{display:inline-flex;border:1px solid var(--ink)}
+.seg button{all:unset;cursor:pointer;padding:5px 12px;font-size:12px;font-weight:600}
+.seg button+button{border-left:1px solid var(--ink)}
+.seg button[aria-pressed=true]{background:var(--ink);color:#fff}
+.seg button:disabled{cursor:not-allowed;color:#b4b4b0}
+.seg button:focus-visible{outline:2px solid var(--red);outline-offset:1px}
+.toggles{display:flex;gap:6px}
+.tg{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:6px;padding:5px 9px;font-size:12px;border:1px solid var(--line)}
+.tg i{width:10px;height:10px;border:1.5px solid var(--ink);display:inline-block}
+.tg[aria-pressed=true]{border-color:var(--ink)}
+.tg[aria-pressed=true] i{background:var(--red);border-color:var(--red)}
+.tg:focus-visible{outline:2px solid var(--red)}
+.dimlabel{margin-left:auto;font-size:11.5px;color:var(--mute);font-variant-numeric:tabular-nums;white-space:nowrap}
+.stage{flex:1;position:relative;min-height:0;padding:14px 18px;background-image:radial-gradient(#e9e9e6 1px,transparent 1px);background-size:16px 16px}
+.svgwrap{width:100%;height:100%}
+.svgwrap svg{width:100%;height:100%;display:block}
+.stamp{position:absolute;top:22px;right:26px;border:2.5px solid var(--red);color:var(--red);padding:6px 12px 7px;transform:rotate(-5deg);background:rgba(255,255,255,.92);text-transform:uppercase;display:none;text-align:center;pointer-events:none}
+.stamp b{display:block;font-size:17px;letter-spacing:.12em;font-weight:800}
+.stamp span{display:block;font-size:10px;letter-spacing:.08em;font-weight:600}
+.stamp.on{display:block}
+.stamp.alt{border-style:dashed;border-color:var(--ink);color:var(--ink)}
+.stamp.pop{animation:pop .45s cubic-bezier(.2,1.6,.4,1)}
+@keyframes pop{0%{transform:rotate(-14deg) scale(1.8);opacity:0}100%{transform:rotate(-5deg) scale(1);opacity:1}}
+.legend{display:flex;gap:16px;align-items:center;padding:8px 16px;border-top:1px solid var(--line);font-size:11px;color:var(--mute);flex-wrap:wrap;min-height:34px}
+.legend .k{display:inline-flex;align-items:center;gap:6px}
+.sw{display:inline-block;width:18px;height:0;border-top:1.5px solid var(--red)}
+.sw.d{border-top-style:dashed}
+.sw.h{height:9px;border:0;background:repeating-linear-gradient(45deg,rgba(212,37,28,.6) 0 2px,transparent 2px 5px)}
+.legend .meta{margin-left:auto;color:var(--ink)}
+.panel{border-left:1px solid var(--ink);display:flex;flex-direction:column;min-height:0;background:#fff}
+.scroll{flex:1;overflow:auto;padding:14px 16px 6px}
+h3{margin:16px 0 8px;font-size:10.5px;text-transform:uppercase;letter-spacing:.1em;color:var(--mute);display:flex;align-items:center;gap:8px;font-weight:700}
+h3::after{content:'';flex:1;border-top:1px solid var(--line)}
+h3 em{font-style:normal;color:var(--red);order:2}
+.jh .jno{font-size:11px;color:var(--mute)}
+.jh h2{margin:2px 0 1px;font-size:19px;letter-spacing:-.015em;line-height:1.15}
+.jh .cl{color:var(--mute);font-size:12px}
+.pill{display:inline-flex;align-items:center;gap:6px;margin-top:8px;font-size:11px;font-weight:700;padding:3px 8px;border:1px solid var(--ink);text-transform:uppercase;letter-spacing:.05em}
+.pill.changes{border-color:var(--red);color:var(--red)}
+.pill.approved{background:var(--ink);color:#fff}
+.tot{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+.total{font-size:28px;font-weight:800;letter-spacing:-.025em;font-variant-numeric:tabular-nums}
+.total.flash{animation:flash .5s}
+@keyframes flash{0%{color:var(--red)}100%{color:var(--ink)}}
+.unit{font-size:12px;color:var(--mute);text-align:right;font-variant-numeric:tabular-nums}
+.delta{font-size:11.5px;margin-top:2px;color:var(--mute)}
+.delta b{color:var(--red)}
+dl{margin:8px 0 0;display:grid;grid-template-columns:1fr auto;gap:3px 10px;font-size:12px}
+dt{color:var(--mute)}
+dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}
+.imp{display:flex;gap:10px;align-items:center;margin-top:10px;padding-top:10px;border-top:1px dashed var(--line);font-size:11.5px;line-height:1.45}
+.imp svg{flex:none}
+form{margin:0}
+fieldset{border:0;margin:0;padding:0;min-width:0}
+fieldset:disabled .f,fieldset:disabled .chips,fieldset:disabled .chk{opacity:.5}
+.f{display:block;margin-bottom:9px;min-width:0}
+.f>span{display:block;font-size:10.5px;text-transform:uppercase;letter-spacing:.07em;color:var(--mute);margin-bottom:3px}
+select,input[type=number],textarea{width:100%;height:30px;border:1px solid var(--field);border-radius:0;background:#fff;font:inherit;padding:0 8px;color:var(--ink)}
+textarea{height:64px;padding:6px 8px;resize:vertical}
+select:focus,input:focus,textarea:focus{outline:2px solid var(--ink);outline-offset:-1px;border-color:var(--ink)}
+input.bad{border-color:var(--red);outline-color:var(--red)}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.row2.fmt{grid-template-columns:1.35fr 1fr}
+.seg.sm{display:flex}
+.seg.sm button{flex:1;text-align:center;padding:5px 4px;font-size:11.5px}
+.chips{display:flex;gap:4px;margin:-3px 0 8px;flex-wrap:wrap}
+.chips button{all:unset;cursor:pointer;font-size:11px;padding:2px 7px;border:1px solid var(--line);font-variant-numeric:tabular-nums}
+.chips button:hover{border-color:var(--ink)}
+.chips button.on{border-color:var(--ink);background:var(--ink);color:#fff}
+.chips button:disabled{cursor:default}
+.qerr{color:var(--red);font-size:11px;margin:-6px 0 8px;display:none}
+.qerr.on{display:block}
+.chk{display:flex;align-items:flex-start;gap:7px;font-size:12px;cursor:pointer;margin:2px 0}
+.chk input{margin:2px 0 0;accent-color:var(--red)}
+.lock{font-size:11.5px;color:var(--mute);margin:0 0 8px;display:none}
+.lock.on{display:block}
+ul.pre{list-style:none;margin:0;padding:0;font-size:12px}
+ul.pre li{display:flex;gap:7px;padding:2px 0;line-height:1.35}
+ul.pre i{font-style:normal;width:14px;height:14px;flex:none;display:inline-flex;align-items:center;justify-content:center;font-size:10px;font-weight:800;margin-top:1px;border:1px solid var(--ink)}
+ul.pre li.warn i{background:var(--red);border-color:var(--red);color:#fff}
+ul.log{list-style:none;margin:0 0 8px;padding:0;font-size:11.5px}
+ul.log li{padding:4px 0;border-bottom:1px solid var(--line)}
+ul.log li:last-child{border-bottom:0}
+ul.log time{display:block;color:var(--mute);font-size:10.5px}
+ul.log li.new{animation:fadein .6s}
+@keyframes fadein{from{background:#fbe9e8}to{background:transparent}}
+.approve{border-top:1px solid var(--ink);padding:11px 16px 13px;flex:none}
+.btns{display:flex;gap:8px;margin-top:8px}
+.primary,.ghost{cursor:pointer;height:34px;padding:0 12px;font-weight:700;font-size:12.5px;border:1px solid var(--ink);background:#fff;white-space:nowrap}
+.primary{background:var(--red);border-color:var(--red);color:#fff;flex:1}
+.primary:hover:not(:disabled){background:#b81d15}
+.primary:disabled{background:#efc9c6;border-color:#efc9c6;cursor:not-allowed}
+.ghost:hover{background:#f4f4f2}
+.primary:focus-visible,.ghost:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.ok-line{display:flex;gap:8px;align-items:flex-start;font-size:12px}
+.ok-line .ck{width:18px;height:18px;background:var(--ink);color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:11px;flex:none}
+.ok-line small{display:block;color:var(--mute);font-size:11px}
+.note{border-left:3px solid var(--red);padding:4px 0 4px 9px;font-size:12px;margin-bottom:2px}
+.note small{display:block;color:var(--mute);font-size:10.5px;text-transform:uppercase;letter-spacing:.06em}
+.hint{font-size:11px;color:var(--mute);margin-top:6px}
+.toast{position:fixed;left:50%;bottom:22px;transform:translate(-50%,20px);background:var(--ink);color:#fff;padding:9px 14px 9px 12px;border-left:4px solid var(--red);font-size:12.5px;opacity:0;pointer-events:none;transition:.25s;z-index:5;max-width:90vw}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+@media (max-width:760px){
+  :host{height:auto}
+  .app{height:auto}
+  main{grid-template-columns:1fr}
+  .stage{height:58vh;min-height:320px;flex:none}
+  .panel{border-left:0;border-top:1px solid var(--ink)}
+  .scroll{overflow:visible}
+  .approve{position:sticky;bottom:0;background:#fff}
+  .brand small,.count{display:none}
+  .tab{min-width:150px;padding:9px 12px}
+  .dimlabel{margin-left:0;width:100%}
+}
+`;
+
+const opts = (obj, skip) => Object.entries(obj).filter(([k]) => k !== skip)
+  .map(([k, v]) => `<option value="${k}">${esc(v.size ? `${v.label} · ${v.size}″` : v.label)}</option>`).join('');
+
+const TPL = `
+<div class="app">
+  <header class="top">
+    <div class="brand"><span class="mark" aria-hidden="true"></span><div><b>Quarter Press</b><small>Proofing desk</small></div></div>
+    <nav class="tabs" id="tabs" role="tablist" aria-label="Open jobs"></nav>
+    <div class="count" id="count"></div>
+  </header>
+  <main>
+    <section class="proofcol" aria-label="Proof">
+      <div class="bar">
+        <div class="seg" id="sides" role="group" aria-label="Proof side">
+          <button type="button" data-side="front">Front</button><button type="button" data-side="back">Back</button>
+        </div>
+        <div class="toggles" role="group" aria-label="Overlays">
+          <button type="button" class="tg" data-ov="trim"><i></i>Trim</button>
+          <button type="button" class="tg" data-ov="bleed"><i></i>Bleed</button>
+          <button type="button" class="tg" data-ov="safe"><i></i>Safe area</button>
+        </div>
+        <div class="dimlabel" id="dimlabel"></div>
+      </div>
+      <div class="stage"><div class="svgwrap" id="svgwrap"></div><div class="stamp" id="stamp"></div></div>
+      <div class="legend" id="legend"></div>
+    </section>
+    <aside class="panel" aria-label="Job settings">
+      <div class="scroll">
+        <div class="jh" id="jobhead"></div>
+        <h3>Quote <em>live</em></h3>
+        <section id="quote" aria-live="polite"></section>
+        <h3>Spec</h3>
+        <p class="lock" id="lock">Spec is locked while the job is approved for press. Reopen to edit.</p>
+        <form id="spec" autocomplete="off">
+          <fieldset id="fs">
+            <div class="row2 fmt">
+              <label class="f"><span>Format</span><select name="format">${opts(FORMATS)}</select></label>
+              <div class="f"><span>Orientation</span>
+                <div class="seg sm" id="orient" role="group" aria-label="Orientation">
+                  <button type="button" data-o="portrait">Portrait</button><button type="button" data-o="landscape">Landscape</button>
+                </div>
+              </div>
+            </div>
+            <label class="f"><span>Paper</span><select name="paper">${opts(PAPERS)}</select></label>
+            <label class="f"><span>Quantity</span><input type="number" name="qty" min="25" max="25000" step="1" inputmode="numeric"></label>
+            <div class="chips" id="chips">${[100, 250, 500, 1000, 2500].map(n => `<button type="button" data-q="${n}">${n.toLocaleString()}</button>`).join('')}</div>
+            <div class="qerr" id="qerr">Enter a quantity between 25 and 25,000.</div>
+            <div class="row2">
+              <label class="f"><span>Ink · front</span><select name="inkFront">${opts(INKS, 'none')}</select></label>
+              <label class="f"><span>Ink · back</span><select name="inkBack">${opts(INKS)}</select></label>
+            </div>
+            <label class="chk"><input type="checkbox" name="rush"> Rush turnaround — 2 business days (+30%)</label>
+          </fieldset>
+        </form>
+        <h3>Preflight</h3>
+        <ul class="pre" id="pre"></ul>
+        <h3>Activity</h3>
+        <ul class="log" id="log"></ul>
+      </div>
+      <div class="approve" id="approve"></div>
+    </aside>
+  </main>
+  <div class="toast" id="toast" role="status"></div>
+</div>`;
+
+/* ------------------------------------------------------------------ */
+/*  Component                                                          */
+/* ------------------------------------------------------------------ */
+class QPProofStudio extends HTMLElement {
+  constructor() {
+    super();
+    this.attachShadow({ mode: 'open' });
+    this.jobs = seedJobs();
+    this.cur = 0;
+    this.view = { side: 'front', trim: true, bleed: true, safe: false };
+    this.timer = null; this.pending = null;
+    this.ack = false; this.reqOpen = false; this.reqText = '';
+    this.lastTotal = null; this.newLog = false;
+  }
+  connectedCallback() {
+    this.shadowRoot.innerHTML = `<style>${CSS}</style>${TPL}`;
+    this.$ = s => this.shadowRoot.querySelector(s);
+    this.bind();
+    this.selectJob(0);
+  }
+  get job() { return this.jobs[this.cur]; }
+
+  /* ---------- events ---------- */
+  bind() {
+    const tabs = this.$('#tabs');
+    tabs.addEventListener('click', e => { const t = e.target.closest('.tab'); if (t) this.selectJob(+t.dataset.i); });
+    tabs.addEventListener('keydown', e => {
+      if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+      const n = (this.cur + (e.key === 'ArrowRight' ? 1 : -1) + this.jobs.length) % this.jobs.length;
+      this.selectJob(n); this.$(`.tab[data-i="${n}"]`).focus();
+    });
+    this.$('#sides').addEventListener('click', e => {
+      const b = e.target.closest('button'); if (!b || b.disabled) return;
+      this.view.side = b.dataset.side; this.update();
+    });
+    this.shadowRoot.querySelector('.toggles').addEventListener('click', e => {
+      const b = e.target.closest('.tg'); if (!b) return;
+      this.view[b.dataset.ov] = !this.view[b.dataset.ov]; this.update();
+    });
+    const fm = this.$('#spec');
+    fm.addEventListener('submit', e => e.preventDefault());
+    fm.addEventListener('input', () => this.readForm());
+    fm.addEventListener('change', e => {
+      if (e.target.name === 'qty') {
+        const el = e.target, v = parseInt(el.value, 10);
+        el.value = clamp(isNaN(v) ? 25 : v, 25, 25000);
+      }
+      this.readForm();
+    });
+    this.$('#chips').addEventListener('click', e => {
+      const b = e.target.closest('button'); if (!b) return;
+      fm.elements.namedItem('qty').value = b.dataset.q; this.readForm();
+    });
+    this.$('#orient').addEventListener('click', e => {
+      const b = e.target.closest('button'); if (!b) return;
+      this.job.spec.orient = b.dataset.o; this.afterSpec();
+    });
+    const ap = this.$('#approve');
+    ap.addEventListener('click', e => {
+      const b = e.target.closest('[data-act]'); if (!b) return;
+      this['act_' + b.dataset.act]();
+    });
+    ap.addEventListener('change', e => {
+      if (e.target.id === 'ack') { this.ack = e.target.checked; this.renderApproval(); }
+    });
+    ap.addEventListener('input', e => { if (e.target.id === 'req') this.reqText = e.target.value; });
+  }
+
+  readForm() {
+    const fm = this.$('#spec'), el = n => fm.elements.namedItem(n), s = this.job.spec;
+    s.format = el('format').value; s.paper = el('paper').value;
+    s.inkFront = el('inkFront').value; s.inkBack = el('inkBack').value;
+    s.rush = el('rush').checked;
+    const q = parseInt(el('qty').value, 10); s.qty = isNaN(q) ? 0 : q;
+    this.afterSpec();
+  }
+  afterSpec() {
+    if (this.job.spec.inkBack === 'none') this.view.side = 'front';
+    this.update();
+    this.scheduleRev();
+  }
+  validQty(j = this.job) { return j.spec.qty >= 25 && j.spec.qty <= 25000; }
+
+  scheduleRev() {
+    clearTimeout(this.timer);
+    this.pending = this.job;
+    this.timer = setTimeout(() => this.commitRev(this.pending), 850);
+  }
+  flush() {
+    if (this.timer) { clearTimeout(this.timer); this.timer = null; if (this.pending) this.commitRev(this.pending, true); }
+  }
+  diff(a, b) {
+    const out = [];
+    if (a.format !== b.format) out.push(`Format → ${FORMATS[b.format].label} ${FORMATS[b.format].size}″`);
+    if (a.orient !== b.orient) out.push(`Orientation → ${b.orient}`);
+    if (a.paper !== b.paper) out.push(`Paper → ${PAPERS[b.paper].label}`);
+    if (a.qty !== b.qty) out.push(`Qty ${a.qty.toLocaleString()} → ${b.qty.toLocaleString()}`);
+    if (a.inkFront !== b.inkFront || a.inkBack !== b.inkBack)
+      out.push(`Inks ${INKS[a.inkFront].n}/${INKS[a.inkBack].n} → ${INKS[b.inkFront].n}/${INKS[b.inkBack].n}`);
+    if (a.rush !== b.rush) out.push(b.rush ? 'Rush on' : 'Rush off');
+    return out;
+  }
+  commitRev(job, silent) {
+    this.timer = null; this.pending = null;
+    if (!job || job.status === 'approved' || !this.validQty(job)) return;
+    const ch = this.diff(job.issued, job.spec);
+    if (!ch.length) return;
+    job.rev++;
+    job.issued = { ...job.spec };
+    const wasChanges = job.status === 'changes';
+    job.status = 'review'; job.note = '';
+    this.log(job, `Proof v${job.rev} issued — ${ch.join(', ')}`);
+    if (job === this.job) { this.ack = false; }
+    this.update();
+    if (!silent) this.toast(`Proof v${job.rev} generated${wasChanges ? ' — back to client for approval' : ''}`);
+  }
+  log(job, m) { job.log.unshift({ t: fmtNow(), m }); this.newLog = true; }
+
+  /* ---------- actions ---------- */
+  act_approve() {
+    this.flush();
+    const j = this.job;
+    if (!this.ack || !this.validQty(j)) return;
+    const q = quote(j.spec);
+    j.status = 'approved'; j.approvedAt = fmtNow(); j.approvedBy = j.contact; j.quoted = q.total; j.issued = { ...j.spec };
+    this.log(j, `${j.contact} approved proof v${j.rev} · ${money(q.total)} — queued for press`);
+    this.ack = false; this.reqOpen = false;
+    this.renderForm(); this.update();
+    const st = this.$('#stamp'); st.classList.remove('pop'); void st.offsetWidth; st.classList.add('pop');
+    this.toast(`${j.id} approved — sent to the press queue`);
+  }
+  act_reopen() {
+    const j = this.job;
+    j.status = 'review'; j.approvedAt = null;
+    this.log(j, `Job reopened for edits (v${j.rev} approval withdrawn)`);
+    this.renderForm(); this.update();
+    this.toast(`${j.id} reopened — spec unlocked`);
+  }
+  act_request() { this.reqOpen = true; this.renderApproval(); const t = this.$('#req'); if (t) t.focus(); }
+  act_cancelreq() { this.reqOpen = false; this.reqText = ''; this.renderApproval(); }
+  act_sendreq() {
+    const txt = this.reqText.trim();
+    const ta = this.$('#req');
+    if (txt.length < 3) { if (ta) { ta.focus(); ta.style.borderColor = 'var(--red)'; } return; }
+    this.flush();
+    const j = this.job;
+    j.status = 'changes'; j.note = txt; j.noteBy = j.contact;
+    this.log(j, `${j.contact} requested changes on v${j.rev}`);
+    this.reqOpen = false; this.reqText = ''; this.ack = false;
+    this.update();
+    this.toast('Change request logged');
+  }
+  act_reissue() {
+    const j = this.job;
+    this.flush();
+    if (j.status !== 'changes') return;
+    j.rev++; j.status = 'review'; j.note = ''; j.issued = { ...j.spec };
+    this.log(j, `Proof v${j.rev} issued — artwork corrections`);
+    this.update();
+    this.toast(`Proof v${j.rev} sent to ${j.contact}`);
+  }
+
+  /* ---------- rendering ---------- */
+  selectJob(i) {
+    this.flush();
+    this.cur = i;
+    this.view.side = 'front';
+    this.ack = false; this.reqOpen = false; this.reqText = '';
+    this.lastTotal = null;
+    this.renderForm();
+    this.update();
+  }
+  update() {
+    this.renderTabs(); this.renderHead(); this.renderProof(); this.renderQuote();
+    this.renderPre(); this.renderApproval(); this.renderLog(); this.syncUI();
+  }
+  renderTabs() {
+    const focused = this.shadowRoot.activeElement && this.shadowRoot.activeElement.classList.contains('tab');
+    this.$('#tabs').innerHTML = this.jobs.map((j, i) => `
+      <button class="tab" role="tab" data-i="${i}" aria-selected="${i === this.cur}" tabindex="${i === this.cur ? 0 : -1}">
+        <span class="no">${j.id} · ${esc(j.title)}</span>
+        <span class="ti">${esc(j.client)}</span>
+        <span class="st"><i class="dot ${j.status}"></i>${STATUS[j.status]} · v${j.rev}</span>
+      </button>`).join('');
+    if (focused) this.$(`.tab[data-i="${this.cur}"]`).focus();
+    const open = this.jobs.filter(j => j.status !== 'approved').length;
+    this.$('#count').textContent = `${open} of ${this.jobs.length} awaiting sign-off`;
+  }
+  renderHead() {
+    const j = this.job;
+    this.$('#jobhead').innerHTML = `
+      <div class="jno">${j.id} · Due ${j.due}</div>
+      <h2>${esc(j.title)}</h2>
+      <div class="cl">${esc(j.client)} · ${esc(j.contact)}</div>
+      <div class="pill ${j.status}">${j.status === 'approved' ? '✓ ' : ''}${STATUS[j.status]} · Proof v${j.rev}</div>`;
+  }
+  renderForm() {
+    const j = this.job, s = j.spec, fm = this.$('#spec'), el = n => fm.elements.namedItem(n);
+    el('format').value = s.format; el('paper').value = s.paper; el('qty').value = s.qty;
+    el('inkFront').value = s.inkFront; el('inkBack').value = s.inkBack; el('rush').checked = s.rush;
+    const locked = j.status === 'approved';
+    this.$('#fs').disabled = locked;
+    this.$('#lock').classList.toggle('on', locked);
+  }
+  syncUI() {
+    const j = this.job, s = j.spec, single = s.inkBack === 'none';
+    this.shadowRoot.querySelectorAll('#sides button').forEach(b => {
+      b.setAttribute('aria-pressed', b.dataset.side === this.view.side);
+      if (b.dataset.side === 'back') { b.disabled = single; b.title = single ? 'Single-sided job — set a back ink to proof the back' : 'Show back'; }
+    });
+    this.shadowRoot.querySelectorAll('.tg').forEach(b => b.setAttribute('aria-pressed', !!this.view[b.dataset.ov]));
+    this.shadowRoot.querySelectorAll('#orient button').forEach(b => b.setAttribute('aria-pressed', b.dataset.o === s.orient));
+    this.shadowRoot.querySelectorAll('#chips button').forEach(b => b.classList.toggle('on', +b.dataset.q === s.qty));
+    const bad = !this.validQty();
+    this.$('#qerr').classList.toggle('on', bad);
+    this.$('#spec').elements.namedItem('qty').classList.toggle('bad', bad);
+  }
+  renderProof() {
+    const j = this.job, v = this.view, { W, H } = dims(j.spec);
+    const mode = v.side === 'front' ? j.spec.inkFront : j.spec.inkBack;
+    const P = palette(mode, j.spec.paper);
+    const art = ART[j.art][v.side](W, H, P);
+    const b = BL, L = Math.max(W, H), m = Math.max(0.35, L * 0.06), hw = L * 0.012, safe = L > 8 ? 0.25 : 0.125;
+    const id = 'p' + this.cur;
+    const ns = 'vector-effect="non-scaling-stroke"';
+    let o = `<svg viewBox="${-m} ${-m} ${W + 2 * m} ${H + 2 * m}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="${esc(`${j.title} proof, ${v.side}, ${W} by ${H} inches`)}">
+      <defs>
+        <clipPath id="${id}t"><rect x="0" y="0" width="${W}" height="${H}"/></clipPath>
+        <clipPath id="${id}b"><rect x="${-b}" y="${-b}" width="${W + 2 * b}" height="${H + 2 * b}"/></clipPath>
+        <filter id="${id}s" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="${L * 0.006}" stdDeviation="${L * 0.01}" flood-color="#000" flood-opacity=".16"/></filter>
+        <pattern id="${id}h" width="${hw}" height="${hw}" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="${hw * 0.38}" height="${hw}" fill="#d4251c" opacity=".6"/></pattern>
+      </defs>`;
+    const ox = v.bleed ? -b : 0, ow = v.bleed ? W + 2 * b : W, oh = v.bleed ? H + 2 * b : H;
+    o += `<rect x="${ox}" y="${ox}" width="${ow}" height="${oh}" fill="${P.paper}" filter="url(#${id}s)"/>`;
+    o += `<g clip-path="url(#${id}${v.bleed ? 'b' : 't'})">${art}</g>`;
+    if (v.bleed) {
+      o += `<path fill="url(#${id}h)" fill-rule="evenodd" d="M${-b} ${-b}h${W + 2 * b}v${H + 2 * b}h${-(W + 2 * b)}z M0 0v${H}h${W}v${-H}z"/>`;
+      o += `<rect x="${-b}" y="${-b}" width="${W + 2 * b}" height="${H + 2 * b}" fill="none" stroke="#d4251c" stroke-width="1" stroke-dasharray="2 3" ${ns}/>`;
+    }
+    if (v.trim) {
+      o += `<rect x="0" y="0" width="${W}" height="${H}" fill="none" stroke="#d4251c" stroke-width="1.25" ${ns}/>`;
+      const g0 = b + L * 0.012, g1 = m * 0.9;
+      let d = '';
+      [[0, 0, -1, -1], [W, 0, 1, -1], [0, H, -1, 1], [W, H, 1, 1]].forEach(([x, y, sx, sy]) => {
+        d += `M${x + sx * g0} ${y}H${x + sx * g1}M${x} ${y + sy * g0}V${y + sy * g1}`;
+      });
+      o += `<path d="${d}" stroke="#141414" stroke-width="1" fill="none" ${ns}/>`;
+    }
+    if (v.safe) {
+      o += `<rect x="${safe}" y="${safe}" width="${W - 2 * safe}" height="${H - 2 * safe}" fill="none" stroke="#d4251c" stroke-width="1" stroke-dasharray="6 4" ${ns}/>`;
+    }
+    o += '</svg>';
+    this.$('#svgwrap').innerHTML = o;
+
+    const st = this.$('#stamp');
+    st.className = 'stamp' + (j.status === 'approved' ? ' on' : j.status === 'changes' ? ' on alt' : '');
+    st.innerHTML = j.status === 'approved'
+      ? `<b>Approved</b><span>v${j.rev} · ${esc(j.approvedAt)}</span>`
+      : j.status === 'changes' ? `<b>Changes requested</b><span>v${j.rev} · awaiting revision</span>` : '';
+
+    this.$('#dimlabel').textContent = v.bleed
+      ? `${W} × ${H}″ trim · ${W + 2 * b} × ${H + 2 * b}″ with bleed`
+      : `${W} × ${H}″ trimmed`;
+    const sideInk = INKS[mode].label;
+    let lg = '';
+    if (v.trim) lg += `<span class="k"><i class="sw"></i>Trim + crop marks</span>`;
+    if (v.bleed) lg += `<span class="k"><i class="sw h"></i>Bleed 0.125″</span>`;
+    if (v.safe) lg += `<span class="k"><i class="sw d"></i>Safe ${safe}″</span>`;
+    if (!lg) lg = `<span>Overlays off — trimmed preview</span>`;
+    lg += `<span class="meta">v${j.rev} · ${v.side === 'front' ? 'Front' : 'Back'} · ${sideInk} on ${PAPERS[j.spec.paper].label}</span>`;
+    this.$('#legend').innerHTML = lg;
+  }
+  renderQuote() {
+    const j = this.job, q = quote(j.spec);
+    const ready = addBiz(new Date(), j.spec.rush ? 2 : 5);
+    const diff = q.total - j.quoted;
+    const cw = q.lay.rot ? q.H : q.W, ch = q.lay.rot ? q.W : q.H, g = 0.25;
+    const tw = q.lay.c * cw + (q.lay.c - 1) * g, th = q.lay.r * ch + (q.lay.r - 1) * g;
+    const x0 = (q.sheet.w - tw) / 2, y0 = (q.sheet.h - th) / 2;
+    let cells = '';
+    for (let c = 0; c < q.lay.c; c++) for (let r = 0; r < q.lay.r; r++)
+      cells += `<rect x="${x0 + c * (cw + g)}" y="${y0 + r * (ch + g)}" width="${cw}" height="${ch}" fill="${c === 0 && r === 0 ? '#d4251c' : '#ececea'}" stroke="#141414" stroke-width=".6" vector-effect="non-scaling-stroke"/>`;
+    const svgW = 40, svgH = svgW * q.sheet.h / q.sheet.w;
+    this.$('#quote').innerHTML = `
+      <div class="tot"><span class="total" id="total">${money(q.total)}</span>
+        <span class="unit">${unitMoney(q.unit)} / pc<br>${q.qty.toLocaleString()} pcs · ${q.fN}/${q.bN}</span></div>
+      <div class="delta">${Math.abs(diff) >= 0.01
+        ? `<b>${diff > 0 ? '+' : '−'}${money(Math.abs(diff))}</b> vs. ${j.status === 'approved' ? 'approved' : 'quoted'} ${money(j.quoted)}`
+        : `Matches ${j.status === 'approved' ? 'approved' : 'quoted'} price`} · excl. tax</div>
+      <dl>${q.lines.map(l => `<dt>${esc(l[0])}</dt><dd>${money(l[1])}</dd>`).join('')}</dl>
+      <div class="imp">
+        <svg width="${svgW}" height="${svgH}" viewBox="0 0 ${q.sheet.w} ${q.sheet.h}" aria-hidden="true"><rect width="${q.sheet.w}" height="${q.sheet.h}" fill="#fff" stroke="#141414" stroke-width="1" vector-effect="non-scaling-stroke"/>${cells}</svg>
+        <div><b>${q.ups}-up</b> on ${q.sheet.label} sheet${q.lay.rot ? ' (rotated)' : ''}<br>${q.sheets} press sheets incl. make-ready<br>Ready <b>${fmtDay(ready)}</b> · ${j.spec.rush ? 'rush' : 'standard 5-day'}</div>
+      </div>`;
+    if (this.lastTotal !== null && this.lastTotal !== q.total) this.$('#total').classList.add('flash');
+    this.lastTotal = q.total;
+  }
+  renderPre() {
+    const j = this.job, s = j.spec, P = PAPERS[s.paper], q = quote(s), items = [];
+    if (!this.validQty()) items.push([0, 'Quantity is outside the 25–25,000 range.']);
+    if (P.weight === 'text' && ['bc', 'pc', 'inv'].includes(s.format)) items.push([0, 'Text-weight stock is too flimsy for cards — choose a cover stock.']);
+    if (P.kraft && (s.inkFront === 'cmyk' || s.inkBack === 'cmyk')) items.push([0, 'CMYK on kraft prints darker and muted — expect a visible color shift.']);
+    if (s.format === 'poster' && s.rush) items.push([0, 'Large-format rush depends on press availability; we’ll confirm by phone.']);
+    if (q.colors >= 4 && q.qty < 100) items.push([0, 'Under 100 pcs in CMYK is cheaper on our digital press — ask us.']);
+    if (j.art === 'halden' && s.orient === 'portrait') items.push([0, 'Artwork was built landscape; check the contact block against the safe area.']);
+    items.push([1, 'Artwork extends 0.125″ past trim on all edges']);
+    items.push([1, 'Fonts embedded · images 300 ppi at final size']);
+    items.push([1, `Imposed ${q.ups}-up, ${q.sheets} sheets of ${P.label}`]);
+    this.$('#pre').innerHTML = items.map(([ok, m]) => `<li class="${ok ? 'ok' : 'warn'}"><i>${ok ? '✓' : '!'}</i>${esc(m)}</li>`).join('');
+  }
+  renderApproval() {
+    const j = this.job, q = quote(j.spec), ap = this.$('#approve');
+    if (j.status === 'approved') {
+      ap.innerHTML = `
+        <div class="ok-line"><span class="ck">✓</span><div><b>Approved v${j.rev}</b> by ${esc(j.approvedBy)}<small>${esc(j.approvedAt)} · locked at ${money(j.quoted)} · in press queue</small></div></div>
+        <div class="btns"><button class="ghost" style="flex:1" data-act="reopen">Reopen job for edits</button></div>`;
+      return;
+    }
+    if (j.status === 'changes') {
+      ap.innerHTML = `
+        <div class="note"><small>${esc(j.noteBy || j.contact)} requested changes</small>${esc(j.note)}</div>
+        <div class="btns"><button class="primary" data-act="reissue">Issue revised proof v${j.rev + 1}</button></div>
+        <div class="hint">Editing the spec also issues a new proof automatically.</div>`;
+      return;
+    }
+    if (this.reqOpen) {
+      ap.innerHTML = `
+        <label class="f" style="margin:0"><span>What should change on v${j.rev}?</span><textarea id="req" placeholder="e.g. Move the phone number up, use the red on the back…">${esc(this.reqText)}</textarea></label>
+        <div class="btns"><button class="primary" data-act="sendreq">Send change request</button><button class="ghost" data-act="cancelreq">Cancel</button></div>`;
+      return;
+    }
+    const ok = this.validQty();
+    ap.innerHTML = `
+      <label class="chk"><input type="checkbox" id="ack" ${this.ack ? 'checked' : ''}> I’ve checked copy, trim and color on proof v${j.rev}.</label>
+      <div class="btns"><button class="primary" data-act="approve" ${this.ack && ok ? '' : 'disabled'}>Approve · ${money(q.total)}</button><button class="ghost" data-act="request">Request changes</button></div>`;
+  }
+  renderLog() {
+    const j = this.job;
+    this.$('#log').innerHTML = j.log.slice(0, 5).map((l, i) =>
+      `<li class="${i === 0 && this.newLog ? 'new' : ''}"><time>${esc(l.t)}</time>${esc(l.m)}</li>`).join('');
+    this.newLog = false;
+  }
+  toast(msg) {
+    const t = this.$('#toast');
+    t.textContent = msg; t.classList.add('on');
+    clearTimeout(this.tt); this.tt = setTimeout(() => t.classList.remove('on'), 2400);
+  }
+}
+
+customElements.define('qp-proof-studio', QPProofStudio);
+})();
+</script>
+</body>
+</html>

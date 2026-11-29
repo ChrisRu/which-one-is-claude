@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Yard 6</title>
+<style>
+  html, body { margin: 0; padding: 0; background: #ffffff; color: #161616; }
+  body { font-family: Arial, Helvetica, sans-serif; }
+</style>
+</head>
+<body>
+<yard-six></yard-six>
+
+<script>
+(function () {
+  const LEVELS = [
+    { name: "Level 1", map: "#########|#...a...#|#.......#|#...A...#|#..#.#..#|#...P...#|#########" },
+    { name: "Level 2", map: "#########|#..a....#|#..#..b.#|#..A.B..#|#....#..#|#..P....#|#########" }
+  ];
+  const COLS = 9, ROWS = 7;
+  const ACCENT = { A: "#9a2941", B: "#235887" };
+  const DIRS = {
+    up:    { dx: 0,  dy: -1, label: "up" },
+    down:  { dx: 0,  dy: 1,  label: "down" },
+    left:  { dx: -1, dy: 0,  label: "left" },
+    right: { dx: 1,  dy: 0,  label: "right" }
+  };
+
+  const CSS = `
+    :host { display: block; color: #161616; background: #ffffff; font-family: Arial, Helvetica, sans-serif;
+      --ink: #161616; --cell: #ebebeb; --line: #c8c8c8; --a: #9a2941; --b: #235887;
+      --c: min(64px, calc((100vw - 300px) / 9), calc((100vh - 200px) / 7));
+    }
+    * { box-sizing: border-box; border-radius: 0; }
+    .app { max-width: 1000px; padding: 14px 18px 18px; margin: 0 auto; }
+    button { font-family: Arial, Helvetica, sans-serif; font-size: 14px; color: var(--ink); background: #fff;
+      border: 1px solid var(--ink); padding: 0 14px; height: 34px; cursor: pointer; border-radius: 0; }
+    button:hover:not(:disabled) { background: var(--cell); }
+    button:active:not(:disabled) { background: var(--line); }
+    button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+    button:disabled { color: #8a8a8a; border-color: var(--line); cursor: default; }
+
+    .toolbar { display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
+      padding-bottom: 12px; border-bottom: 1px solid var(--ink); margin-bottom: 16px; }
+    .title { font-size: 20px; font-weight: bold; margin: 0; letter-spacing: 0.5px; margin-right: 6px; }
+    .levels { display: flex; }
+    .levels button + button { border-left: none; }
+    .levels button[aria-pressed="true"] { background: var(--ink); color: #fff; }
+    .moves { font-family: "Courier New", Courier, monospace; font-size: 15px; border: 1px solid var(--line);
+      height: 34px; display: flex; align-items: center; padding: 0 12px; margin-left: auto; }
+    .moves b { font-weight: bold; margin-left: 8px; min-width: 3ch; display: inline-block; text-align: right; }
+    .actions { display: flex; gap: 8px; }
+
+    .main { display: flex; gap: 22px; align-items: flex-start; }
+    .board-col { flex: 0 0 auto; }
+    .board { display: grid; grid-template-columns: repeat(${COLS}, var(--c)); grid-template-rows: repeat(${ROWS}, var(--c));
+      gap: 1px; padding: 1px; background: var(--line); width: max-content; outline: 3px solid transparent; outline-offset: 3px; }
+    .board.solved { outline-color: var(--ink); }
+    .cell { position: relative; background: var(--cell); }
+    .cell.wall { background: var(--ink); }
+    .lbl { font-family: "Courier New", Courier, monospace; font-weight: bold; line-height: 1; }
+    .bay { position: absolute; inset: 0; border: max(3px, calc(var(--c) * 0.07)) solid var(--acc);
+      display: flex; align-items: center; justify-content: center; color: var(--acc);
+      font-size: calc(var(--c) * 0.42); }
+    .bay.filled { background: var(--acc); border-color: var(--acc); }
+    .piece { position: absolute; inset: 16%; display: flex; align-items: center; justify-content: center;
+      font-size: calc(var(--c) * 0.4); transition: transform 60ms linear; }
+    .wagon { background: var(--acc); color: #fff; }
+    .wagon.parked { outline: max(2px, calc(var(--c) * 0.05)) solid #fff; inset: 20%; }
+    .tick { position: absolute; right: 3px; bottom: 2px; color: #fff; font-family: "Courier New", Courier, monospace;
+      font-size: calc(var(--c) * 0.2); font-weight: bold; line-height: 1; }
+    .engine { background: #fff; color: var(--ink); border: max(3px, calc(var(--c) * 0.06)) solid var(--ink); }
+    .bump { animation: bump 160ms linear; }
+    @keyframes bump { 0%,100% { transform: translate(0,0); } 50% { transform: translate(var(--bx), var(--by)); } }
+
+    .status { margin-top: 14px; min-height: 44px; border: 1px solid var(--line); padding: 10px 12px;
+      font-size: 14px; display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+      width: calc(var(--c) * ${COLS} + ${COLS + 1}px); }
+    .status.blocked { border-color: var(--ink); }
+    .status.done { border: 2px solid var(--ink); font-weight: bold; }
+    .tag { font-family: "Courier New", Courier, monospace; font-size: 12px; font-weight: bold;
+      border: 1px solid var(--ink); padding: 2px 6px; }
+    .status.done .tag { background: var(--ink); color: #fff; }
+    .status .next { margin-left: auto; background: var(--ink); color: #fff; font-weight: bold; }
+    .status .next:hover { background: #333; }
+
+    .panel { flex: 0 0 210px; width: 210px; display: flex; flex-direction: column; gap: 18px; }
+    .panel h2 { font-size: 12px; text-transform: uppercase; letter-spacing: 1px; margin: 0 0 8px; font-weight: bold; }
+    .help { font-size: 13px; line-height: 1.5; margin: 0; }
+    .help kbd { font-family: "Courier New", Courier, monospace; font-size: 12px; border: 1px solid var(--line);
+      padding: 0 4px; background: #fff; }
+    .pad { display: grid; grid-template-columns: repeat(3, 48px); grid-template-rows: repeat(3, 48px); gap: 4px; }
+    .pad button { width: 48px; height: 48px; padding: 0; font-size: 18px; }
+    .pad .up { grid-column: 2; grid-row: 1; }
+    .pad .left { grid-column: 1; grid-row: 2; }
+    .pad .right { grid-column: 3; grid-row: 2; }
+    .pad .down { grid-column: 2; grid-row: 3; }
+    .pad .hub { grid-column: 2; grid-row: 2; border: 1px solid var(--line); display: flex; align-items: center;
+      justify-content: center; font-family: "Courier New", Courier, monospace; font-weight: bold; font-size: 16px; }
+    .objectives { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+    .objectives li { display: flex; align-items: center; gap: 8px; font-size: 13px; border: 1px solid var(--line); padding: 7px 8px; }
+    .box { width: 16px; height: 16px; border: 2px solid var(--acc); flex: 0 0 16px; }
+    .objectives li.ok .box { background: var(--acc); }
+    .objectives li .st { margin-left: auto; font-family: "Courier New", Courier, monospace; font-size: 12px; }
+    .objectives li.ok .st { font-weight: bold; }
+    .acc { color: var(--acc); font-family: "Courier New", Courier, monospace; font-weight: bold; }
+    .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+    @media (max-width: 700px) {
+      :host { --c: min(54px, calc((100vw - 40px) / 9)); }
+      .main { flex-direction: column; }
+      .panel { width: 100%; flex: none; display: grid; grid-template-columns: auto 1fr; gap: 14px 18px; }
+      .panel .help-sec { grid-column: 1 / -1; }
+      .moves { margin-left: 0; }
+    }
+  `;
+
+  class YardSix extends HTMLElement {
+    constructor() {
+      super();
+      this.attachShadow({ mode: "open" });
+      this.onKey = this.onKey.bind(this);
+      this.level = 0;
+    }
+
+    connectedCallback() {
+      this.shadowRoot.innerHTML = `
+        <style>${CSS}</style>
+        <div class="app">
+          <header class="toolbar">
+            <h1 class="title">Yard 6</h1>
+            <div class="levels" role="group" aria-label="Level">
+              ${LEVELS.map((l, i) => `<button type="button" data-level="${i}" aria-pressed="false">${l.name}</button>`).join("")}
+            </div>
+            <div class="moves" aria-label="Move count">MOVES<b id="moves">000</b></div>
+            <div class="actions">
+              <button type="button" id="undo" title="Undo (U)">Undo</button>
+              <button type="button" id="reset" title="Reset (R)">Reset</button>
+            </div>
+          </header>
+          <div class="main">
+            <div class="board-col">
+              <div class="board" id="board" role="img" aria-label="Yard board"></div>
+              <div class="status" id="status" role="status" aria-live="polite"></div>
+            </div>
+            <aside class="panel">
+              <section class="help-sec">
+                <h2>Controls</h2>
+                <p class="help">Drive engine <span class="lbl">P</span> with <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or arrow keys. Walk into a wagon to push it. One wagon at a time; wagons cannot be pulled. <kbd>U</kbd> undo, <kbd>R</kbd> reset.</p>
+              </section>
+              <section>
+                <h2>Drive</h2>
+                <div class="pad" role="group" aria-label="Direction controls">
+                  <button type="button" class="up" data-dir="up" aria-label="Move up">▲</button>
+                  <button type="button" class="left" data-dir="left" aria-label="Move left">◀</button>
+                  <div class="hub" aria-hidden="true">P</div>
+                  <button type="button" class="right" data-dir="right" aria-label="Move right">▶</button>
+                  <button type="button" class="down" data-dir="down" aria-label="Move down">▼</button>
+                </div>
+              </section>
+              <section>
+                <h2>Objectives</h2>
+                <ul class="objectives" id="objectives"></ul>
+              </section>
+            </aside>
+          </div>
+        </div>`;
+      const $ = (s) => this.shadowRoot.querySelector(s);
+      this.el = {
+        board: $("#board"), status: $("#status"), moves: $("#moves"),
+        undo: $("#undo"), reset: $("#reset"), objectives: $("#objectives"),
+        levelBtns: [...this.shadowRoot.querySelectorAll("[data-level]")]
+      };
+      this.el.levelBtns.forEach((b) => b.addEventListener("click", () => this.load(+b.dataset.level)));
+      this.shadowRoot.querySelectorAll("[data-dir]").forEach((b) =>
+        b.addEventListener("click", () => this.move(b.dataset.dir)));
+      this.el.undo.addEventListener("click", () => this.undo());
+      this.el.reset.addEventListener("click", () => this.reset());
+      window.addEventListener("keydown", this.onKey);
+      this.load(0);
+    }
+
+    disconnectedCallback() { window.removeEventListener("keydown", this.onKey); }
+
+    onKey(e) {
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      const k = e.key.toLowerCase();
+      const map = { arrowup: "up", w: "up", arrowdown: "down", s: "down", arrowleft: "left", a: "left", arrowright: "right", d: "right" };
+      if (map[k]) { e.preventDefault(); this.move(map[k]); }
+      else if (k === "u") { e.preventDefault(); this.undo(); }
+      else if (k === "r") { e.preventDefault(); this.reset(); }
+    }
+
+    parse(str) {
+      const rows = str.split("|");
+      const walls = new Set(), goals = {}, wagons = [];
+      let p = null;
+      rows.forEach((row, y) => {
+        [...row].forEach((ch, x) => {
+          if (ch === "#") walls.add(x + "," + y);
+          else if (ch === "P") p = { x, y };
+          else if (/[a-z]/.test(ch)) goals[ch.toUpperCase()] = { x, y };
+          else if (/[A-Z]/.test(ch)) wagons.push({ id: ch, x, y });
+        });
+      });
+      return { walls, goals, wagons, p };
+    }
+
+    load(i) {
+      this.level = i;
+      const d = this.parse(LEVELS[i].map);
+      this.walls = d.walls; this.goals = d.goals;
+      this.start = { p: d.p, wagons: d.wagons };
+      this.el.levelBtns.forEach((b, j) => b.setAttribute("aria-pressed", j === i ? "true" : "false"));
+      this.restart();
+      this.setStatus("info", "Ready", `${LEVELS[i].name}: park ${this.ids().map((id) => "wagon " + id).join(" and ")} on ${this.ids().length > 1 ? "their" : "its"} matching bay${this.ids().length > 1 ? "s" : ""}.`);
+    }
+
+    restart() {
+      this.p = { ...this.start.p };
+      this.wagons = this.start.wagons.map((w) => ({ ...w }));
+      this.moves = 0;
+      this.history = [];
+      this.render();
+    }
+
+    reset() {
+      const had = this.moves > 0 || this.history.length > 0;
+      this.restart();
+      this.setStatus("info", "Reset", had ? `${LEVELS[this.level].name} restored to its starting layout.` : "Already at the starting layout.");
+    }
+
+    ids() { return Object.keys(this.goals).sort(); }
+    isWall(x, y) { return this.walls.has(x + "," + y); }
+    wagonAt(x, y) { return this.wagons.find((w) => w.x === x && w.y === y); }
+    parked(w) { const g = this.goals[w.id]; return g && g.x === w.x && g.y === w.y; }
+    solved() { return this.wagons.every((w) => this.parked(w)); }
+
+    snapshot() { return { p: { ...this.p }, wagons: this.wagons.map((w) => ({ ...w })), moves: this.moves }; }
+
+    undo() {
+      if (!this.history.length) { this.setStatus("info", "Undo", "Nothing to undo."); return; }
+      const s = this.history.pop();
+      this.p = s.p; this.wagons = s.wagons; this.moves = s.moves;
+      this.render();
+      this.setStatus("info", "Undo", `Step reverted. Move count back to ${this.moves}.`);
+    }
+
+    move(dirName) {
+      const dir = DIRS[dirName];
+      if (this.solved()) {
+        this.setStatus("done", "Clear", "Yard already clear. Undo, Reset or pick a level to keep shunting.", true);
+        return;
+      }
+      const nx = this.p.x + dir.dx, ny = this.p.y + dir.dy;
+      if (this.isWall(nx, ny)) { this.blocked(dir, "Blocked: wall " + dir.label + "."); return; }
+      const w = this.wagonAt(nx, ny);
+      if (w) {
+        const bx = nx + dir.dx, by = ny + dir.dy;
+        if (this.isWall(bx, by)) { this.blocked(dir, `Blocked: wagon ${w.id} is against a wall.`); return; }
+        const other = this.wagonAt(bx, by);
+        if (other) { this.blocked(dir, `Blocked: wagon ${w.id} is backed by wagon ${other.id}. Push one at a time.`); return; }
+        this.history.push(this.snapshot());
+        w.x = bx; w.y = by;
+        this.p = { x: nx, y: ny };
+        this.moves++;
+        this.render();
+        if (this.solved()) return this.announceDone();
+        const msg = this.parked(w) ? `Wagon ${w.id} parked on bay ${w.id}.` : `Pushed wagon ${w.id} ${dir.label}.`;
+        this.setStatus("info", "Push", msg);
+        return;
+      }
+      this.history.push(this.snapshot());
+      this.p = { x: nx, y: ny };
+      this.moves++;
+      this.render();
+      this.setStatus("info", "Move", `Engine moved ${dir.label}.`);
+    }
+
+    blocked(dir, msg) {
+      this.setStatus("blocked", "Blocked", msg.replace(/^Blocked: /, ""));
+      const eng = this.el.board.querySelector(".engine");
+      if (eng) {
+        eng.style.setProperty("--bx", dir.dx * 10 + "%");
+        eng.style.setProperty("--by", dir.dy * 10 + "%");
+        eng.classList.remove("bump"); void eng.offsetWidth; eng.classList.add("bump");
+      }
+    }
+
+    announceDone() {
+      const last = this.level === LEVELS.length - 1;
+      this.setStatus("done", "Clear",
+        `Every wagon is on its own bay — ${LEVELS[this.level].name} cleared in ${this.moves} move${this.moves === 1 ? "" : "s"}.${last ? " All yards done." : ""}`,
+        !last);
+    }
+
+    setStatus(kind, tag, text, offerNext) {
+      const s = this.el.status;
+      s.className = "status" + (kind === "blocked" ? " blocked" : kind === "done" ? " done" : "");
+      s.innerHTML = "";
+      const t = document.createElement("span"); t.className = "tag"; t.textContent = tag.toUpperCase();
+      const m = document.createElement("span"); m.textContent = text;
+      s.append(t, m);
+      if (offerNext && this.level < LEVELS.length - 1) {
+        const b = document.createElement("button");
+        b.type = "button"; b.className = "next"; b.textContent = "Next level →";
+        b.addEventListener("click", () => this.load(this.level + 1));
+        s.append(b);
+        requestAnimationFrame(() => b.focus());
+      }
+    }
+
+    render() {
+      const html = [];
+      const desc = [];
+      for (let y = 0; y < ROWS; y++) {
+        for (let x = 0; x < COLS; x++) {
+          if (this.isWall(x, y)) { html.push(`<div class="cell wall"></div>`); continue; }
+          let inner = "";
+          const goalId = this.ids().find((id) => this.goals[id].x === x && this.goals[id].y === y);
+          const w = this.wagonAt(x, y);
+          const isP = this.p.x === x && this.p.y === y;
+          if (goalId) {
+            const filled = w && w.id === goalId;
+            inner += `<div class="bay lbl${filled ? " filled" : ""}" style="--acc:${ACCENT[goalId]}">${w || isP ? "" : goalId}</div>`;
+          }
+          if (w) {
+            const ok = this.parked(w);
+            inner += `<div class="piece wagon lbl${ok ? " parked" : ""}" style="--acc:${ACCENT[w.id]}" title="Wagon ${w.id}${ok ? " (parked)" : ""}">${w.id}</div>`;
+            if (ok) inner += `<span class="tick" aria-hidden="true">✓</span>`;
+            desc.push(`wagon ${w.id} at column ${x + 1} row ${y + 1}${ok ? " parked" : ""}`);
+          }
+          if (isP) {
+            inner += `<div class="piece engine lbl" title="Engine P">P</div>`;
+            desc.push(`engine at column ${x + 1} row ${y + 1}`);
+          }
+          html.push(`<div class="cell">${inner}</div>`);
+        }
+      }
+      this.el.board.innerHTML = html.join("");
+      const solved = this.solved();
+      this.el.board.classList.toggle("solved", solved);
+      this.el.board.setAttribute("aria-label", `${LEVELS[this.level].name} board: ${desc.join(", ")}.`);
+      this.el.moves.textContent = String(this.moves).padStart(3, "0");
+      this.el.undo.disabled = this.history.length === 0;
+      this.el.objectives.innerHTML = this.ids().map((id) => {
+        const w = this.wagons.find((v) => v.id === id);
+        const ok = w && this.parked(w);
+        return `<li class="${ok ? "ok" : ""}" style="--acc:${ACCENT[id]}"><span class="box" aria-hidden="true"></span>
+          <span>Wagon <span class="acc">${id}</span> → bay <span class="acc">${id}</span></span>
+          <span class="st">${ok ? "PARKED" : "OPEN"}</span></li>`;
+      }).join("") + `<li class="${solved ? "ok" : ""}" style="--acc:#161616"><span class="box" aria-hidden="true"></span>
+          <span>All wagons parked</span><span class="st">${solved ? "DONE" : "—"}</span></li>`;
+    }
+  }
+
+  customElements.define("yard-six", YardSix);
+})();
+</script>
+</body>
+</html>

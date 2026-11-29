@@ -1,0 +1,1071 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#242622">
+<title>Lantern Cinema · Tickets</title>
+<style>
+:root {
+  color-scheme: light;
+  --paper: #f7f0e4;
+  --ink: #28241e;
+  --muted: #645a4d;
+  --rule: #d8ccbb;
+  --dark: #242622;
+  --light: #fbf3e5;
+  --dim: #cec7b7;
+  --gold: #f4bf72;
+  --rust: #903d33;
+  --green: #b4d3c0;
+  --serif: Georgia, "Times New Roman", serif;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background-color: var(--paper);
+  background-image: radial-gradient(#5739210d .7px, transparent .7px);
+  background-size: 5px 5px;
+  color: var(--ink);
+  font: 14px/1.45 system-ui, sans-serif;
+}
+button, select { font: inherit; }
+button { cursor: pointer; }
+button:disabled { cursor: default; }
+button:focus-visible, select:focus-visible {
+  outline: 2px solid var(--rust);
+  outline-offset: 3px;
+}
+[hidden] { display: none !important; }
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.wrap {
+  width: min(1160px, calc(100% - 68px));
+  margin-inline: auto;
+}
+.masthead {
+  background: var(--dark);
+  color: var(--light);
+  border-bottom: 3px solid var(--gold);
+}
+.masthead-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 66px;
+  gap: 12px;
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.lantern {
+  position: relative;
+  width: 25px;
+  height: 27px;
+  margin-top: 3px;
+  border: 1.5px solid var(--gold);
+  border-radius: 4px 4px 6px 6px;
+}
+.lantern::before {
+  position: absolute;
+  content: "";
+  width: 10px;
+  height: 5px;
+  top: -7px;
+  left: 6px;
+  border: 1.5px solid var(--gold);
+  border-radius: 5px 5px 0 0;
+}
+.lantern::after {
+  position: absolute;
+  content: "";
+  width: 9px;
+  height: 13px;
+  left: 7px;
+  bottom: 5px;
+  transform: rotate(34deg);
+  border-radius: 75% 30% 65% 55%;
+  background: var(--gold);
+}
+.brand-name {
+  font: 25px/1 var(--serif);
+  letter-spacing: -.035em;
+}
+.office {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: var(--gold);
+}
+.eyebrow {
+  font-size: 10px;
+  font-weight: 750;
+  letter-spacing: .16em;
+  text-transform: uppercase;
+}
+.stub {
+  position: relative;
+  width: 17px;
+  height: 11px;
+  border: 1px solid currentColor;
+  border-radius: 2px;
+  transform: rotate(-12deg);
+}
+.stub::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: 4px;
+  border-left: 1px dotted currentColor;
+}
+main { padding-block: 26px 40px; }
+.page-head {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 20px;
+  border-bottom: 1px solid var(--rule);
+  padding-bottom: 16px;
+}
+h1, h2, h3, p { margin-block: 0; }
+h1 {
+  font: 400 clamp(42px, 5.5vw, 66px)/.98 var(--serif);
+  letter-spacing: -.065em;
+}
+.programme-dates {
+  margin-bottom: 3px;
+  color: var(--rust);
+  text-align: right;
+}
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.31fr) minmax(344px, 1fr);
+  gap: 26px;
+  align-items: start;
+}
+.date-picker {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 5px;
+}
+.date-button {
+  min-height: 58px;
+  padding: 7px 9px 8px;
+  border: 1px solid var(--rule);
+  border-radius: 4px;
+  text-align: left;
+  background: #fffbf34d;
+  color: var(--ink);
+}
+.date-button:hover { border-color: var(--rust); }
+.date-button[aria-pressed="true"] {
+  background: var(--rust);
+  color: var(--light);
+  border-color: var(--rust);
+}
+.weekday {
+  display: block;
+  margin-bottom: 1px;
+  font-size: 10px;
+  font-weight: 750;
+  letter-spacing: .11em;
+  text-transform: uppercase;
+}
+.date-number { font: 20px/1.15 var(--serif); }
+.films {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.film {
+  display: grid;
+  grid-template-columns: 68px minmax(0, 1fr);
+  gap: 14px;
+  align-items: center;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--rule);
+}
+.film-info { min-width: 0; }
+.film-name {
+  font: 400 clamp(20px, 2.35vw, 27px)/1.06 var(--serif);
+  letter-spacing: -.035em;
+}
+.film-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-block: 5px 8px;
+  color: var(--muted);
+  font-size: 11px;
+}
+.certificate {
+  min-width: 23px;
+  padding: 0 3px;
+  border: 1px solid #ad9c89;
+  border-radius: 2px;
+  text-align: center;
+  font-size: 9px;
+  font-weight: 750;
+  line-height: 1.35;
+}
+.details-button, .back-button {
+  margin-left: auto;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--rust);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  font-weight: 650;
+}
+.details-button:hover { color: var(--ink); }
+.showtimes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.show-time {
+  min-width: 58px;
+  min-height: 29px;
+  padding: 3px 9px;
+  border: 1px solid #baa992;
+  border-radius: 3px;
+  background: #fffbf4;
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 680;
+  font-variant-numeric: tabular-nums;
+}
+.show-time:hover { border-color: var(--rust); }
+.show-time[aria-pressed="true"] {
+  border-color: #9c5e27;
+  background: var(--gold);
+  box-shadow: inset 0 -2px #98602f34;
+}
+.poster {
+  display: block;
+  position: relative;
+  width: 68px;
+  height: 91px;
+  isolation: isolate;
+  overflow: hidden;
+  border: 1px solid #29241f26;
+  border-radius: 2px;
+}
+.poster::before, .poster::after, .poster i, .poster i::before, .poster i::after {
+  position: absolute;
+  display: block;
+  content: "";
+}
+.poster::after {
+  z-index: 2;
+  inset: 0;
+  background: repeating-linear-gradient(0deg, #18120e23 0 1px, transparent 1px 3px);
+  opacity: .42;
+  pointer-events: none;
+  mix-blend-mode: multiply;
+}
+.poster.orchard { background: #d8bf78; }
+.poster.orchard::before {
+  width: 38px; height: 38px; left: 13px; top: 10px;
+  background: #cb6043; border-radius: 50%;
+}
+.poster.orchard i {
+  width: 110px; height: 56px; left: -20px; bottom: -15px;
+  background: #35483a; border-radius: 52% 88% 0 0; transform: rotate(-12deg);
+}
+.poster.orchard i::before {
+  width: 90px; height: 47px; left: -5px; bottom: 15px;
+  border: 1px solid #d8bf78; border-radius: 50%;
+  box-shadow: 0 5px #35483a, 0 6px #d8bf78, 0 11px #35483a, 0 12px #d8bf78;
+}
+.poster.hours { background: #283453; }
+.poster.hours::before {
+  width: 28px; height: 28px; top: 13px; right: 11px;
+  background: #e8c8a0; border-radius: 50%; box-shadow: 0 0 20px #dfb67663;
+}
+.poster.hours i {
+  width: 76px; height: 51px; left: -4px; bottom: 0;
+  background: #131c36;
+  clip-path: polygon(0 20%, 21% 20%, 21% 49%, 33% 49%, 33% 10%, 53% 10%, 53% 53%, 68% 53%, 68% 34%, 82% 34%, 82% 4%, 100% 4%, 100% 100%, 0 100%);
+}
+.poster.hours i::after {
+  inset: 10px 6px 5px;
+  background: repeating-linear-gradient(90deg, transparent 0 8px, #e8b975 8px 10px), repeating-linear-gradient(0deg, #131c36 0 7px, transparent 7px 9px);
+  background-blend-mode: darken;
+}
+.poster.salt { background: #75a8b4; }
+.poster.salt::before {
+  inset: 41% -30% -19%;
+  background: repeating-radial-gradient(ellipse at 39% 0%, #214d62 0 7px, #a4bfc0 8px 9px, #39728a 10px 13px);
+  transform: rotate(-10deg);
+}
+.poster.salt i {
+  width: 26px; height: 18px; left: 21px; top: 17px;
+  background: #e9d9ae; border: 1px dashed #804637; transform: rotate(13deg);
+}
+.poster.salt i::after { inset: 4px; background: #b75540; clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+.poster.moon { background: #514361; }
+.poster.moon::before {
+  width: 41px; height: 41px; top: 11px; left: 13px;
+  border-radius: 50%; background: #e8ce9f;
+}
+.poster.moon i {
+  inset: 33px 3px 0; background: #2c243e;
+  clip-path: polygon(0 50%, 51% 0, 100% 52%, 88% 52%, 88% 100%, 14% 100%, 14% 52%);
+}
+.poster.moon i::after {
+  width: 13px; height: 17px; left: 24px; bottom: 15px;
+  border-radius: 8px 8px 0 0;
+  background: linear-gradient(90deg, #d79d65 44%, #2c243e 44% 56%, #d79d65 56%);
+}
+.poster.north { background: #b15848; }
+.poster.north::before {
+  inset: 16px -15px -5px;
+  background: #e8bc94;
+  clip-path: polygon(0 70%, 30% 29%, 47% 57%, 70% 4%, 100% 80%, 100% 100%, 0 100%);
+}
+.poster.north i {
+  inset: 29px -18px -6px;
+  background: #463332;
+  clip-path: polygon(0 66%, 29% 21%, 48% 60%, 70% 25%, 100% 74%, 100% 100%, 0 100%);
+}
+.poster.north i::after {
+  width: 102px; height: 5px; top: 41px; left: 3px;
+  background: repeating-linear-gradient(90deg, #d09c78 0 5px, #faf0cf 5px 8px);
+  transform: rotate(-13deg);
+}
+.poster.oranges { background: #e3c7ad; }
+.poster.oranges::before {
+  width: 29px; height: 27px; top: 40px; left: 10px; border-radius: 50%;
+  background: #bd5b32; box-shadow: 21px 15px #a9452c, 23px -15px #d17539;
+}
+.poster.oranges i {
+  width: 23px; height: 8px; top: 31px; left: 8px;
+  background: #546749; border-radius: 90% 0 90% 0; transform: rotate(31deg);
+}
+.poster.oranges i::after {
+  width: 20px; height: 8px; top: -13px; left: 15px;
+  background: #546749; border-radius: 0 90% 0 90%; transform: rotate(-62deg);
+}
+.booking {
+  position: sticky;
+  top: 14px;
+  min-width: 0;
+  padding: 19px 21px 20px;
+  border: 1px solid #171914;
+  border-radius: 7px;
+  background: var(--dark);
+  color: var(--light);
+  box-shadow: 0 5px 13px #2c24131c;
+}
+.booking button:focus-visible, .booking select:focus-visible { outline-color: var(--gold); }
+.booking-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  color: var(--gold);
+}
+.back-button {
+  display: none;
+  color: var(--gold);
+  font-size: 11px;
+}
+.show-name {
+  margin-top: 3px;
+  font: 400 clamp(25px, 3.1vw, 35px)/1.08 var(--serif);
+  letter-spacing: -.04em;
+}
+.show-meta {
+  margin-top: 4px;
+  color: var(--dim);
+  font-size: 12px;
+}
+.seating { margin-top: 19px; }
+.screen {
+  position: relative;
+  width: min(78%, 247px);
+  margin-inline: auto;
+  padding-top: 9px;
+  color: var(--dim);
+  text-align: center;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: .27em;
+  text-transform: uppercase;
+}
+.screen::before {
+  position: absolute;
+  content: "";
+  inset: 0 0 auto;
+  height: 11px;
+  border-top: 1px solid #e0cba0;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at 50% 0%, #edcf8e37, transparent 72%);
+}
+.seat-map {
+  --seat-width: 27px;
+  --seat-gap: 6px;
+  --aisle: 20px;
+  display: grid;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 10px;
+}
+.seat-row, .seat-group {
+  display: flex;
+  align-items: center;
+}
+.seat-row { gap: 6px; }
+.seat-group { gap: var(--seat-gap); }
+.seat-group + .seat-group { margin-left: calc(var(--aisle) - 6px); }
+.row-label {
+  width: 11px;
+  color: var(--dim);
+  text-align: center;
+  font-size: 9px;
+  font-weight: 700;
+}
+.seat, .seat-key {
+  border: 1px solid #969b8b;
+  border-bottom: 3px solid #969b8b;
+  border-radius: 5px 5px 3px 3px;
+  background: #3e463d;
+  color: var(--light);
+}
+.seat {
+  display: grid;
+  width: var(--seat-width);
+  height: 22px;
+  place-items: center;
+  padding: 0;
+  font-size: 10px;
+  font-weight: 750;
+  line-height: 1;
+}
+.seat:not(:disabled):hover { background: #546052; }
+.seat.accessible, .seat-key.accessible {
+  background: #30463c;
+  color: var(--green);
+  border-color: var(--green);
+}
+.seat.taken, .seat-key.taken {
+  background: #292b28;
+  color: #8f8e85;
+  border-color: #606058;
+}
+.seat[aria-pressed="true"], .seat[aria-pressed="true"]:hover, .seat-key.selected {
+  background: var(--gold);
+  color: #2c251a;
+  border-color: var(--gold);
+  border-bottom-color: #bb7b3e;
+}
+.seat-key {
+  display: inline-grid;
+  width: 14px;
+  height: 12px;
+  place-items: center;
+  flex: none;
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 1;
+  border-bottom-width: 2px;
+  border-radius: 3px;
+}
+.legend {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 5px 12px;
+  margin: 13px 0 14px;
+  padding: 0;
+  list-style: none;
+  color: var(--dim);
+  font-size: 10px;
+}
+.legend li {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.order { border-top: 1px dashed #6d695f; padding-top: 11px; }
+.order-head, .total {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+.order-head h3 { font: 20px/1.1 var(--serif); }
+.seat-count, .empty, .prices { color: var(--dim); font-size: 11px; }
+.prices { margin-top: 4px; }
+.prices span { color: var(--light); }
+.empty { padding: 10px 0 8px; }
+.ticket-lines {
+  max-height: 150px;
+  overflow: auto;
+  margin: 6px 0 7px;
+  padding: 0;
+  list-style: none;
+}
+.ticket-line {
+  display: grid;
+  grid-template-columns: minmax(34px, auto) minmax(0, 1fr) auto;
+  gap: 9px;
+  align-items: center;
+  min-height: 34px;
+  border-bottom: 1px solid #4d4e45;
+  font-size: 12px;
+}
+.ticket-line select {
+  width: 100%;
+  min-height: 25px;
+  padding: 2px 4px;
+  background: #30352e;
+  color: var(--light);
+  border: 1px solid #767b6d;
+  border-radius: 3px;
+  font-size: 12px;
+  color-scheme: dark;
+}
+.ticket-line strong, .amount { font-variant-numeric: tabular-nums; }
+.total { margin-block: 5px 10px; font-size: 13px; font-weight: 650; }
+.amount { color: var(--gold); font: 24px/1 var(--serif); }
+.primary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  min-height: 40px;
+  padding: 7px 12px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: var(--gold);
+  color: #2e2418;
+  font-size: 13px;
+  font-weight: 760;
+  text-align: left;
+}
+.primary:hover:not(:disabled) { background: #ffd28f; }
+.primary:disabled { background: #393c33; border-color: #64685b; color: #c2bfb1; }
+.arrow { font-size: 17px; font-weight: 500; }
+.confirmation-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 8px 0 13px;
+}
+.check {
+  position: relative;
+  display: inline-block;
+  width: 26px;
+  height: 26px;
+  flex: none;
+  border: 1px solid var(--green);
+  border-radius: 50%;
+}
+.check::after {
+  position: absolute;
+  content: "";
+  width: 10px;
+  height: 5px;
+  top: 7px;
+  left: 6px;
+  border: solid var(--green);
+  border-width: 0 0 2px 2px;
+  transform: rotate(-45deg);
+}
+.reference {
+  margin: 17px 0;
+  padding: 12px;
+  border: 1px dashed #797463;
+  border-radius: 4px;
+  text-align: center;
+}
+.reference strong {
+  display: block;
+  margin: 4px 0;
+  color: var(--gold);
+  font: 24px/1.1 var(--serif);
+  letter-spacing: .08em;
+}
+.reference p { color: var(--dim); font-size: 12px; }
+.confirmation-film { font: 22px/1.15 var(--serif); }
+dialog {
+  width: min(470px, calc(100% - 32px));
+  max-height: calc(100% - 32px);
+  padding: 0;
+  border: 1px solid #967d65;
+  border-radius: 7px;
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: 0 15px 50px #0c0b0860;
+}
+dialog::backdrop { background: #171713a8; }
+.detail-content { position: relative; padding: 22px; }
+.close-detail {
+  position: absolute;
+  top: 9px;
+  right: 9px;
+  width: 33px;
+  height: 33px;
+  border: 1px solid var(--rule);
+  border-radius: 50%;
+  background: #fffbf4;
+  color: var(--ink);
+  font-size: 21px;
+  line-height: 1;
+}
+.detail-header {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding-right: 23px;
+}
+.detail-header .poster { flex: none; }
+.detail-title { font: 29px/1.03 var(--serif); }
+.detail-meta { margin-top: 6px; color: var(--muted); font-size: 12px; }
+.synopsis { margin-top: 16px; }
+.credit { margin-top: 9px; color: var(--muted); font-size: 12px; }
+@media (max-width: 780px) {
+  .wrap { width: min(530px, calc(100% - 36px)); }
+  .layout { grid-template-columns: minmax(0, 1fr); gap: 20px; }
+  .booking { position: static; scroll-margin-top: 12px; }
+  .back-button { display: inline; }
+}
+@media (max-width: 390px) {
+  .wrap { width: calc(100% - 28px); }
+  .masthead-inner { min-height: 59px; }
+  .brand-name { font-size: 23px; }
+  .office { font-size: 9px; letter-spacing: .09em; }
+  .office .stub { display: none; }
+  .page-head { align-items: start; flex-direction: column; gap: 8px; }
+  .programme-dates { margin: 0; }
+  .film { gap: 9px; }
+  .show-time { min-width: 51px; padding-inline: 5px; }
+  .booking { padding-inline: 13px; }
+  .seat-map { --seat-width: clamp(18px, 6.2vw, 23px); --seat-gap: 4px; --aisle: 13px; }
+  .legend { column-gap: 8px; }
+}
+</style>
+</head>
+<body>
+<header class="masthead">
+  <div class="wrap masthead-inner">
+    <div class="brand">
+      <span class="lantern" aria-hidden="true"></span>
+      <span class="brand-name">Lantern Cinema</span>
+    </div>
+    <span class="office eyebrow"><span class="stub" aria-hidden="true"></span>Ticket office</span>
+  </div>
+</header>
+
+<main class="wrap">
+  <div class="page-head">
+    <h1>Now showing</h1>
+    <p class="programme-dates eyebrow">4–6 December 2026</p>
+  </div>
+  <div class="layout">
+    <section aria-label="Film programme">
+      <div id="dates" class="date-picker" role="group" aria-label="Screening date"></div>
+      <ul id="films" class="films" aria-label="Films and screening times"></ul>
+    </section>
+    <section id="booking" class="booking" aria-labelledby="booking-title"></section>
+  </div>
+</main>
+
+<dialog id="details" aria-labelledby="detail-title">
+  <div class="detail-content">
+    <form method="dialog"><button class="close-detail" aria-label="Close film details">×</button></form>
+    <div id="detail-body"></div>
+  </div>
+</dialog>
+<div id="announcement" class="sr-only" role="status" aria-atomic="true"></div>
+
+<script>
+'use strict';
+
+const films = [
+  { id: 'orchard', title: 'The Last Orchard', minutes: 104, rating: '12A', genre: 'Drama', director: 'Mara Ellis',
+    synopsis: 'When her father decides to sell the family orchard, a sound recordist returns to the village she left behind. She has one weekend to capture the place before the buyers arrive, and one last harvest to spend with the people who stayed.' },
+  { id: 'hours', title: 'The Small Hours', minutes: 96, rating: '15', genre: 'Comedy drama', director: 'Theo Brennan',
+    synopsis: 'A failed stand-up comic takes the night shift at a city cab office. When the phones go down, the regulars bring their troubles to the door, and an ordinary Tuesday becomes the longest night of his life.' },
+  { id: 'salt', title: 'Saltwater Letters', minutes: 112, rating: '12A', genre: 'Romance', director: 'Leila Duarte',
+    synopsis: 'A newly appointed postmistress finds a bundle of undelivered letters in a shuttered island lighthouse. To return them, she enlists a taciturn ferry captain who knows every address and refuses to explain why.' },
+  { id: 'moon', title: 'The Moon in the Attic', minutes: 82, rating: 'U', genre: 'Animation', director: 'Nina Petrov',
+    synopsis: 'Nine-year-old Kit finds a small, sulking moon in the attic of a new house. With the tides getting muddled, Kit and the next-door twins have until dawn to get it back into the sky.' },
+  { id: 'north', title: 'Northbound', minutes: 101, rating: '15', genre: 'Thriller', director: 'Caleb Mistry',
+    synopsis: 'On the last sleeper train before a mountain line closes for winter, a conductor discovers a ticket issued to a passenger who vanished years ago. At the next stop, someone gets on carrying the matching stub.' },
+  { id: 'oranges', title: 'Oranges in Winter', minutes: 94, rating: 'PG', genre: 'Comedy', director: 'Ada Navarro',
+    synopsis: 'Two sisters inherit a greengrocer’s stall and eighty crates of oranges. As the December market faces closure, they try to shift the stock by reviving a competition their mother was famous for rigging.' }
+];
+
+const days = [
+  { weekday: 'Friday', number: 4, screens: [
+    [['11:00','moon'], ['12:45','salt'], ['15:00','hours'], ['16:55','north'], ['19:00','hours'], ['21:00','orchard']],
+    [['11:15','oranges'], ['13:10','orchard'], ['15:15','moon'], ['18:15','orchard'], ['20:25','salt']]
+  ] },
+  { weekday: 'Saturday', number: 5, screens: [
+    [['10:45','moon'], ['12:30','oranges'], ['14:25','north'], ['16:30','salt'], ['18:45','hours'], ['20:45','north']],
+    [['11:15','moon'], ['13:00','orchard'], ['15:10','hours'], ['17:10','orchard'], ['19:20','salt'], ['21:35','orchard']]
+  ] },
+  { weekday: 'Sunday', number: 6, screens: [
+    [['11:00','oranges'], ['12:55','moon'], ['14:40','salt'], ['16:55','north'], ['19:00','orchard'], ['21:05','hours']],
+    [['11:20','moon'], ['13:05','orchard'], ['15:10','oranges'], ['17:05','hours'], ['19:05','salt'], ['21:20','north']]
+  ] }
+];
+const ticketTypes = {
+  adult: { name: 'Adult', price: 1250 },
+  concession: { name: 'Concession', price: 900 }
+};
+const screenings = days.flatMap((day, dayIndex) =>
+  day.screens.flatMap((schedule, screenIndex) =>
+    schedule.map(([time, filmId], index) => ({
+      id: `${dayIndex}-${screenIndex}-${index}`,
+      day: dayIndex,
+      screen: screenIndex + 1,
+      time,
+      film: films.find(film => film.id === filmId),
+      seed: dayIndex * 23 + screenIndex * 11 + index * 7
+    }))
+  )
+);
+const openingShow = screenings.find(show => show.day === 0 && show.time === '18:15');
+const openingTaken = new Set(['A3', 'A4', 'B6', 'B7', 'C2', 'C3', 'C6', 'C7', 'D4', 'D5', 'E3']);
+const drafts = new Map();
+const bookings = new Map();
+let referenceNumber = 2401;
+let activeDay = 0;
+let activeShow = openingShow;
+
+const datePicker = document.getElementById('dates');
+const filmList = document.getElementById('films');
+const panel = document.getElementById('booking');
+const detailDialog = document.getElementById('details');
+const announcement = document.getElementById('announcement');
+const narrowView = window.matchMedia('(max-width: 780px)');
+const currency = new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'GBP' });
+
+function money(pence) {
+  return currency.format(pence / 100);
+}
+
+function announce(message) {
+  announcement.textContent = message;
+}
+
+function showLabel(show) {
+  const day = days[show.day];
+  return `${day.weekday} ${day.number} Dec · ${show.time} · Screen ${show.screen}`;
+}
+
+function clockMinutes(time) {
+  const [hours, minutes] = time.split(':').map(Number);
+  return hours * 60 + minutes;
+}
+
+function poster(film) {
+  return `<span class="poster ${film.id}" aria-hidden="true"><i></i></span>`;
+}
+
+function draft() {
+  if (!drafts.has(activeShow.id)) drafts.set(activeShow.id, new Map());
+  return drafts.get(activeShow.id);
+}
+
+function amountFor(tickets) {
+  return tickets.reduce((sum, [, type]) => sum + ticketTypes[type].price, 0);
+}
+
+function renderDates() {
+  datePicker.innerHTML = days.map((day, index) => `
+    <button type="button" class="date-button" data-day="${index}" aria-pressed="${index === activeDay}" aria-label="${day.weekday} ${day.number} December">
+      <span class="weekday">${day.weekday}</span>
+      <span class="date-number">${day.number} Dec</span>
+    </button>`).join('');
+}
+
+function renderFilms() {
+  const showsToday = screenings.filter(show => show.day === activeDay);
+  filmList.innerHTML = films.map(film => {
+    const times = showsToday.filter(show => show.film === film).sort((a, b) => a.time.localeCompare(b.time));
+    return `
+      <li class="film">
+        ${poster(film)}
+        <div class="film-info">
+          <h2 class="film-name">${film.title}</h2>
+          <div class="film-meta">
+            <span class="certificate" aria-label="Rating ${film.rating}">${film.rating}</span>
+            <span>${film.minutes} min</span><span aria-hidden="true">·</span><span>${film.genre}</span>
+            <button type="button" class="details-button" data-film="${film.id}" aria-label="Details for ${film.title}">Details</button>
+          </div>
+          <div class="showtimes" role="group" aria-label="Screenings of ${film.title}">
+            ${times.map(show => `
+              <button type="button" class="show-time" data-show="${show.id}" aria-pressed="${show.id === activeShow.id}" aria-label="${film.title} at ${show.time}, Screen ${show.screen}" title="Screen ${show.screen}">${show.time}</button>
+            `).join('')}
+          </div>
+        </div>
+      </li>`;
+  }).join('');
+}
+
+function seatInfo(row, number) {
+  const seat = `${row}${number}`;
+  const lastRow = activeShow.screen === 1 ? 'F' : 'E';
+  const accessible = row === lastRow && (number === 1 || number === 8);
+  const rowIndex = row.charCodeAt(0) - 65;
+  const cluster = Math.floor((number - 1) / 2);
+  const occupancy = (activeShow.seed + rowIndex * 7 + cluster * 11) % 17;
+  const seededTaken = activeShow === openingShow
+    ? openingTaken.has(seat)
+    : !accessible && (occupancy < 3 || (occupancy === 4 && number % 2 === 0));
+  const taken = seededTaken || Boolean(bookings.get(activeShow.id)?.has(seat));
+  return { seat, accessible, taken };
+}
+
+function paintSeat(button, info, selected) {
+  button.classList.toggle('accessible', info.accessible);
+  button.classList.toggle('taken', info.taken);
+  button.disabled = info.taken;
+  const kind = info.accessible ? 'Accessible seat' : 'Seat';
+  const status = info.taken ? 'taken' : selected ? 'selected' : 'available';
+  const label = `${kind} ${info.seat}, ${status}`;
+  button.setAttribute('aria-label', label);
+  button.title = label;
+  if (info.taken) button.removeAttribute('aria-pressed');
+  else button.setAttribute('aria-pressed', String(selected));
+  button.textContent = info.taken ? '×' : info.accessible ? '♿︎' : selected ? info.seat.slice(1) : '';
+}
+
+function renderSeatMap() {
+  const map = panel.querySelector('.seat-map');
+  const tickets = draft();
+  const rows = activeShow.screen === 1 ? 'ABCDEF' : 'ABCDE';
+  for (const row of rows) {
+    const rowElement = document.createElement('div');
+    rowElement.className = 'seat-row';
+    const label = document.createElement('span');
+    label.className = 'row-label';
+    label.setAttribute('aria-hidden', 'true');
+    label.textContent = row;
+    rowElement.append(label);
+    for (const start of [1, 5]) {
+      const group = document.createElement('div');
+      group.className = 'seat-group';
+      for (let number = start; number < start + 4; number++) {
+        const info = seatInfo(row, number);
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'seat';
+        button.dataset.seat = info.seat;
+        paintSeat(button, info, tickets.has(info.seat));
+        group.append(button);
+      }
+      rowElement.append(group);
+    }
+    rowElement.append(label.cloneNode(true));
+    map.append(rowElement);
+  }
+}
+
+function renderBooking() {
+  panel.innerHTML = `
+    <div class="booking-head">
+      <p class="eyebrow">Your tickets</p>
+      <button type="button" class="back-button" data-action="screenings">Change screening</button>
+    </div>
+    <h2 id="booking-title" class="show-name" tabindex="-1">${activeShow.film.title}</h2>
+    <p class="show-meta">${showLabel(activeShow)}</p>
+
+    <div class="seating" role="group" aria-label="Choose seats for Screen ${activeShow.screen}">
+      <div class="screen">Screen</div>
+      <div class="seat-map"></div>
+      <ul class="legend" aria-label="Seat map legend">
+        <li><span class="seat-key" aria-hidden="true"></span>Available</li>
+        <li><span class="seat-key selected" aria-hidden="true"></span>Selected</li>
+        <li><span class="seat-key taken" aria-hidden="true">×</span>Taken</li>
+        <li><span class="seat-key accessible" aria-hidden="true">♿︎</span>Accessible</li>
+      </ul>
+    </div>
+
+    <div class="order">
+      <div class="order-head"><h3>Ticket summary</h3><span class="seat-count"></span></div>
+      <p class="prices">Adult <span>${money(ticketTypes.adult.price)}</span> &nbsp;·&nbsp; Concession <span>${money(ticketTypes.concession.price)}</span></p>
+      <p class="empty">Choose a seat to add a ticket.</p>
+      <ul class="ticket-lines" aria-label="Selected tickets"></ul>
+      <div class="total"><span>Total</span><strong class="amount"></strong></div>
+      <button type="button" class="primary" data-action="confirm" disabled>Confirm booking <span class="arrow" aria-hidden="true">→</span></button>
+    </div>`;
+  renderSeatMap();
+  renderTickets();
+}
+
+function updateTotal() {
+  const tickets = Array.from(draft());
+  panel.querySelector('.seat-count').textContent = `${tickets.length} ${tickets.length === 1 ? 'seat' : 'seats'}`;
+  panel.querySelector('.amount').textContent = money(amountFor(tickets));
+  panel.querySelector('[data-action="confirm"]').disabled = tickets.length === 0;
+}
+
+function renderTickets() {
+  const tickets = Array.from(draft()).sort(([a], [b]) => a.localeCompare(b));
+  const list = panel.querySelector('.ticket-lines');
+  panel.querySelector('.empty').hidden = tickets.length > 0;
+  list.hidden = tickets.length === 0;
+  list.innerHTML = tickets.map(([seat, type]) => `
+    <li class="ticket-line">
+      <strong>${seat}</strong>
+      <select data-ticket-seat="${seat}" aria-label="Ticket type for seat ${seat}">
+        ${Object.entries(ticketTypes).map(([key, ticket]) =>
+          `<option value="${key}"${key === type ? ' selected' : ''}>${ticket.name}</option>`
+        ).join('')}
+      </select>
+      <span class="ticket-price">${money(ticketTypes[type].price)}</span>
+    </li>`).join('');
+  updateTotal();
+}
+
+function renderConfirmation(tickets, reference) {
+  panel.innerHTML = `
+    <p class="eyebrow" style="color:var(--gold)">Your tickets</p>
+    <div class="confirmation-head">
+      <span class="check" aria-hidden="true"></span>
+      <h2 id="booking-title" class="show-name" tabindex="-1">Booking confirmed</h2>
+    </div>
+    <p class="confirmation-film">${activeShow.film.title}</p>
+    <p class="show-meta">${showLabel(activeShow)}</p>
+    <div class="reference">
+      <span class="eyebrow">Booking reference</span>
+      <strong>${reference}</strong>
+      <p>Show this reference at the box office.</p>
+    </div>
+    <ul class="ticket-lines" aria-label="Booked tickets">
+      ${tickets.map(([seat, type]) => `
+        <li class="ticket-line"><strong>${seat}</strong><span>${ticketTypes[type].name}</span><span>${money(ticketTypes[type].price)}</span></li>
+      `).join('')}
+    </ul>
+    <div class="total"><span>Total</span><strong class="amount">${money(amountFor(tickets))}</strong></div>
+    <button type="button" class="primary" data-action="again">Book more tickets <span class="arrow" aria-hidden="true">→</span></button>`;
+  panel.querySelector('#booking-title').focus({ preventScroll: true });
+  if (narrowView.matches) panel.scrollIntoView({ block: 'start' });
+}
+
+datePicker.addEventListener('click', event => {
+  const button = event.target.closest('[data-day]');
+  if (!button) return;
+  const day = Number(button.dataset.day);
+  if (day === activeDay) return;
+
+  const formerTime = clockMinutes(activeShow.time);
+  const sameFilm = screenings.filter(show => show.day === day && show.film === activeShow.film);
+  sameFilm.sort((a, b) =>
+    Math.abs(clockMinutes(a.time) - formerTime) - Math.abs(clockMinutes(b.time) - formerTime)
+  );
+  activeDay = day;
+  activeShow = sameFilm[0] || screenings.find(show => show.day === day);
+
+  for (const dateButton of datePicker.querySelectorAll('[data-day]')) {
+    dateButton.setAttribute('aria-pressed', String(dateButton === button));
+  }
+  renderFilms();
+  renderBooking();
+  announce(`${activeShow.film.title} selected. ${showLabel(activeShow)}.`);
+});
+
+filmList.addEventListener('click', event => {
+  const detailButton = event.target.closest('[data-film]');
+  if (detailButton) {
+    const film = films.find(item => item.id === detailButton.dataset.film);
+    document.getElementById('detail-body').innerHTML = `
+      <div class="detail-header">
+        ${poster(film)}
+        <div>
+          <h2 id="detail-title" class="detail-title">${film.title}</h2>
+          <p class="detail-meta">${film.rating} · ${film.minutes} min · ${film.genre}</p>
+        </div>
+      </div>
+      <p class="synopsis">${film.synopsis}</p>
+      <p class="credit">Directed by ${film.director}</p>`;
+    detailDialog.showModal();
+    return;
+  }
+
+  const showButton = event.target.closest('[data-show]');
+  if (!showButton) return;
+  const nextShow = screenings.find(show => show.id === showButton.dataset.show);
+  if (activeShow !== nextShow || !panel.querySelector('.seat-map')) {
+    activeShow = nextShow;
+    for (const button of filmList.querySelectorAll('[data-show]')) {
+      button.setAttribute('aria-pressed', String(button === showButton));
+    }
+    renderBooking();
+    announce(`${activeShow.film.title} selected. ${showLabel(activeShow)}. Seat map ready.`);
+  }
+  if (narrowView.matches) {
+    panel.querySelector('#booking-title').focus({ preventScroll: true });
+    panel.scrollIntoView({ block: 'start' });
+  }
+});
+
+panel.addEventListener('click', event => {
+  const button = event.target.closest('button');
+  if (!button || button.disabled) return;
+  const { seat, action } = button.dataset;
+  if (seat) {
+    const tickets = draft();
+    const selected = !tickets.has(seat);
+    if (selected) tickets.set(seat, 'adult');
+    else tickets.delete(seat);
+    paintSeat(button, seatInfo(seat[0], Number(seat.slice(1))), selected);
+    renderTickets();
+    announce(`Seat ${seat} ${selected ? 'selected' : 'removed'}. Total ${money(amountFor(Array.from(tickets)))}.`);
+  }
+  if (action === 'confirm') {
+    const tickets = Array.from(draft()).sort(([a], [b]) => a.localeCompare(b));
+    if (!tickets.length) return;
+    if (!bookings.has(activeShow.id)) bookings.set(activeShow.id, new Set());
+    const reserved = bookings.get(activeShow.id);
+    for (const [seatId] of tickets) reserved.add(seatId);
+    drafts.delete(activeShow.id);
+    renderConfirmation(tickets, `LC-${referenceNumber++}`);
+  }
+  if (action === 'again') {
+    renderBooking();
+    panel.querySelector('#booking-title').focus({ preventScroll: true });
+  }
+  if (action === 'screenings') {
+    const currentTime = filmList.querySelector('[data-show][aria-pressed="true"]');
+    currentTime.focus({ preventScroll: true });
+    currentTime.scrollIntoView({ block: 'center' });
+  }
+});
+
+panel.addEventListener('change', event => {
+  const select = event.target.closest('[data-ticket-seat]');
+  if (!select) return;
+  draft().set(select.dataset.ticketSeat, select.value);
+  select.closest('.ticket-line').querySelector('.ticket-price').textContent = money(ticketTypes[select.value].price);
+  updateTotal();
+  announce(`Seat ${select.dataset.ticketSeat}, ${ticketTypes[select.value].name} ticket. Total ${money(amountFor(Array.from(draft())))}.`);
+});
+
+renderDates();
+renderFilms();
+renderBooking();
+</script>
+</body>
+</html>

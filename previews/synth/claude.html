@@ -1,0 +1,774 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shop · Oscillator Exchange</title>
+<style>
+:root{
+  --bg:#efe9dd;--paper:#f8f4ec;--ink:#1d1b18;--ink2:#5b554b;--line:#d8cfbf;
+  --accent:#e2531f;--accent-d:#b93f12;--green:#2f7d5b;--amber:#c08a14;--red:#b4362b;
+  --shadow:0 1px 0 rgba(0,0,0,.04),0 6px 18px -10px rgba(40,30,10,.35);
+  --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,Helvetica,Arial,sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{font-family:var(--sans);background:var(--bg);color:var(--ink);font-size:14px;line-height:1.45;
+  background-image:radial-gradient(rgba(0,0,0,.035) 1px,transparent 1px);background-size:14px 14px}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+
+/* header */
+header.top{position:sticky;top:0;z-index:20;background:var(--ink);color:#f4efe5;border-bottom:3px solid var(--accent)}
+.top-in{max-width:1180px;margin:0 auto;display:flex;align-items:center;gap:18px;padding:10px 20px}
+.logo{display:flex;align-items:center;gap:10px;text-decoration:none;color:inherit;flex-shrink:0}
+.logo-mark{width:34px;height:34px;border-radius:50%;background:var(--accent);display:grid;place-items:center}
+.logo-t{font-weight:800;letter-spacing:.02em;line-height:1.05;font-size:15px}
+.logo-t small{display:block;font-family:var(--mono);font-weight:400;font-size:10px;letter-spacing:.14em;color:#b9b0a1;text-transform:uppercase}
+nav.main{display:flex;gap:4px;font-size:13px}
+nav.main a{color:#b9b0a1;text-decoration:none;padding:6px 10px;border-radius:6px}
+nav.main a.on{color:#fff;background:rgba(255,255,255,.08)}
+.search{flex:1;position:relative;max-width:380px;margin-left:auto}
+.search input{width:100%;background:#2c2924;border:1px solid #3d3931;border-radius:8px;padding:9px 34px 9px 34px;color:#f4efe5}
+.search input::placeholder{color:#8f8678}
+.search svg{position:absolute;left:10px;top:50%;transform:translateY(-50%)}
+.search .clr{position:absolute;right:6px;top:50%;transform:translateY(-50%);background:none;border:0;color:#b9b0a1;font-size:16px;padding:2px 6px;display:none}
+.search.has .clr{display:block}
+.cart-btn{display:flex;align-items:center;gap:8px;background:var(--accent);border:0;color:#fff;border-radius:8px;padding:8px 12px;font-weight:600;flex-shrink:0}
+.cart-btn:hover{background:var(--accent-d)}
+.cart-count{background:#fff;color:var(--accent-d);border-radius:10px;min-width:20px;padding:0 6px;font-size:12px;font-weight:800;text-align:center}
+.cart-btn.bump{animation:bump .4s}
+@keyframes bump{40%{transform:scale(1.1)}}
+
+/* hero strip */
+.wrap{max-width:1180px;margin:0 auto;padding:0 20px}
+.intro{display:flex;align-items:flex-end;justify-content:space-between;gap:20px;padding:20px 0 12px;flex-wrap:wrap}
+.intro h1{margin:0;font-size:26px;letter-spacing:-.01em}
+.intro p{margin:2px 0 0;color:var(--ink2);max-width:560px}
+.tag{font-family:var(--mono);font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--accent-d)}
+.promise{display:flex;gap:14px;font-size:12px;color:var(--ink2);flex-wrap:wrap}
+.promise span{display:flex;gap:6px;align-items:center}
+.promise i{width:7px;height:7px;border-radius:50%;background:var(--green);display:inline-block}
+
+/* toolbar */
+.toolbar{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:10px;box-shadow:var(--shadow)}
+.tb-row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.tb-label{font-family:var(--mono);font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--ink2);min-width:70px}
+.seg{display:flex;background:#e7e0d2;border-radius:8px;padding:3px;gap:2px;flex-wrap:wrap}
+.seg button{border:0;background:none;padding:6px 11px;border-radius:6px;font-size:13px;color:var(--ink2);display:flex;gap:6px;align-items:center}
+.seg button .n{font-family:var(--mono);font-size:11px;opacity:.7}
+.seg button[aria-pressed=true]{background:var(--ink);color:#fff}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{border:1px solid var(--line);background:#fff;border-radius:999px;padding:5px 11px 5px 9px;font-size:12.5px;display:flex;gap:6px;align-items:center}
+.chip .dot{width:8px;height:8px;border-radius:50%}
+.chip[aria-pressed=true]{border-color:var(--ink);background:var(--ink);color:#fff}
+.tb-right{margin-left:auto;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.toggle{display:flex;gap:8px;align-items:center;font-size:13px;cursor:pointer;user-select:none}
+.toggle input{appearance:none;width:34px;height:20px;border-radius:12px;background:#cfc6b6;position:relative;cursor:pointer;margin:0;transition:.2s}
+.toggle input::after{content:"";position:absolute;width:16px;height:16px;border-radius:50%;background:#fff;top:2px;left:2px;transition:.2s}
+.toggle input:checked{background:var(--green)}
+.toggle input:checked::after{left:16px}
+select{border:1px solid var(--line);background:#fff;border-radius:8px;padding:6px 10px;font-size:13px}
+.resline{display:flex;justify-content:space-between;align-items:center;padding:14px 2px 8px;font-size:13px;color:var(--ink2);gap:10px;flex-wrap:wrap}
+.resline b{color:var(--ink)}
+.linkbtn{background:none;border:0;color:var(--accent-d);text-decoration:underline;padding:0;font-size:13px}
+
+/* grid */
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(212px,1fr));gap:14px;padding-bottom:40px}
+.card{background:var(--paper);border:1px solid var(--line);border-radius:12px;overflow:hidden;display:flex;flex-direction:column;box-shadow:var(--shadow);transition:transform .15s,box-shadow .15s}
+.card:hover{transform:translateY(-2px);box-shadow:0 10px 24px -12px rgba(40,30,10,.45)}
+.card.sold{opacity:.72}
+.card-art{position:relative;border:0;padding:0;background:var(--artbg,#ddd5c5);aspect-ratio:16/10;display:block;width:100%;overflow:hidden}
+.card-art svg{width:100%;height:100%;display:block;transition:transform .3s}
+.card:hover .card-art svg{transform:scale(1.04)}
+.qv-hint{position:absolute;inset:auto 10px 10px auto;background:rgba(29,27,24,.85);color:#fff;font-size:11.5px;padding:4px 9px;border-radius:6px;opacity:0;transform:translateY(4px);transition:.2s;font-weight:600}
+.card:hover .qv-hint,.card-art:focus-visible .qv-hint{opacity:1;transform:none}
+.flag{position:absolute;left:10px;top:10px;font-family:var(--mono);font-size:10px;letter-spacing:.08em;text-transform:uppercase;background:var(--ink);color:#fff;padding:3px 7px;border-radius:4px}
+.flag.new{background:var(--accent)}
+.flag.soldf{background:var(--red)}
+.card-body{padding:11px 13px 13px;display:flex;flex-direction:column;gap:6px;flex:1}
+.meta{display:flex;justify-content:space-between;align-items:center;gap:6px}
+.cat{font-family:var(--mono);font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--ink2)}
+.cond{font-size:11px;font-weight:700;padding:2px 7px;border-radius:4px;border:1px solid currentColor}
+.c-Mint{color:#1f6f8b}.c-Excellent{color:var(--green)}.c-Good{color:var(--amber)}.c-Fair{color:#8a5a3c}
+.card h3{margin:0;font-size:15.5px;line-height:1.2}
+.maker{margin:0;font-size:12px;color:var(--ink2)}
+.price-row{display:flex;justify-content:space-between;align-items:baseline;margin-top:auto;padding-top:4px}
+.price{font-weight:800;font-size:17px;font-variant-numeric:tabular-nums}
+.avail{font-size:12px;display:flex;align-items:center;gap:5px;font-weight:600}
+.avail i{width:7px;height:7px;border-radius:50%;display:inline-block;background:currentColor}
+.a-in{color:var(--green)}.a-last{color:var(--amber)}.a-sold{color:var(--red)}
+.btn{border:0;border-radius:8px;padding:9px 12px;font-weight:700;font-size:13px;background:var(--ink);color:#fff;transition:background .15s}
+.btn:hover{background:#000}
+.btn.acc{background:var(--accent)}
+.btn.acc:hover{background:var(--accent-d)}
+.btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.btn.ghost:hover{background:#e9e2d4}
+.btn.incart{background:var(--green)}
+.btn:disabled{background:#c9c0b0;color:#6b6457;cursor:not-allowed}
+.empty{grid-column:1/-1;text-align:center;padding:50px 20px;border:2px dashed var(--line);border-radius:12px;color:var(--ink2)}
+.empty h3{color:var(--ink);margin:10px 0 4px}
+
+/* overlays */
+.scrim{position:fixed;inset:0;background:rgba(20,17,13,.55);z-index:40;opacity:0;pointer-events:none;transition:opacity .2s}
+.scrim.on{opacity:1;pointer-events:auto}
+.drawer{position:fixed;top:0;right:0;height:100%;width:min(400px,100%);background:var(--paper);z-index:50;transform:translateX(105%);transition:transform .25s ease;display:flex;flex-direction:column;box-shadow:-10px 0 30px rgba(0,0,0,.2)}
+.drawer.on{transform:none}
+.d-head{display:flex;justify-content:space-between;align-items:center;padding:16px 18px;border-bottom:1px solid var(--line)}
+.d-head h2{margin:0;font-size:18px}
+.x{border:0;background:#e7e0d2;width:32px;height:32px;border-radius:50%;font-size:18px;line-height:1}
+.x:hover{background:#ddd4c3}
+.d-body{flex:1;overflow:auto;padding:8px 18px}
+.ci{display:grid;grid-template-columns:72px 1fr auto;gap:12px;padding:12px 0;border-bottom:1px solid var(--line);align-items:center}
+.ci-art{width:72px;height:48px;border-radius:6px;overflow:hidden;background:var(--artbg)}
+.ci-art svg{width:100%;height:100%}
+.ci h4{margin:0;font-size:13.5px}
+.ci .sub{font-size:11.5px;color:var(--ink2)}
+.qty{display:inline-flex;align-items:center;border:1px solid var(--line);border-radius:6px;margin-top:5px;background:#fff}
+.qty button{border:0;background:none;width:24px;height:24px;font-weight:700}
+.qty button:disabled{opacity:.3;cursor:not-allowed}
+.qty span{min-width:20px;text-align:center;font-size:12.5px;font-variant-numeric:tabular-nums}
+.ci-r{text-align:right;display:flex;flex-direction:column;gap:6px;align-items:flex-end}
+.ci-r b{font-variant-numeric:tabular-nums}
+.rm{border:0;background:none;color:var(--red);font-size:12px;text-decoration:underline;padding:0}
+.d-foot{border-top:1px solid var(--line);padding:14px 18px 18px;background:#f2ede2}
+.sumrow{display:flex;justify-content:space-between;font-size:13px;padding:3px 0;font-variant-numeric:tabular-nums}
+.sumrow.tot{font-size:16px;font-weight:800;border-top:1px solid var(--line);margin-top:6px;padding-top:9px}
+.hint{font-size:11.5px;color:var(--ink2);margin:6px 0 10px}
+.meter{height:5px;background:#e0d8c8;border-radius:3px;overflow:hidden;margin:4px 0 2px}
+.meter i{display:block;height:100%;background:var(--green);transition:width .3s}
+.d-empty{text-align:center;padding:60px 10px;color:var(--ink2)}
+
+.modal{position:fixed;inset:0;z-index:60;display:grid;place-items:center;padding:16px;pointer-events:none}
+.modal .box{background:var(--paper);border-radius:14px;width:min(820px,100%);max-height:calc(100vh - 32px);overflow:auto;box-shadow:0 30px 60px -20px rgba(0,0,0,.5);opacity:0;transform:translateY(12px) scale(.98);transition:.2s;position:relative}
+.modal.on{pointer-events:auto}
+.modal.on .box{opacity:1;transform:none}
+.modal .x{position:absolute;top:12px;right:12px;z-index:2}
+.qv{display:grid;grid-template-columns:1.1fr 1fr}
+.qv-art{background:var(--artbg);display:flex;align-items:center;min-height:300px;position:relative}
+.qv-art svg{width:100%}
+.qv-info{padding:24px 24px 22px;display:flex;flex-direction:column;gap:10px}
+.qv-info h2{margin:0;font-size:22px;line-height:1.15;padding-right:30px}
+.qv-info p{margin:0}
+.specs{list-style:none;padding:0;margin:0;display:grid;grid-template-columns:1fr 1fr;gap:4px 12px;font-size:12.5px}
+.specs li{border-bottom:1px dotted var(--line);padding:3px 0}
+.specs li span{color:var(--ink2)}
+.note{background:#fff;border:1px solid var(--line);border-left:3px solid var(--accent);border-radius:6px;padding:8px 10px;font-size:12.5px}
+.note b{display:block;font-family:var(--mono);font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--ink2);margin-bottom:2px}
+.grade{display:flex;gap:4px;margin-top:2px}
+.grade span{flex:1;height:5px;border-radius:2px;background:#ddd4c3}
+.qv-actions{display:flex;gap:8px;margin-top:auto;padding-top:6px}
+.qv-actions .btn{flex:1;padding:11px}
+
+/* checkout */
+.co{padding:24px}
+.co h2{margin:0 0 4px;font-size:21px}
+.co-grid{display:grid;grid-template-columns:1.3fr 1fr;gap:22px;margin-top:14px}
+fieldset{border:0;padding:0;margin:0 0 14px}
+legend{font-family:var(--mono);font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--ink2);margin-bottom:6px;padding:0}
+.f{display:flex;flex-direction:column;gap:3px;margin-bottom:9px;font-size:12.5px}
+.f input,.f select{border:1px solid var(--line);background:#fff;border-radius:7px;padding:8px 10px;font-size:13.5px;width:100%}
+.f input[aria-invalid=true]{border-color:var(--red);background:#fff6f4}
+.f .err{color:var(--red);font-size:11.5px;min-height:0}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.opt{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--line);background:#fff;border-radius:8px;padding:9px 11px;margin-bottom:6px;cursor:pointer;font-size:13px}
+.opt:has(input:checked){border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+.opt input{margin-top:3px;accent-color:var(--accent)}
+.opt .grow{flex:1}
+.opt small{display:block;color:var(--ink2)}
+.summary{background:#fff;border:1px solid var(--line);border-radius:10px;padding:14px;align-self:start;position:sticky;top:0}
+.summary h3{margin:0 0 8px;font-size:14px}
+.sline{display:flex;justify-content:space-between;gap:8px;font-size:12.5px;padding:4px 0}
+.sline span:first-child{color:var(--ink2)}
+.test{font-size:11.5px;color:var(--ink2);background:#f3eee4;border-radius:6px;padding:6px 8px;margin-bottom:8px}
+.spin{width:16px;height:16px;border:2px solid rgba(255,255,255,.4);border-top-color:#fff;border-radius:50%;display:inline-block;animation:sp .7s linear infinite;vertical-align:-3px;margin-right:6px}
+@keyframes sp{to{transform:rotate(360deg)}}
+.done{padding:34px 28px;text-align:center}
+.done .ok{width:64px;height:64px;border-radius:50%;background:var(--green);display:grid;place-items:center;margin:0 auto 12px}
+.done h2{margin:0 0 6px}
+.receipt{max-width:420px;margin:18px auto;text-align:left;background:#fff;border:1px dashed #bfb4a1;border-radius:10px;padding:14px 16px;font-family:var(--mono);font-size:12px}
+.receipt .sline span:first-child{color:var(--ink)}
+.steps{display:flex;justify-content:center;gap:6px;margin:14px 0 18px;font-size:12px;flex-wrap:wrap}
+.steps span{background:#e7e0d2;padding:5px 10px;border-radius:999px}
+.steps span.on{background:var(--green);color:#fff}
+
+/* toast */
+.toasts{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);z-index:80;display:flex;flex-direction:column;gap:8px;align-items:center}
+.toast{background:var(--ink);color:#fff;padding:10px 14px;border-radius:8px;font-size:13px;display:flex;gap:10px;align-items:center;box-shadow:0 10px 30px rgba(0,0,0,.3);animation:tin .25s}
+.toast button{background:none;border:0;color:#ffb08f;font-weight:700;text-decoration:underline;padding:0}
+@keyframes tin{from{opacity:0;transform:translateY(8px)}}
+footer{border-top:1px solid var(--line);padding:16px 0 26px;font-size:12px;color:var(--ink2);display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
+
+@media (max-width:760px){
+  nav.main{display:none}
+  .qv{grid-template-columns:1fr}
+  .qv-art{min-height:200px}
+  .co-grid{grid-template-columns:1fr}
+  .tb-right{margin-left:0}
+  .summary{position:static}
+}
+@media (max-width:520px){
+  .top-in{flex-wrap:wrap;gap:10px}
+  .search{order:3;max-width:none;flex-basis:100%}
+  .cart-btn{margin-left:auto}
+  .tb-label{min-width:0;width:100%}
+  .two{grid-template-columns:1fr}
+  .specs{grid-template-columns:1fr}
+}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="top-in">
+    <a class="logo" href="#" aria-label="Oscillator Exchange home">
+      <span class="logo-mark"><svg width="22" height="22" viewBox="0 0 22 22"><path d="M2 11c2.2-6 4.4-6 6.6 0s4.4 6 6.6 0 3.3-4 4.8-3" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/></svg></span>
+      <span class="logo-t">Oscillator Exchange<small>Secondhand synths · Rotterdam</small></span>
+    </a>
+    <nav class="main" aria-label="Main">
+      <a href="#" class="on" aria-current="page">Shop</a>
+      <a href="#" onclick="return false">Sell to us</a>
+      <a href="#" onclick="return false">Repairs</a>
+    </nav>
+    <label class="search" id="searchWrap">
+      <span class="sr">Search the catalog</span>
+      <svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="5" fill="none" stroke="#8f8678" stroke-width="2"/><path d="M11 11l4 4" stroke="#8f8678" stroke-width="2" stroke-linecap="round"/></svg>
+      <input id="search" type="search" placeholder="Search gear, makers, features…" autocomplete="off">
+      <button class="clr" id="searchClr" type="button" aria-label="Clear search">×</button>
+    </label>
+    <button class="cart-btn" id="cartBtn" aria-label="Open cart">
+      <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h2.5l2.2 11h10.6l2-8H7" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/><circle cx="9" cy="19.5" r="1.6" fill="#fff"/><circle cx="17" cy="19.5" r="1.6" fill="#fff"/></svg>
+      Cart <span class="cart-count" id="cartCount">0</span>
+    </button>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="intro">
+    <div>
+      <div class="tag">The bench-tested catalog</div>
+      <h1>Shop in-stock gear</h1>
+      <p>Every instrument is opened, cleaned, calibrated and played for at least two hours on our bench before it's listed. Honest grading, 6-month warranty.</p>
+    </div>
+    <div class="promise"><span><i></i>6-month warranty</span><span><i></i>14-day returns</span><span><i></i>Free EU courier over €500</span></div>
+  </section>
+
+  <section class="toolbar" aria-label="Filters">
+    <div class="tb-row">
+      <span class="tb-label">Category</span>
+      <div class="seg" id="catSeg" role="group" aria-label="Category"></div>
+      <div class="tb-right">
+        <label class="toggle"><input type="checkbox" id="inStock" checked> In stock only</label>
+        <label style="display:flex;gap:6px;align-items:center;font-size:13px">Sort
+          <select id="sort">
+            <option value="featured">Featured</option>
+            <option value="new">Newest arrivals</option>
+            <option value="plh">Price: low to high</option>
+            <option value="phl">Price: high to low</option>
+            <option value="cond">Best condition</option>
+            <option value="name">Name A–Z</option>
+          </select>
+        </label>
+      </div>
+    </div>
+    <div class="tb-row">
+      <span class="tb-label">Condition</span>
+      <div class="chips" id="condChips" role="group" aria-label="Condition"></div>
+    </div>
+  </section>
+
+  <div class="resline" aria-live="polite"><span id="resText"></span><button class="linkbtn" id="resetBtn" hidden>Reset all filters</button></div>
+  <section class="grid" id="grid" aria-label="Products"></section>
+
+  <footer><span>Oscillator Exchange · Showroom: Hooghuis 14, Rotterdam · Tue–Sat 11:00–18:00</span><span>Prices in EUR incl. VAT (EU margin scheme)</span></footer>
+</main>
+
+<div class="scrim" id="scrim"></div>
+
+<aside class="drawer" id="drawer" role="dialog" aria-modal="true" aria-labelledby="cartTitle" aria-hidden="true">
+  <div class="d-head"><h2 id="cartTitle">Your cart</h2><button class="x" data-close aria-label="Close cart">×</button></div>
+  <div class="d-body" id="cartBody"></div>
+  <div class="d-foot" id="cartFoot"></div>
+</aside>
+
+<div class="modal" id="modal" role="dialog" aria-modal="true" aria-hidden="true">
+  <div class="box" id="modalBox"></div>
+</div>
+
+<div class="toasts" id="toasts" aria-live="polite"></div>
+
+<script>
+(function(){
+const CATS={compact:'Compact synth',drum:'Drum machine',rack:'Rack gear'};
+const CONDS=['Mint','Excellent','Good','Fair'];
+const COND_INFO={
+  Mint:'Like new, often boxed. No visible wear.',
+  Excellent:'Light signs of use only. Fully functional.',
+  Good:'Visible wear, minor cosmetic marks. Fully functional.',
+  Fair:'Player grade. Noticeable wear, fully serviced.'
+};
+const COND_COLOR={Mint:'#1f6f8b',Excellent:'#2f7d5b',Good:'#c08a14',Fair:'#8a5a3c'};
+const fmt=new Intl.NumberFormat('en-IE',{style:'currency',currency:'EUR'});
+const SHIP_COURIER=14.90, FREE_OVER=500;
+
+const P=[
+ {id:'ox-101',name:'Arclight 06',maker:'Halvorsen Audio',cat:'compact',cond:'Excellent',price:420,stock:1,year:2019,added:3,feat:1,
+  desc:'Six-voice analog polysynth in a slim 37-key chassis. Warm dual-DCO voices, a punchy ladder filter and the much-loved stereo chorus.',
+  specs:[['Voices','6'],['Keys','37 slim, velocity'],['Oscillators','2 DCO / voice'],['Filter','24 dB ladder'],['FX','Stereo chorus'],['Power','12 V DC (incl.)']],
+  notes:'Light scuff on rear panel. All voices calibrated, new key contacts fitted.',
+  col:{bg:'#d9cfbd',body:'#2b2d33',panel:'#3b3f49',acc:'#ff7a3d',knob:'#e9e4da'},knobs:9,keys:22},
+ {id:'ox-102',name:'Kestrel M2',maker:'Northbeam Instruments',cat:'compact',cond:'Good',price:285,stock:2,year:2016,added:12,feat:5,
+  desc:'Aggressive monophonic synth with a 3-octave keybed, wavefolder and a 64-step sequencer. Great bass and lead machine.',
+  specs:[['Voices','Mono'],['Keys','25 mini'],['Oscillators','2 VCO + sub'],['Filter','12/24 dB SVF'],['Sequencer','64 steps'],['I/O','MIDI, CV/Gate']],
+  notes:'Unit A: worn panel paint near pitch wheel. Unit B: replaced encoder cap.',
+  col:{bg:'#c9d6cf',body:'#e6e1d6',panel:'#1f3a34',acc:'#5fe0a6',knob:'#1e1e1e'},knobs:7,keys:15},
+ {id:'ox-103',name:'Corvid CB-3 Bassline',maker:'Tannery Electronics',cat:'compact',cond:'Mint',price:349,stock:1,year:2022,added:1,feat:3,
+  desc:'Squelchy acid bassline box with slide, accent and a dedicated distortion circuit. Boxed with all paperwork.',
+  specs:[['Voices','Mono'],['Keys','16 step pads'],['Oscillator','Saw / square VCO'],['Filter','18 dB diode'],['Sequencer','16 × 8 patterns'],['Power','USB-C or 9 V']],
+  notes:'Original box, manual and unused USB cable. Tested only.',
+  col:{bg:'#e5d6b8',body:'#c9c3b6',panel:'#3a3632',acc:'#ffd23f',knob:'#2a2a2a'},knobs:8,keys:15},
+ {id:'ox-104',name:'Quillon QP-8 Pocket Sampler',maker:'Quillon',cat:'compact',cond:'Fair',price:129,stock:3,year:2017,added:20,feat:9,
+  desc:'Battery-powered 8-voice sampler and groovebox. Lo-fi, crunchy and fun — perfect for sketching on the train.',
+  specs:[['Voices','8'],['Memory','64 MB'],['Sampling','Built-in mic, line in'],['Pads','16'],['Power','2 × AA / USB'],['Size','Pocket']],
+  notes:'Player grade: scratched screen cover, fresh battery contacts. All pads respond.',
+  col:{bg:'#d8d0e6',body:'#f0ece4',panel:'#7e6bb3',acc:'#ff5e8a',knob:'#33304a'},knobs:5,keys:15},
+ {id:'ox-105',name:'Pulsegrid PG-16',maker:'Ferrous & Bloom',cat:'drum',cond:'Excellent',price:540,stock:1,year:2018,added:5,feat:2,
+  desc:'Fully analog 11-voice drum machine with per-step parameter locks and individual outputs on every voice.',
+  specs:[['Voices','11 analog'],['Steps','16 × 4 pages'],['Outputs','Stereo + 11 indiv.'],['Sync','MIDI, DIN, analog clock'],['Patterns','128'],['Power','Internal PSU']],
+  notes:'One faint scratch on display bezel. Pads re-seated, outputs tested individually.',
+  col:{bg:'#d5c6b4',body:'#222326',panel:'#2f3034',acc:'#ff6b35',knob:'#d8d3c8'},pads:16},
+ {id:'ox-106',name:'Fennwick DR-9',maker:'Fennwick',cat:'drum',cond:'Good',price:310,stock:2,year:2011,added:30,feat:6,
+  desc:'Hybrid sample + analog drum machine with a beefy kick circuit and a famously tape-like compressor.',
+  specs:[['Voices','4 analog + 6 sample'],['Steps','32'],['FX','Comp, bitcrush'],['Outputs','Stereo'],['Patterns','64'],['Power','9 V DC']],
+  notes:'Worn rubber feet replaced. Unit B has a cracked battery door (cosmetic).',
+  col:{bg:'#cad3db',body:'#b8c1c9',panel:'#2d3a46',acc:'#46c2ff',knob:'#f2f2f2'},pads:16},
+ {id:'ox-107',name:'Sable Rhythmbox SR-4',maker:'Sable Works',cat:'drum',cond:'Mint',price:695,stock:1,year:2023,added:2,feat:4,
+  desc:'Boutique walnut-cheeked rhythm computer with sculptable FM percussion and a swing engine that just feels right.',
+  specs:[['Voices','8 FM + 2 noise'],['Steps','64'],['Swing','50–80 %'],['Outputs','Stereo + 4 aux'],['Patterns','256'],['Cheeks','Solid walnut']],
+  notes:'Purchased new last year, studio use only. Includes padded soft case.',
+  col:{bg:'#e2d3c0',body:'#1d1d1d',panel:'#262626',acc:'#e9c46a',knob:'#bfa16a',wood:'#7a4a2a'},pads:16},
+ {id:'ox-108',name:'Tessel TR-1',maker:'Tessel',cat:'drum',cond:'Fair',price:190,stock:1,year:2009,added:16,feat:10,
+  desc:'Cult 2000s budget drum box with crunchy 12-bit samples. A beat-tape favourite with a surprising amount of attitude.',
+  specs:[['Voices','12 samples'],['Steps','16'],['Resolution','12-bit'],['Outputs','Stereo'],['Patterns','48'],['Power','9 V DC']],
+  notes:'Heavy panel wear, one dimmer LED on step 7. Sounds perfect.',
+  col:{bg:'#ebd3c8',body:'#d64933',panel:'#f1ebe2',acc:'#1d1b18',knob:'#1d1b18'},pads:16},
+ {id:'ox-109',name:'Halden R3 Plate',maker:'Halden Studio',cat:'rack',cond:'Excellent',price:380,stock:1,year:2014,added:8,feat:7,
+  desc:'1U stereo reverb with three plate models and a gorgeous modulated hall. True bypass, balanced I/O.',
+  specs:[['Format','1U rack'],['Algorithms','3 plate, 2 hall, room'],['I/O','Balanced XLR/TRS'],['Converters','24-bit / 48 kHz'],['Control','MIDI CC'],['Power','IEC internal']],
+  notes:'Rack ears slightly marked from use. Encoder replaced, firmware v2.4.',
+  col:{bg:'#ccc7bf',body:'#2c2f33',panel:'#2c2f33',acc:'#7ad3ff',knob:'#c6c9cf'},units:1,knobs:5},
+ {id:'ox-110',name:'Orrery FM-2',maker:'Orrery Systems',cat:'rack',cond:'Good',price:465,stock:1,year:2004,added:24,feat:8,
+  desc:'2U six-operator FM sound module with 16-part multitimbrality. Glassy keys, metallic bells and huge pads.',
+  specs:[['Format','2U rack'],['Synthesis','6-op FM'],['Polyphony','32 voices'],['Parts','16'],['Outputs','Stereo + 4 aux'],['Memory','512 patches']],
+  notes:'Display backlight replaced. Small dent on top cover, not visible when racked.',
+  col:{bg:'#c6ccd6',body:'#3b4455',panel:'#3b4455',acc:'#ffb347',knob:'#e8e8e8'},units:2,knobs:6},
+ {id:'ox-111',name:'Lumen LD-2 Echo',maker:'Lumen Labs',cat:'rack',cond:'Fair',price:165,stock:2,year:2007,added:14,feat:11,
+  desc:'1U digital delay with a tape-flutter emulation, tap tempo and a ping-pong mode that loves synths.',
+  specs:[['Format','1U rack'],['Max delay','4.5 s'],['Modes','Tape, digital, ping-pong'],['I/O','Unbalanced 1/4"'],['Tap','Front + footswitch'],['Power','Wall adapter']],
+  notes:'Player grade: rack ear paint worn, one knob cap swapped. Fully serviced.',
+  col:{bg:'#dcd6c4',body:'#7f8b74',panel:'#7f8b74',acc:'#ff3b3b',knob:'#1d1d1d'},units:1,knobs:4},
+ {id:'ox-112',name:'Brightwater BC-2',maker:'Brightwater Audio',cat:'rack',cond:'Excellent',price:720,stock:1,year:2020,added:6,feat:12,
+  desc:'2U stereo VCA bus compressor with sidechain HPF and analog VU meters. Glues a synth mix in seconds.',
+  specs:[['Format','2U rack'],['Type','Stereo VCA'],['Ratios','2, 4, 10:1'],['Meters','Dual analog VU'],['Sidechain','HPF 60/90/150 Hz'],['I/O','Balanced XLR']],
+  notes:'Studio pulled, smoke-free. Very light rack rash on ears.',
+  col:{bg:'#d8cfc0',body:'#1c3d5a',panel:'#1c3d5a',acc:'#f2e3b3',knob:'#e3ddd0'},units:2,knobs:6,vu:true},
+ {id:'ox-113',name:'Drift Poly 4',maker:'Moth & Lantern',cat:'compact',cond:'Good',price:610,stock:0,year:2015,added:40,feat:13,
+  desc:'Four-voice paraphonic analog with drifting oscillators and a spring tank. Sold — join the wait list in the showroom.',
+  specs:[['Voices','4 paraphonic'],['Keys','37'],['Oscillators','4 VCO'],['FX','Spring reverb'],['Filter','Multimode'],['Power','Internal']],
+  notes:'Sold last week. We expect another unit in January.',
+  col:{bg:'#d6cec2',body:'#4b3b2f',panel:'#5c4a3c',acc:'#ffcf87',knob:'#f0e6d6',wood:'#9b6b43'},knobs:8,keys:22},
+];
+P.forEach(p=>{p.orig=p.stock});
+const byId=id=>P.find(p=>p.id===id);
+
+/* ---------- illustrations ---------- */
+function hash(s){let h=2166136261;for(const c of s)h=Math.imul(h^c.charCodeAt(0),16777619);return h>>>0}
+function knob(cx,cy,r,col,ang){cx=Number(cx);cy=Number(cy);const a=(ang-90)*Math.PI/180;return `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${col}"/><circle cx="${cx}" cy="${cy}" r="${r*.62}" fill="rgba(0,0,0,.14)"/><line x1="${cx}" y1="${cy}" x2="${(cx+Math.cos(a)*r*.85).toFixed(1)}" y2="${(cy+Math.sin(a)*r*.85).toFixed(1)}" stroke="rgba(0,0,0,.6)" stroke-width="1.6" stroke-linecap="round"/>`}
+function art(p){
+  const c=p.col,h=hash(p.id);let s='';
+  s+=`<ellipse cx="160" cy="178" rx="130" ry="9" fill="rgba(0,0,0,.13)"/>`;
+  if(p.cat==='compact'){
+    const x0=c.wood?28:18,w=c.wood?264:284;
+    if(c.wood){s+=`<rect x="14" y="44" width="18" height="122" rx="5" fill="${c.wood}"/><rect x="288" y="44" width="18" height="122" rx="5" fill="${c.wood}"/>`}
+    s+=`<rect x="${x0}" y="46" width="${w}" height="118" rx="8" fill="${c.body}"/>`;
+    s+=`<rect x="${x0}" y="46" width="${w}" height="52" rx="8" fill="${c.panel}"/><rect x="${x0}" y="84" width="${w}" height="14" fill="${c.panel}"/>`;
+    s+=`<rect x="${x0+w-56}" y="56" width="44" height="22" rx="3" fill="#0f0f10"/><rect x="${x0+w-52}" y="62" width="${18+(h%14)}" height="3" fill="${c.acc}"/><rect x="${x0+w-52}" y="69" width="${10+(h%20)}" height="3" fill="${c.acc}" opacity=".6"/>`;
+    const n=p.knobs,span=w-90;
+    for(let i=0;i<n;i++){const cx=x0+16+i*(span/(n-1));s+=knob(cx.toFixed(1),i%2?78:62,7,c.knob,((h>>i)%270)-135)}
+    s+=`<text x="${x0+8}" y="93" font-family="monospace" font-size="7" fill="${c.acc}" letter-spacing="1">${p.name.toUpperCase()}</text>`;
+    const kx=x0+10,kw=w-20,ky=104,kh=54,n2=p.keys,ww=kw/n2;
+    for(let i=0;i<n2;i++)s+=`<rect x="${(kx+i*ww).toFixed(1)}" y="${ky}" width="${(ww-1.2).toFixed(1)}" height="${kh}" rx="1.5" fill="#f7f5f0"/>`;
+    for(let i=0;i<n2-1;i++){const m=i%7;if(m===0||m===1||m===3||m===4||m===5)s+=`<rect x="${(kx+(i+1)*ww-ww*.32).toFixed(1)}" y="${ky}" width="${(ww*.62).toFixed(1)}" height="${kh*.6}" rx="1" fill="#16161a"/>`}
+  }else if(p.cat==='drum'){
+    if(c.wood){s+=`<rect x="16" y="32" width="18" height="140" rx="5" fill="${c.wood}"/><rect x="286" y="32" width="18" height="140" rx="5" fill="${c.wood}"/>`}
+    const x0=c.wood?30:24,w=c.wood?260:272;
+    s+=`<rect x="${x0}" y="34" width="${w}" height="136" rx="9" fill="${c.body}"/><rect x="${x0+8}" y="42" width="${w-16}" height="52" rx="5" fill="${c.panel}"/>`;
+    s+=`<rect x="${x0+16}" y="50" width="64" height="26" rx="3" fill="#0d0d0e"/><text x="${x0+22}" y="67" font-family="monospace" font-size="10" fill="${c.acc}">${(120+(h%30))} BPM</text>`;
+    for(let i=0;i<6;i++)s+=knob(x0+102+i*((w-122)/5),62,8,c.knob,((h>>(i*2))%260)-130);
+    s+=`<text x="${x0+16}" y="88" font-family="monospace" font-size="7" fill="${c.acc}" letter-spacing="1">${p.name.toUpperCase()}</text>`;
+    const pw=(w-24-7*5)/8;
+    for(let r=0;r<2;r++)for(let i=0;i<8;i++){const on=(h>>(r*8+i))&1;s+=`<rect x="${(x0+12+i*(pw+5)).toFixed(1)}" y="${104+r*30}" width="${pw.toFixed(1)}" height="24" rx="4" fill="${on?c.acc:'rgba(255,255,255,.16)'}" ${on?'':'stroke="rgba(0,0,0,.25)"'}/>`}
+  }else{
+    const u=p.units,hh=u*46,y=(196-hh)/2;
+    s+=`<rect x="8" y="${y}" width="304" height="${hh}" rx="3" fill="${c.body}"/><rect x="8" y="${y}" width="24" height="${hh}" fill="rgba(0,0,0,.18)"/><rect x="288" y="${y}" width="24" height="${hh}" fill="rgba(0,0,0,.18)"/>`;
+    [[20],[300]].forEach(([sx])=>{s+=`<rect x="${sx-4}" y="${y+8}" width="8" height="5" rx="2.5" fill="#111"/><rect x="${sx-4}" y="${y+hh-13}" width="8" height="5" rx="2.5" fill="#111"/>`});
+    s+=`<rect x="32" y="${y}" width="256" height="2" fill="rgba(255,255,255,.12)"/>`;
+    s+=`<text x="42" y="${y+15}" font-family="monospace" font-size="7.5" fill="${c.acc}" letter-spacing="1.2">${p.maker.toUpperCase()}</text><text x="42" y="${y+26}" font-family="sans-serif" font-weight="700" font-size="9" fill="${c.knob}">${p.name}</text>`;
+    const cy=y+hh/2+(u===2?6:2);
+    if(p.vu){[0,1].forEach(i=>{const vx=42+i*58;s+=`<rect x="${vx}" y="${y+34}" width="50" height="40" rx="3" fill="${c.acc}"/><path d="M${vx+8} ${y+60} Q${vx+25} ${y+42} ${vx+42} ${y+60}" fill="none" stroke="#333" stroke-width="1"/><line x1="${vx+25}" y1="${y+70}" x2="${vx+18+i*12}" y2="${y+46}" stroke="#b4362b" stroke-width="1.4"/>`})}
+    else{s+=`<rect x="${u===2?42:120}" y="${u===2?y+36:y+12}" width="${u===2?70:46}" height="${u===2?24:20}" rx="2" fill="#0c0c0d"/><text x="${u===2?48:125}" y="${u===2?y+52:y+26}" font-family="monospace" font-size="9" fill="${c.acc}">${u===2?'P'+(h%100).toString().padStart(2,'0')+' BELL':'PL '+(h%9+1)+'.'+(h%9)}</text>`}
+    const kStart=p.vu?170:(u===2?130:180),n=p.knobs,kr=u===2?10:8;
+    for(let i=0;i<n;i++){const kx=kStart+i*((278-kStart-kr)/(Math.max(n-1,1)));s+=knob(kx.toFixed(1),u===2?cy+6:cy,kr,c.knob,((h>>(i*3))%260)-130)}
+    for(let i=0;i<4;i++)s+=`<circle cx="${u===2?46+i*9:46+i*9}" cy="${y+hh-9}" r="2.4" fill="${i<=h%4?c.acc:'#111'}"/>`;
+  }
+  return `<svg viewBox="0 0 320 200" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Illustration of ${p.name}">${s}</svg>`;
+}
+
+/* ---------- state ---------- */
+const st={q:'',cat:'all',conds:new Set(),sort:'featured',inStock:true,cart:new Map()};
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+
+function avail(p){
+  if(p.stock<=0)return {cls:'a-sold',txt:'Sold'};
+  if(p.stock===1)return {cls:'a-last',txt:'Last one'};
+  return {cls:'a-in',txt:p.stock+' in stock'};
+}
+function inCart(id){return st.cart.get(id)||0}
+function matchesQ(p){
+  if(!st.q)return true;
+  const hay=(p.name+' '+p.maker+' '+CATS[p.cat]+' '+p.cond+' '+p.desc+' '+p.specs.map(s=>s.join(' ')).join(' ')).toLowerCase();
+  return st.q.toLowerCase().split(/\s+/).filter(Boolean).every(t=>hay.includes(t));
+}
+function filtered(){
+  let list=P.filter(p=>(!st.inStock||p.stock>0)&&(st.cat==='all'||p.cat===st.cat)&&(!st.conds.size||st.conds.has(p.cond))&&matchesQ(p));
+  const s={featured:(a,b)=>a.feat-b.feat,new:(a,b)=>a.added-b.added,plh:(a,b)=>a.price-b.price,phl:(a,b)=>b.price-a.price,
+    cond:(a,b)=>CONDS.indexOf(a.cond)-CONDS.indexOf(b.cond)||a.price-b.price,name:(a,b)=>a.name.localeCompare(b.name)}[st.sort];
+  return list.sort((a,b)=>(b.stock>0)-(a.stock>0)||s(a,b));
+}
+
+/* ---------- render filters ---------- */
+function renderFilters(){
+  const base=P.filter(p=>(!st.inStock||p.stock>0)&&matchesQ(p)&&(!st.conds.size||st.conds.has(p.cond)));
+  const cats=[['all','All gear'],...Object.entries(CATS)];
+  $('#catSeg').innerHTML=cats.map(([k,l])=>`<button aria-pressed="${st.cat===k}" data-cat="${k}">${l}<span class="n">${k==='all'?base.length:base.filter(p=>p.cat===k).length}</span></button>`).join('');
+  const base2=P.filter(p=>(!st.inStock||p.stock>0)&&matchesQ(p)&&(st.cat==='all'||p.cat===st.cat));
+  $('#condChips').innerHTML=CONDS.map(c=>`<button class="chip" aria-pressed="${st.conds.has(c)}" data-cond="${c}" title="${COND_INFO[c]}"><span class="dot" style="background:${COND_COLOR[c]}"></span>${c} <span style="opacity:.6;font-family:var(--mono);font-size:11px">${base2.filter(p=>p.cond===c).length}</span></button>`).join('');
+}
+function addBtn(p,cls=''){
+  const q=inCart(p.id);
+  if(p.stock<=0)return `<button class="btn ${cls}" disabled>Sold out</button>`;
+  if(q>=p.stock)return `<button class="btn incart ${cls}" data-open-cart>✓ In cart${p.stock>1?' ('+q+')':''} · View</button>`;
+  return `<button class="btn acc ${cls}" data-add="${p.id}">${q?'Add another ('+q+' in cart)':'Add to cart'}</button>`;
+}
+function renderGrid(){
+  const list=filtered();
+  const g=$('#grid');
+  const any=st.q||st.cat!=='all'||st.conds.size||!st.inStock||st.sort!=='featured';
+  $('#resetBtn').hidden=!any;
+  const inStockN=list.filter(p=>p.stock>0).length;
+  $('#resText').innerHTML=`<b>${list.length}</b> ${list.length===1?'item':'items'}${st.inStock?'':` · ${inStockN} in stock`}${st.q?` matching “${esc(st.q)}”`:''}`;
+  if(!list.length){
+    g.innerHTML=`<div class="empty"><svg width="60" height="40" viewBox="0 0 60 40"><path d="M2 20h10l4-12 6 24 6-18 4 6h26" fill="none" stroke="#b9ad98" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg><h3>Nothing on the bench matches that</h3><p>Try a different search or loosen the filters.</p><button class="btn" data-reset style="margin-top:8px">Clear filters</button></div>`;
+    return;
+  }
+  g.innerHTML=list.map(p=>{const a=avail(p);return `
+  <article class="card${p.stock<=0?' sold':''}">
+    <button class="card-art" style="--artbg:${p.col.bg}" data-qv="${p.id}" aria-label="Quick view ${esc(p.name)}">${art(p)}
+      ${p.stock<=0?'<span class="flag soldf">Sold</span>':p.added<=5?'<span class="flag new">Just in</span>':''}
+      <span class="qv-hint">Quick view</span></button>
+    <div class="card-body">
+      <div class="meta"><span class="cat">${CATS[p.cat]}</span><span class="cond c-${p.cond}">${p.cond}</span></div>
+      <h3>${esc(p.name)}</h3>
+      <p class="maker">${esc(p.maker)} · ${p.year}</p>
+      <div class="price-row"><span class="price">${fmt.format(p.price)}</span><span class="avail ${a.cls}"><i></i>${a.txt}</span></div>
+      ${addBtn(p)}
+    </div>
+  </article>`}).join('');
+}
+function renderAll(){renderFilters();renderGrid();renderCart()}
+
+/* ---------- cart ---------- */
+function cartItems(){return [...st.cart].map(([id,q])=>({p:byId(id),q})).filter(x=>x.p)}
+function totals(ship='courier'){
+  const sub=cartItems().reduce((s,x)=>s+x.p.price*x.q,0);
+  const shipping=ship==='pickup'||sub===0?0:(sub>=FREE_OVER?0:SHIP_COURIER);
+  return {sub,shipping,total:sub+shipping,vat:(sub+shipping)-(sub+shipping)/1.21};
+}
+function renderCart(){
+  const items=cartItems(),n=items.reduce((s,x)=>s+x.q,0);
+  $('#cartCount').textContent=n;
+  $('#cartBtn').setAttribute('aria-label',`Open cart, ${n} item${n===1?'':'s'}`);
+  $('#cartTitle').textContent=n?`Your cart (${n})`:'Your cart';
+  if(!items.length){
+    $('#cartBody').innerHTML=`<div class="d-empty"><svg width="54" height="54" viewBox="0 0 24 24"><path d="M3 4h2.5l2.2 11h10.6l2-8H7" fill="none" stroke="#b9ad98" stroke-width="1.6" stroke-linejoin="round"/><circle cx="9" cy="19.5" r="1.4" fill="#b9ad98"/><circle cx="17" cy="19.5" r="1.4" fill="#b9ad98"/></svg><p><b style="color:var(--ink)">Your cart is empty</b><br>Find something that makes a noise.</p><button class="btn" data-close>Browse the catalog</button></div>`;
+    $('#cartFoot').innerHTML='';$('#cartFoot').hidden=true;return;
+  }
+  $('#cartFoot').hidden=false;
+  $('#cartBody').innerHTML=items.map(({p,q})=>`
+    <div class="ci">
+      <div class="ci-art" style="--artbg:${p.col.bg}">${art(p)}</div>
+      <div><h4>${esc(p.name)}</h4><div class="sub">${p.cond} · ${fmt.format(p.price)} each</div>
+        <div class="qty"><button data-dec="${p.id}" aria-label="Decrease quantity of ${esc(p.name)}">−</button><span aria-label="Quantity">${q}</span><button data-inc="${p.id}" ${q>=p.stock?'disabled':''} aria-label="Increase quantity of ${esc(p.name)}">+</button></div>
+        ${q>=p.stock?`<div class="sub" style="margin-top:3px">${p.stock===1?'Only one available':'All '+p.stock+' units in cart'}</div>`:''}
+      </div>
+      <div class="ci-r"><b>${fmt.format(p.price*q)}</b><button class="rm" data-rm="${p.id}">Remove</button></div>
+    </div>`).join('');
+  const t=totals();
+  const pct=Math.min(100,t.sub/FREE_OVER*100);
+  $('#cartFoot').innerHTML=`
+    <div class="sumrow"><span>Subtotal</span><span>${fmt.format(t.sub)}</span></div>
+    <div class="sumrow"><span>EU courier</span><span>${t.shipping?fmt.format(t.shipping):'Free'}</span></div>
+    ${t.sub<FREE_OVER?`<div class="meter"><i style="width:${pct}%"></i></div><div class="hint" style="margin:0">Add ${fmt.format(FREE_OVER-t.sub)} more for free courier — or pick up free in Rotterdam.</div>`:`<div class="hint" style="margin:2px 0 0;color:var(--green)">✓ You qualify for free EU courier.</div>`}
+    <div class="sumrow tot"><span>Total</span><span>${fmt.format(t.total)}</span></div>
+    <div class="hint">Incl. VAT under the EU margin scheme.</div>
+    <button class="btn acc" style="width:100%;padding:12px" data-checkout>Checkout</button>`;
+}
+function add(id){
+  const p=byId(id);if(!p||p.stock<=0)return;
+  const q=inCart(id);
+  if(q>=p.stock){toast(`All available ${esc(p.name)} units are already in your cart`);return}
+  st.cart.set(id,q+1);
+  const b=$('#cartBtn');b.classList.remove('bump');void b.offsetWidth;b.classList.add('bump');
+  toast(`<span>Added <b>${esc(p.name)}</b> · ${fmt.format(p.price)}</span><button data-open-cart>View cart</button>`);
+  renderAll();if(modalKind==='qv')openQV(id,true);
+}
+function setQty(id,q){
+  const p=byId(id);
+  if(q<=0){st.cart.delete(id);toast(`<span>Removed <b>${esc(p.name)}</b></span><button data-undo="${id}">Undo</button>`)}
+  else st.cart.set(id,Math.min(q,p.stock));
+  renderAll();
+}
+
+/* ---------- overlays ---------- */
+let lastFocus=null,modalKind=null;
+function scrim(on){$('#scrim').classList.toggle('on',on)}
+function openDrawer(){
+  closeModal(true);lastFocus=document.activeElement;
+  $('#drawer').classList.add('on');$('#drawer').setAttribute('aria-hidden','false');scrim(true);
+  setTimeout(()=>$('#drawer .x').focus(),50);
+}
+function closeDrawer(){
+  if(!$('#drawer').classList.contains('on'))return;
+  $('#drawer').classList.remove('on');$('#drawer').setAttribute('aria-hidden','true');
+  if(!modalKind)scrim(false);
+  lastFocus&&lastFocus.focus&&lastFocus.focus();
+}
+function showModal(html,kind,label){
+  if(!modalKind)lastFocus=document.activeElement;
+  modalKind=kind;
+  $('#modalBox').innerHTML=`<button class="x" data-close aria-label="Close">×</button>`+html;
+  $('#modal').setAttribute('aria-label',label);
+  $('#modal').classList.add('on');$('#modal').setAttribute('aria-hidden','false');scrim(true);
+}
+function closeModal(silent){
+  if(!modalKind)return;
+  if(modalKind==='processing')return;
+  modalKind=null;$('#modal').classList.remove('on');$('#modal').setAttribute('aria-hidden','true');
+  if(!$('#drawer').classList.contains('on'))scrim(false);
+  if(!silent&&lastFocus&&lastFocus.focus)lastFocus.focus();
+}
+function openQV(id,keep){
+  const p=byId(id),a=avail(p),gi=CONDS.indexOf(p.cond);
+  const html=`<div class="qv">
+    <div class="qv-art" style="--artbg:${p.col.bg}">${art(p)}${p.added<=5&&p.stock>0?'<span class="flag new">Just in</span>':''}</div>
+    <div class="qv-info">
+      <div class="meta" style="justify-content:flex-start;gap:10px"><span class="cat">${CATS[p.cat]}</span><span class="cat" style="opacity:.7">SKU ${p.id.toUpperCase()}</span></div>
+      <h2 id="qvTitle">${esc(p.name)}</h2>
+      <div class="maker">${esc(p.maker)} · made ${p.year} · listed ${p.added===1?'yesterday':p.added+' days ago'}</div>
+      <div class="price-row" style="margin:0"><span class="price" style="font-size:24px">${fmt.format(p.price)}</span><span class="avail ${a.cls}"><i></i>${a.txt}</span></div>
+      <p style="font-size:13.5px">${esc(p.desc)}</p>
+      <div>
+        <div style="display:flex;justify-content:space-between;font-size:12.5px"><span>Condition: <b class="c-${p.cond}">${p.cond}</b></span><span style="color:var(--ink2)">${COND_INFO[p.cond]}</span></div>
+        <div class="grade" aria-hidden="true">${CONDS.map((c,i)=>`<span style="${i>=gi?'':''}background:${3-i>=3-gi&&i>=gi?COND_COLOR[p.cond]:'#ddd4c3'}"></span>`).reverse().join('')}</div>
+      </div>
+      <div class="note"><b>Bench notes</b>${esc(p.notes)}</div>
+      <ul class="specs">${p.specs.map(([k,v])=>`<li><span>${k}</span><br>${esc(v)}</li>`).join('')}</ul>
+      <div class="qv-actions">${addBtn(p)}<button class="btn ghost" data-close>Keep browsing</button></div>
+    </div></div>`;
+  showModal(html,'qv',p.name+' quick view');
+  if(!keep)setTimeout(()=>{const b=$('#modalBox .qv-actions .btn');b&&b.focus()},60);
+}
+
+/* ---------- checkout ---------- */
+const co={ship:'courier',pay:'card',vals:{name:'',email:'',street:'',zip:'',city:'',country:'Netherlands',card:'',exp:'',cvc:''}};
+function coSummary(){
+  const t=totals(co.ship);
+  return `<aside class="summary"><h3>Order summary</h3>
+    ${cartItems().map(({p,q})=>`<div class="sline"><span>${q} × ${esc(p.name)}</span><span>${fmt.format(p.price*q)}</span></div>`).join('')}
+    <div class="sumrow" style="border-top:1px solid var(--line);margin-top:6px;padding-top:8px"><span>Subtotal</span><span>${fmt.format(t.sub)}</span></div>
+    <div class="sumrow"><span>${co.ship==='pickup'?'Showroom pickup':'EU courier'}</span><span>${t.shipping?fmt.format(t.shipping):'Free'}</span></div>
+    <div class="sumrow tot"><span>Total</span><span>${fmt.format(t.total)}</span></div>
+    <div class="hint" style="margin-bottom:0">Includes ${fmt.format(t.vat)} VAT (margin scheme). 6-month warranty on every item.</div></aside>`;
+}
+function openCheckout(){
+  if(!cartItems().length)return;
+  closeDrawer();
+  const v=co.vals,t=totals('courier');
+  const html=`<form class="co" id="coForm" novalidate>
+    <div class="tag">Secure checkout · simulated</div>
+    <h2>Checkout</h2>
+    <div class="co-grid">
+      <div>
+        <fieldset><legend>Contact</legend>
+          <div class="f"><label for="f-name">Full name</label><input id="f-name" name="name" autocomplete="name" value="${esc(v.name)}"><span class="err"></span></div>
+          <div class="f"><label for="f-email">Email for order updates</label><input id="f-email" name="email" type="email" autocomplete="email" value="${esc(v.email)}"><span class="err"></span></div>
+        </fieldset>
+        <fieldset><legend>Delivery</legend>
+          <label class="opt"><input type="radio" name="ship" value="courier" ${co.ship==='courier'?'checked':''}><span class="grow"><b>Insured EU courier</b><small>2–4 working days · double-boxed</small></span><b>${t.sub>=FREE_OVER?'Free':fmt.format(SHIP_COURIER)}</b></label>
+          <label class="opt"><input type="radio" name="ship" value="pickup" ${co.ship==='pickup'?'checked':''}><span class="grow"><b>Pick up in Rotterdam</b><small>Try it on the bench first · ready tomorrow</small></span><b>Free</b></label>
+          <div id="addr" ${co.ship==='pickup'?'hidden':''}>
+            <div class="f"><label for="f-street">Street &amp; number</label><input id="f-street" name="street" autocomplete="street-address" value="${esc(v.street)}"><span class="err"></span></div>
+            <div class="two">
+              <div class="f"><label for="f-zip">Postcode</label><input id="f-zip" name="zip" autocomplete="postal-code" value="${esc(v.zip)}"><span class="err"></span></div>
+              <div class="f"><label for="f-city">City</label><input id="f-city" name="city" autocomplete="address-level2" value="${esc(v.city)}"><span class="err"></span></div>
+            </div>
+            <div class="f"><label for="f-country">Country</label><select id="f-country" name="country">${['Netherlands','Belgium','Germany','France','Luxembourg','Austria','Spain','Italy','Denmark','Ireland'].map(c=>`<option ${v.country===c?'selected':''}>${c}</option>`).join('')}</select></div>
+          </div>
+        </fieldset>
+        <fieldset><legend>Payment</legend>
+          <label class="opt"><input type="radio" name="pay" value="card" ${co.pay==='card'?'checked':''}><span class="grow"><b>Card</b><small>Visa, Mastercard, Amex</small></span></label>
+          <label class="opt"><input type="radio" name="pay" value="bank" ${co.pay==='bank'?'checked':''}><span class="grow"><b>Bank transfer</b><small>We hold items for 3 days until payment arrives</small></span></label>
+          <div id="cardF" ${co.pay==='card'?'':'hidden'}>
+            <div class="test">Demo store — no real payment is taken. Any 16-digit number works.</div>
+            <div class="f"><label for="f-card">Card number</label><input id="f-card" name="card" inputmode="numeric" autocomplete="cc-number" placeholder="4242 4242 4242 4242" maxlength="19" value="${esc(v.card)}"><span class="err"></span></div>
+            <div class="two">
+              <div class="f"><label for="f-exp">Expiry (MM/YY)</label><input id="f-exp" name="exp" inputmode="numeric" placeholder="08/28" maxlength="5" value="${esc(v.exp)}"><span class="err"></span></div>
+              <div class="f"><label for="f-cvc">CVC</label><input id="f-cvc" name="cvc" inputmode="numeric" placeholder="123" maxlength="4" value="${esc(v.cvc)}"><span class="err"></span></div>
+            </div>
+          </div>
+        </fieldset>
+        <div style="display:flex;gap:8px">
+          <button type="button" class="btn ghost" data-back>← Back to cart</button>
+          <button type="submit" class="btn acc" id="placeBtn" style="flex:1;padding:12px">Place order · ${fmt.format(totals(co.ship).total)}</button>
+        </div>
+      </div>
+      <div id="coSum">${coSummary()}</div>
+    </div></form>`;
+  showModal(html,'checkout','Checkout');
+  setTimeout(()=>$('#f-name').focus(),60);
+}
+function refreshCheckout(){
+  $('#addr').hidden=co.ship==='pickup';$('#cardF').hidden=co.pay!=='card';
+  $('#coSum').innerHTML=coSummary();
+  $('#placeBtn').textContent='Place order · '+fmt.format(totals(co.ship).total);
+}
+function validate(form){
+  const d=Object.fromEntries(new FormData(form));let ok=true,first=null;
+  const rules={name:v=>v.trim().length>=2||'Please enter your name',
+    email:v=>/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v.trim())||'Enter a valid email address'};
+  if(co.ship==='courier'){rules.street=v=>v.trim().length>=3||'Street is required';rules.zip=v=>v.trim().length>=3||'Postcode required';rules.city=v=>v.trim().length>=2||'City required'}
+  if(co.pay==='card'){
+    rules.card=v=>v.replace(/\s/g,'').length===16||'Card number must be 16 digits';
+    rules.exp=v=>{const m=/^(\d{2})\/(\d{2})$/.exec(v);if(!m)return 'Use MM/YY';const mo=+m[1],yr=2000+ +m[2];if(mo<1||mo>12)return 'Invalid month';if(yr<2026||(yr===2026&&mo<11))return 'Card has expired';return true};
+    rules.cvc=v=>/^\d{3,4}$/.test(v)||'3–4 digits';
+  }
+  form.querySelectorAll('.f input').forEach(i=>{i.removeAttribute('aria-invalid');i.parentNode.querySelector('.err').textContent=''});
+  for(const [k,fn] of Object.entries(rules)){
+    const r=fn(d[k]||'');const el=form.querySelector(`[name=${k}]`);
+    if(r!==true){ok=false;el.setAttribute('aria-invalid','true');el.parentNode.querySelector('.err').textContent=r;first=first||el}
+  }
+  if(first)first.focus();
+  return ok?d:null;
+}
+function placeOrder(form){
+  const d=validate(form);if(!d)return;
+  Object.assign(co.vals,d);
+  const btn=$('#placeBtn');btn.disabled=true;btn.innerHTML='<span class="spin"></span>Processing payment…';
+  modalKind='processing';
+  setTimeout(()=>{
+    const items=cartItems(),t=totals(co.ship);
+    const num='OX-'+(26000+Math.floor(Math.random()*9000));
+    items.forEach(({p,q})=>{p.stock=Math.max(0,p.stock-q)});
+    st.cart.clear();
+    modalKind='done';
+    const html=`<div class="done">
+      <div class="ok"><svg width="30" height="30" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+      <div class="tag">Order confirmed</div>
+      <h2>Thanks, ${esc(d.name.trim().split(' ')[0])} — it's yours.</h2>
+      <p style="color:var(--ink2);margin:0">Order <b style="color:var(--ink)">${num}</b> · confirmation sent to ${esc(d.email.trim())}</p>
+      <div class="steps"><span class="on">✓ Paid</span><span>Final bench check</span><span>${co.ship==='pickup'?'Ready for pickup':'Shipped'}</span></div>
+      <div class="receipt">
+        ${items.map(({p,q})=>`<div class="sline"><span>${q} × ${esc(p.name)} (${p.cond})</span><span>${fmt.format(p.price*q)}</span></div>`).join('')}
+        <div class="sline" style="border-top:1px dashed #bfb4a1;margin-top:6px;padding-top:8px"><span>${co.ship==='pickup'?'Pickup · Hooghuis 14, Rotterdam':'Courier to '+esc(d.city.trim())+', '+esc(d.country)}</span><span>${t.shipping?fmt.format(t.shipping):'Free'}</span></div>
+        <div class="sline"><span>Payment</span><span>${co.pay==='card'?'Card •••• '+d.card.replace(/\s/g,'').slice(-4):'Bank transfer (pending)'}</span></div>
+        <div class="sline" style="font-weight:800;font-size:13.5px"><span>Total</span><span>${fmt.format(t.total)}</span></div>
+      </div>
+      <p class="hint">${co.ship==='pickup'?'We\'ll email you when it\'s plugged in and ready on the bench (usually tomorrow).':'Estimated delivery: 2–4 working days. Tracking follows by email.'}</p>
+      <button class="btn acc" data-close style="padding:11px 20px">Continue shopping</button>
+    </div>`;
+    $('#modalBox').innerHTML=`<button class="x" data-close aria-label="Close">×</button>`+html;
+    $('#modal').setAttribute('aria-label','Order confirmation');
+    renderAll();
+    setTimeout(()=>$('#modalBox .done .btn').focus(),50);
+  },1100);
+}
+
+/* ---------- toast ---------- */
+function toast(html){
+  const t=document.createElement('div');t.className='toast';t.innerHTML=html;
+  $('#toasts').appendChild(t);
+  while($('#toasts').children.length>3)$('#toasts').firstChild.remove();
+  setTimeout(()=>{t.style.transition='opacity .3s';t.style.opacity='0';setTimeout(()=>t.remove(),300)},3200);
+}
+
+/* ---------- events ---------- */
+const sEl=$('#search');
+sEl.addEventListener('input',()=>{st.q=sEl.value.trim();$('#searchWrap').classList.toggle('has',!!sEl.value);renderFilters();renderGrid()});
+$('#searchClr').addEventListener('click',()=>{sEl.value='';st.q='';$('#searchWrap').classList.remove('has');renderFilters();renderGrid();sEl.focus()});
+$('#sort').addEventListener('change',e=>{st.sort=e.target.value;renderGrid()});
+$('#inStock').addEventListener('change',e=>{st.inStock=e.target.checked;renderFilters();renderGrid()});
+$('#cartBtn').addEventListener('click',openDrawer);
+$('#scrim').addEventListener('click',()=>{closeModal();closeDrawer()});
+function reset(){st.q='';st.cat='all';st.conds.clear();st.sort='featured';st.inStock=true;sEl.value='';$('#searchWrap').classList.remove('has');$('#sort').value='featured';$('#inStock').checked=true;renderFilters();renderGrid()}
+$('#resetBtn').addEventListener('click',reset);
+
+document.addEventListener('click',e=>{
+  const t=e.target.closest('button,[data-close]');if(!t)return;
+  const ds=t.dataset;
+  if(ds.cat){st.cat=ds.cat;renderFilters();renderGrid()}
+  else if(ds.cond){st.conds.has(ds.cond)?st.conds.delete(ds.cond):st.conds.add(ds.cond);renderFilters();renderGrid()}
+  else if(ds.qv)openQV(ds.qv);
+  else if(ds.add)add(ds.add);
+  else if('openCart' in ds){closeModal(true);openDrawer()}
+  else if(ds.inc)setQty(ds.inc,inCart(ds.inc)+1);
+  else if(ds.dec)setQty(ds.dec,inCart(ds.dec)-1);
+  else if(ds.rm)setQty(ds.rm,0);
+  else if(ds.undo){const p=byId(ds.undo);if(p&&p.stock>0&&!inCart(p.id)){st.cart.set(p.id,1);renderAll();toast(`Restored <b>${esc(p.name)}</b>`)}}
+  else if('checkout' in ds)openCheckout();
+  else if('back' in ds){closeModal(true);openDrawer()}
+  else if('reset' in ds)reset();
+  else if('close' in ds){if(t.closest('#drawer'))closeDrawer();else closeModal()}
+});
+document.addEventListener('change',e=>{
+  if(e.target.name==='ship'){co.ship=e.target.value;refreshCheckout()}
+  if(e.target.name==='pay'){co.pay=e.target.value;refreshCheckout()}
+});
+document.addEventListener('input',e=>{
+  const n=e.target.name;
+  if(n==='card'){const d=e.target.value.replace(/\D/g,'').slice(0,16);e.target.value=d.replace(/(.{4})/g,'$1 ').trim()}
+  if(n==='exp'){let d=e.target.value.replace(/\D/g,'').slice(0,4);if(d.length>2)d=d.slice(0,2)+'/'+d.slice(2);e.target.value=d}
+  if(n==='cvc')e.target.value=e.target.value.replace(/\D/g,'').slice(0,4);
+  if(e.target.closest('#coForm')&&n){co.vals[n]=e.target.value;e.target.removeAttribute('aria-invalid');const er=e.target.parentNode.querySelector('.err');if(er)er.textContent=''}
+});
+document.addEventListener('submit',e=>{if(e.target.id==='coForm'){e.preventDefault();placeOrder(e.target)}});
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'){if(modalKind)closeModal();else closeDrawer()}
+  if(e.key==='Tab'){
+    const root=modalKind?$('#modalBox'):($('#drawer').classList.contains('on')?$('#drawer'):null);
+    if(!root)return;
+    const f=[...root.querySelectorAll('button,input,select,a[href]')].filter(x=>!x.disabled&&x.offsetParent!==null);
+    if(!f.length)return;
+    if(e.shiftKey&&document.activeElement===f[0]){e.preventDefault();f[f.length-1].focus()}
+    else if(!e.shiftKey&&document.activeElement===f[f.length-1]){e.preventDefault();f[0].focus()}
+  }
+  if(e.key==='/'&&document.activeElement.tagName!=='INPUT'&&!modalKind){e.preventDefault();sEl.focus()}
+});
+
+renderAll();
+})();
+</script>
+</body>
+</html>

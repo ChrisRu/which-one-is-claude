@@ -1,0 +1,86 @@
+[
+  {
+    "id": "bike",
+    "name": "Bike-share operations",
+    "tier": "Open",
+    "task": "Find a station that is low on bikes and schedule a rebalancing trip.",
+    "brief": "An operations dashboard for Dockline, a fictional city bike-share. Show the morning state of at least eight named stations, including capacity, ready bikes, empty docks, and fleet alerts. Include headline operational metrics, a visual overview of station conditions, a filterable station list, and a station detail area. Herring Quay begins with 2 of 18 bikes and North Market with 17 of 20. Let the dispatcher schedule a rebalancing trip between stations, see it in the queue, and mark it complete so the counts update. Include a few believable operational alerts. The initial screen should feel like a product an on-duty dispatcher uses all morning."
+  },
+  {
+    "id": "fungi",
+    "name": "Woodland field quiz",
+    "tier": "Open",
+    "task": "Play a round, inspect the answer feedback, and see your results.",
+    "brief": "Create Understory, a field-guide quiz about recognizing fictional woodland fungi by visual features and habitat. Write six questions with four plausible choices each, simple original specimen illustrations or field-guide graphics, contextual clues, and short educational explanations. Add an optional hint, progress and score, a distinct answered state, a results view with missed questions, and a replay action. The question screen should include both the specimen and the actual playable question and controls. Treat this as a fictional nature quiz and avoid food or identification safety advice."
+  },
+  {
+    "id": "signal",
+    "name": "Signal routing puzzle",
+    "tier": "Open",
+    "task": "Rotate part of the signal grid, then try a hint, undo, or reset.",
+    "brief": "Build Relay Room, a small browser puzzle game. Players rotate tiles on a radio relay board to connect a source signal to a destination through elbows, straights, and junctions. Provide two different, actually solvable levels with increasingly complex layouts. The board should visually show which tiles are receiving the signal as the player rotates them. Include move count, undo, reset, an optional hint, a level selector, concise rules, and a clear completed state. Use both pointer and accessible button or keyboard input. Give the game enough supporting interface that it feels like a full game screen."
+  },
+  {
+    "id": "synth",
+    "name": "Secondhand synth shop",
+    "tier": "Open",
+    "task": "Filter the catalog, add a synth to the cart, and change its quantity or remove it.",
+    "brief": "Build the Shop page for Oscillator Exchange, a fictional secondhand synth shop. Open directly on the in-stock catalog, with at least eight distinctive fictional products spanning compact synths, drum machines, and rack gear. Include product visuals or illustrations, condition, prices, clear availability, search, category and condition filters, and a sort option. Offer a product quick view and a working cart with totals, add and remove actions, and a simulated checkout/order confirmation. Local sample inventory only. Use EUR and include the Arclight 06 at €420."
+  },
+  {
+    "id": "cinema",
+    "name": "Independent cinema booking",
+    "tier": "Light direction",
+    "task": "Choose a screening and reserve available seats.",
+    "brief": "Build the ticketing screen for Lantern Cinema, a two-screen neighborhood cinema. Offer at least three dates, six fictional films, several screenings, film details, and a clear selected-show state. Picking a time should open a seat map with a mix of available, taken, and accessible seats. Picking seats updates an itemized ticket total. Let visitors confirm a fictional booking and get a clear confirmation. Include two ticket types. Style hint: borrow the atmosphere of a neighborhood cinema that has its own printed programs."
+  },
+  {
+    "id": "garden",
+    "name": "Allotment bed planner",
+    "tier": "Light direction",
+    "task": "Plant something in a plot, inspect what is planted, and switch months.",
+    "brief": "Build a seasonal garden planner for a fictional community allotment called Fern Court. Show a plot plan with at least six named beds, existing plantings and empty spaces, a month selector and a palette of at least eight crops with growing windows. Users should be able to plant, move or clear a crop and see the plan and upcoming tasks update. Let users inspect a bed and view its crop notes and tasks. Preload the May garden with peas, radishes and kale. Style hint: a practical, warm garden notebook."
+  },
+  {
+    "id": "radio",
+    "name": "Community radio scheduler",
+    "tier": "Light direction",
+    "task": "Create a show, test the scheduling conflict feedback, or filter the programming.",
+    "brief": "Build the editor for a small community radio station named Channel 87. Show a weekly on-air schedule and a roster of at least eight seeded shows across several days, with titles, hosts, genres and times. Let a coordinator change the visible day, filter the schedule, inspect a show, add a new show and edit or remove an existing one. Make overlapping time slots visibly fail validation. Include a live-now or next-up indicator based on a fixed demo time. Style hint: take cues from local concert flyers and station noticeboards while retaining day-to-day usability."
+  },
+  {
+    "id": "power",
+    "name": "Island power simulator",
+    "tier": "Constrained",
+    "task": "Change weather or demand, then run extra hours and inspect the grid output.",
+    "brief": "Build a grid-dispatch simulator set on fictional Nacre Island. The player tries to keep the lights on for 24 simulated hours with wind, solar and a battery. Use seeded generation and demand patterns, a meaningful battery capacity, and a clear balance between supply, demand, and unmet demand. Offer a weather preset, a demand setting, a battery reserve slider, step and run controls, and reset. Show key metrics, a chart, and a readable hour-by-hour log. Required implementation stack: native Web Components using a registered custom element, vanilla JavaScript and CSS. Visual constraints: light background, navy and teal accents only, with a wide data visualization left and dispatch controls right at desktop size."
+  },
+  {
+    "id": "print",
+    "name": "Print order proofing",
+    "tier": "Constrained",
+    "task": "Change the print spec, see the quote recalculate, and approve a proof.",
+    "brief": "Build the job proofing and quote interface for a fictional print shop called Quarter Press. Seed three open projects with different specs. For a selected job, show a useful printed artwork preview with an optional trim or bleed overlay, a real-time quote and an editable spec including paper, quantity, format, and ink colors. Include status, job switching, front/back proof switching where applicable, and an approve action that visibly changes the job state. Required implementation stack: native Web Components using a registered custom element, vanilla JavaScript and CSS. Visual constraints: white canvas, near-black text with a single red accent, a top job selector, large proof on the left, and a compact settings panel on the right."
+  },
+  {
+    "id": "wildlife",
+    "name": "Wildlife camera review",
+    "tier": "Constrained",
+    "task": "Filter the capture queue, label a sighting, and see it counted as reviewed.",
+    "brief": "Build the capture review console for a fictional regional wildlife survey called Nighttrack. Seed at least ten camera captures across three fictional camera stations, with date, timestamp, confidence and a useful visual preview rendered locally. Reviewers should be able to filter by station or review status, page through captures, use zoom or show the full frame, assign a species or mark as empty, and view a summary of remaining reviews. Preserve in-session label changes when switching captures. Required implementation stack: native Web Components using a registered custom element, vanilla JavaScript and CSS. Visual constraints: dark charcoal with amber as the highlight. Use a contact strip or capture list on the left, a large capture in the center, and narrow review controls on the right on desktop."
+  },
+  {
+    "id": "caption",
+    "name": "Caption editing workstation",
+    "tier": "Hardest",
+    "task": "Scrub the playhead, edit a caption, and fix a timing overlap.",
+    "brief": "Build the caption editor for a fictional short documentary called After the Harbor. Make the editor itself the first screen. Required stack: a registered native Web Component, vanilla JS and CSS. Use a flat near-white surface (#f7f7f5), white panels, ink (#161616), gray hairline dividers (#d5d5d1), teal for selection (#146a64), and muted red (#a33028) only for errors. Use Arial for labels and monospace for timecodes. Square controls, no gradients, illustrations, rounded cards, shadows, or ornamental copy. At a 1000 × 760 viewport, use a compact top toolbar, then a horizontal waveform and caption timeline with seconds marked, then a two-column work area with a scrollable caption table taking 60% and the selected cue editor taking 40%. Use only these sections.\nUse a seeded, deterministic schematic waveform over 90 seconds and these exact six caption cues (in/out seconds and text): 2–7 \"The harbor used to wake before the town.\"; 10–15 \"By five, the first ferry was already gone.\"; 19–25 \"Nobody called this part of the coast quiet.\"; 31–36 \"The fog came down around the lighthouse.\"; 44–50 \"We kept the radio on all winter.\"; and 64–71 \"Tonight, the tide is turning again.\" Begin with the first cue selected. Make the timeline clickable to scrub; show a moving playhead during simulated playback and the current caption at the playhead. Selecting a cue opens editable start, end and text fields with a save action and character count. Show a visible error and block saving overlaps or an end before the start. Include add, split at playhead, merge with the next cue, undo, and an in-app preview of WebVTT export generated from the current data. Use no actual audio, loading screen, or onboarding screen."
+  },
+  {
+    "id": "shunt",
+    "name": "Freight yard puzzle",
+    "tier": "Hardest",
+    "task": "Move the yard engine, push wagons onto their matching bays, and try Undo or Reset.",
+    "brief": "Build a playable freight-yard pushing puzzle called Yard 6. Required stack: a registered native Web Component, vanilla JS and CSS. Match this visual specification closely: white canvas, #161616 ink, #ebebeb neutral cell fill, #c8c8c8 grid borders, #9a2941 for wagon A and its bay, #235887 for wagon B and its bay. Use Arial for controls and monospace for the board labels and move count. All corners square. No gradients, shadows, illustrations, or decorative branding. The toolbar contains only the title, level switcher, move counter, Undo and Reset. Under it show a 9-column by 7-row square-cell board on the left and a narrow panel on the right with the WASD/arrow help, square on-screen direction controls, and the objectives. Keep a concise status below the board. Label the engine P, wagons A/B and their matching goals A/B in the appropriate accent. Render walls in ink, and distinguish a bay under a correctly parked wagon without using a new color.\nUse exactly these two boards in row order. # is wall, . is floor, lowercase letters are goals, uppercase letters are wagons, P is the engine. First: \"#########|#...a...#|#.......#|#...A...#|#..#.#..#|#...P...#|#########\". Second: \"#########|#..a....#|#..#..b.#|#..A.B..#|#....#..#|#..P....#|#########\". Implement normal grid movement and pushing at most one wagon at a time. Walls and wagons block illegal moves, with a brief status when blocked. Count legal moves, provide undo/reset and level selection, keep controls usable by pointer or keyboard, and clearly show when every wagon is on its own bay. The first level offers a next-level action after completion. No timers or penalty for undoing."
+  }
+]

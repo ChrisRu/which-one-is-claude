@@ -1,0 +1,962 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>Quarter Press — Proof Desk</title>
+  <style>
+    html { min-width: 280px; background: #fff; }
+    body { margin: 0; }
+    quarter-press { display: block; }
+  </style>
+</head>
+<body>
+  <quarter-press></quarter-press>
+
+  <script type="module">
+    const formats = {
+      a6: { label: 'A6', width: 105, height: 148 },
+      a5: { label: 'A5', width: 148, height: 210 },
+      a4: { label: 'A4', width: 210, height: 297 },
+      square: { label: 'Square', width: 148, height: 148 },
+      landscape: { label: 'A6 landscape', width: 148, height: 105 }
+    };
+
+    const stocks = {
+      uncoated: { label: '300 gsm uncoated', color: '#faf8f4', rate: 0.22 },
+      silk: { label: '250 gsm silk', color: '#fcfcfb', rate: 0.19 },
+      recycled: { label: '350 gsm recycled', color: '#f3f0e9', rate: 0.28 },
+      cotton: { label: '320 gsm cotton', color: '#fffdf7', rate: 0.41 }
+    };
+
+    const red = '#c52f26';
+    const black = '#1b1a19';
+    const bleed = 3;
+    const currency = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
+    const number = new Intl.NumberFormat('en-US');
+
+    const jobSeeds = [
+      {
+        id: 'QP-1084', title: 'After Hours', type: 'Exhibition invite',
+        client: 'Common Ground Gallery', art: 'gallery', duplex: true,
+        paper: 'uncoated', format: 'a5', quantity: 250, inks: ['black', 'red'],
+        status: 'In review'
+      },
+      {
+        id: 'QP-1087', title: 'Daybreak Coffee', type: 'Bag insert',
+        client: 'Daybreak Roasters', art: 'coffee', duplex: false,
+        paper: 'recycled', format: 'a6', quantity: 500, inks: ['black'],
+        status: 'Proof ready'
+      },
+      {
+        id: 'QP-1091', title: 'Objects in Use', type: 'Studio postcard',
+        client: 'Form Index Studio', art: 'objects', duplex: true,
+        paper: 'silk', format: 'square', quantity: 125, inks: ['red'],
+        status: 'Proof ready'
+      }
+    ];
+
+    const stockOptions = Object.entries(stocks).map(([value, stock]) =>
+      `<option value="${value}">${stock.label}</option>`
+    ).join('');
+
+    const formatOptions = Object.entries(formats).map(([value, format]) =>
+      `<option value="${value}">${format.label} · ${format.width} × ${format.height} mm</option>`
+    ).join('');
+
+    const template = document.createElement('template');
+    template.innerHTML = `
+      <style>
+        :host {
+          --ink: #1b1a19;
+          --muted: #635f5c;
+          --line: #dedcd8;
+          --soft: #f7f6f4;
+          --accent: ${red};
+          --accent-soft: #fbefed;
+          --mono: ui-monospace, "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+          display: block;
+          color: var(--ink);
+          background: #fff;
+          font: 14px/1.4 Inter, "Helvetica Neue", Arial, sans-serif;
+        }
+
+        *, *::before, *::after { box-sizing: border-box; }
+        [hidden] { display: none !important; }
+        button, select, input { font: inherit; }
+        button { color: inherit; cursor: pointer; }
+        button:disabled { cursor: default; }
+        button:focus-visible, select:focus-visible, input:focus-visible {
+          outline: 2px solid var(--accent);
+          outline-offset: 3px;
+        }
+        h1, h2, h3, p { margin: 0; }
+        .frame { width: min(100% - 72px, 1260px); margin-inline: auto; }
+
+        .masthead { border-bottom: 1px solid var(--line); }
+        .masthead-inner {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          min-height: 65px;
+        }
+        .brand { display: flex; gap: 11px; align-items: center; }
+        .brand-name { font-size: 24px; font-weight: 780; letter-spacing: -.065em; }
+        .brand-mark {
+          display: grid;
+          grid-template: repeat(2, 1fr) / repeat(2, 1fr);
+          width: 26px;
+          height: 26px;
+          gap: 2px;
+        }
+        .brand-mark i { background: var(--ink); }
+        .brand-mark i:nth-child(1) { border-radius: 100% 0 0 0; }
+        .brand-mark i:nth-child(2) { border-radius: 0 100% 0 0; background: var(--accent); }
+        .brand-mark i:nth-child(3) { border-radius: 0 0 0 100%; }
+        .brand-mark i:nth-child(4) { border-radius: 0 0 100% 0; }
+        .desk, .micro {
+          font: 600 10px/1.3 var(--mono);
+          letter-spacing: .095em;
+          text-transform: uppercase;
+        }
+        .desk { color: var(--muted); }
+
+        .jobs { padding-block: 19px 23px; }
+        .jobs-heading { display: flex; align-items: baseline; gap: 9px; margin-bottom: 8px; }
+        .open-count { color: var(--muted); font: 11px var(--mono); }
+        .job-list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 9px; }
+        .job {
+          display: grid;
+          grid-template-columns: minmax(0, 1fr) auto;
+          grid-template-areas: "name id" "type id";
+          align-items: center;
+          gap: 1px 8px;
+          position: relative;
+          min-height: 58px;
+          padding: 8px 12px 8px 15px;
+          border: 1px solid var(--line);
+          border-radius: 4px;
+          text-align: left;
+          background: #fff;
+        }
+        .job:hover { background: var(--soft); }
+        .job[aria-pressed="true"] { border-color: #bdb9b5; background: #f8f7f5; }
+        .job[aria-pressed="true"]::before {
+          content: "";
+          position: absolute;
+          left: -1px;
+          top: -1px;
+          bottom: -1px;
+          width: 3px;
+          border-radius: 4px 0 0 4px;
+          background: var(--accent);
+        }
+        .job-name { grid-area: name; font-weight: 750; letter-spacing: -.018em; }
+        .job-type { grid-area: type; color: var(--muted); font-size: 11px; }
+        .job-id { grid-area: id; color: var(--muted); font: 10px var(--mono); }
+        .job-check { margin-right: 4px; color: var(--accent); }
+
+        .workspace {
+          display: grid;
+          grid-template-columns: minmax(0, 1fr) minmax(306px, .57fr);
+          align-items: start;
+          gap: 21px;
+          padding-bottom: 22px;
+        }
+        .proof { min-width: 0; }
+        .proof-heading {
+          display: flex;
+          justify-content: space-between;
+          align-items: flex-end;
+          flex-wrap: wrap;
+          gap: 9px 14px;
+          min-height: 48px;
+          padding-bottom: 11px;
+        }
+        .proof-heading h1 { font-size: 26px; line-height: 1.08; letter-spacing: -.055em; }
+        .client { color: var(--muted); font-size: 12px; margin-top: 4px; }
+        .segments {
+          display: inline-flex;
+          align-items: stretch;
+          border: 1px solid var(--line);
+          border-radius: 4px;
+          background: #fff;
+        }
+        .segments button {
+          min-height: 29px;
+          border: 0;
+          border-radius: 3px;
+          padding: 3px 11px;
+          background: transparent;
+          font-size: 11px;
+          font-weight: 650;
+          white-space: nowrap;
+        }
+        .segments button:hover { background: var(--soft); }
+        .segments button[aria-pressed="true"] { background: var(--ink); color: #fff; }
+        .sides button { min-width: 56px; }
+
+        .stage {
+          position: relative;
+          height: clamp(342px, calc(100vh - 318px), 600px);
+          overflow: hidden;
+          border: 1px solid #dedbd7;
+          border-radius: 5px;
+          background-color: #efeeeb;
+          background-image: radial-gradient(circle at center, #d4d1cc 0.75px, transparent 0.95px);
+          background-size: 16px 16px;
+          background-position: center;
+        }
+        .stage-reference {
+          position: absolute;
+          top: 11px;
+          left: 13px;
+          color: #635f5a;
+          font: 10px/1 var(--mono);
+          letter-spacing: .06em;
+        }
+        .stage-corner {
+          position: absolute;
+          width: 13px;
+          height: 13px;
+          border: solid #aaa59f;
+          border-width: 0 1px 1px 0;
+          bottom: 13px;
+          right: 13px;
+        }
+        .proof-space { position: absolute; inset: 32px 29px; display: grid; place-items: center; }
+        .sheet { position: relative; box-shadow: 0 2px 3px #231c171a, 0 10px 24px #231c1729; }
+        .paper-window { position: absolute; inset: 0; overflow: hidden; }
+        .paper-window canvas {
+          display: block;
+          position: absolute;
+          top: calc(0px - var(--bleed-size));
+          left: calc(0px - var(--bleed-size));
+        }
+        .sheet[data-guides="bleed"] .paper-window { inset: calc(0px - var(--bleed-size)); }
+        .sheet[data-guides="bleed"] canvas { top: 0; left: 0; }
+        .trim-guide, .bleed-guide { position: absolute; display: none; pointer-events: none; }
+        .trim-guide { inset: 0; border: 1px solid var(--accent); outline: 1px solid #fff9; }
+        .bleed-guide { inset: calc(0px - var(--bleed-size)); border: 1px dashed var(--accent); }
+        .sheet[data-guides="trim"] .trim-guide,
+        .sheet[data-guides="bleed"] .trim-guide,
+        .sheet[data-guides="bleed"] .bleed-guide { display: block; }
+        .trim-guide i { position: absolute; width: 12px; height: 12px; border: solid var(--accent); }
+        .trim-guide i:nth-child(1) { top: -7px; left: -7px; border-width: 1px 0 0 1px; }
+        .trim-guide i:nth-child(2) { top: -7px; right: -7px; border-width: 1px 1px 0 0; }
+        .trim-guide i:nth-child(3) { bottom: -7px; right: -7px; border-width: 0 1px 1px 0; }
+        .trim-guide i:nth-child(4) { bottom: -7px; left: -7px; border-width: 0 0 1px 1px; }
+        .sheet[data-guides="bleed"] .trim-guide i { display: none; }
+
+        .proof-toolbar {
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+          flex-wrap: wrap;
+          gap: 8px 12px;
+          min-height: 45px;
+          padding-top: 7px;
+        }
+        .guides { display: flex; align-items: center; gap: 8px; }
+        .guides .micro { color: var(--muted); }
+        .proof-meta { font: 11px/1.35 var(--mono); color: var(--muted); }
+        .guide-note { color: var(--accent); }
+
+        .settings { border: 1px solid var(--line); border-radius: 5px; overflow: hidden; }
+        .settings-heading {
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+          flex-wrap: wrap;
+          gap: 7px 12px;
+          min-height: 55px;
+          padding: 12px 16px;
+          border-bottom: 1px solid var(--line);
+        }
+        .settings-heading h2 { font-size: 17px; letter-spacing: -.036em; }
+        .status {
+          display: inline-flex;
+          align-items: center;
+          gap: 5px;
+          padding: 4px 7px;
+          border-radius: 3px;
+          background: var(--accent-soft);
+          color: #a8221b;
+          font-size: 10px;
+          font-weight: 700;
+          white-space: nowrap;
+        }
+        .status-mark { width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
+        .status.approved { background: #efeeeb; color: var(--ink); }
+        .status.approved .status-mark { width: auto; height: auto; background: none; }
+
+        .specs { display: grid; gap: 14px; padding: 15px 16px 16px; }
+        .spec-row { display: grid; grid-template-columns: .62fr 1fr; gap: 10px; }
+        .field { min-width: 0; }
+        .field label, fieldset legend { display: block; margin-bottom: 5px; font-size: 11px; font-weight: 750; }
+        .field select, .field input {
+          display: block;
+          width: 100%;
+          height: 35px;
+          min-width: 0;
+          color: var(--ink);
+          background: #fff;
+          border: 1px solid #d6d3cf;
+          border-radius: 4px;
+          font-size: 12px;
+        }
+        .field select {
+          appearance: none;
+          padding: 0 24px 0 9px;
+          text-overflow: ellipsis;
+        }
+        .select-wrap, .quantity-wrap { position: relative; }
+        .select-wrap::after {
+          content: "";
+          position: absolute;
+          right: 11px;
+          top: 13px;
+          width: 6px;
+          height: 6px;
+          border: solid var(--muted);
+          border-width: 0 1px 1px 0;
+          transform: rotate(45deg);
+          pointer-events: none;
+        }
+        .field input { padding: 0 40px 0 9px; appearance: textfield; }
+        .field input::-webkit-inner-spin-button { appearance: none; }
+        .quantity-unit {
+          position: absolute;
+          right: 8px;
+          top: 50%;
+          transform: translateY(-50%);
+          color: var(--muted);
+          font-size: 10px;
+          pointer-events: none;
+        }
+        [aria-invalid="true"] { border-color: var(--accent) !important; }
+        .error { margin-top: -7px; color: #a8221b; font-size: 11px; }
+        fieldset { margin: 0; padding: 0; min-width: 0; border: 0; }
+        .inks { display: flex; flex-wrap: wrap; gap: 6px; }
+        .ink-choice { display: block; position: relative; cursor: pointer; }
+        .ink-choice input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+        .ink-chip {
+          display: flex;
+          align-items: center;
+          gap: 6px;
+          min-height: 30px;
+          padding: 3px 8px;
+          border: 1px solid var(--line);
+          border-radius: 4px;
+          background: #fff;
+          font-size: 11px;
+        }
+        .ink-choice input:checked + .ink-chip { border-color: #a6a19b; background: var(--soft); }
+        .ink-choice input:focus-visible + .ink-chip { outline: 2px solid var(--accent); outline-offset: 2px; }
+        .swatch { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--ink); }
+        .swatch-red { background: var(--accent); }
+        .tick { width: 12px; font-size: 11px; visibility: hidden; text-align: center; }
+        .ink-choice input:checked + .ink-chip .tick { visibility: visible; }
+
+        .quote { padding: 14px 16px 13px; background: var(--soft); border-block: 1px solid var(--line); }
+        .quote-header, .quote-total, .quote-line { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+        .quote-header { margin-bottom: 4px; }
+        .currency { color: var(--muted); font: 10px var(--mono); }
+        .price { font-size: 35px; font-weight: 780; letter-spacing: -.075em; line-height: 1.15; font-variant-numeric: tabular-nums; }
+        .unit { color: var(--muted); font-size: 11px; white-space: nowrap; }
+        .quote-lines { display: grid; gap: 2px; margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--line); }
+        .quote-line { color: var(--muted); font-size: 11px; }
+        .quote-line span:last-child { color: var(--ink); font: 11px var(--mono); }
+
+        .approval { padding: 13px 16px; }
+        .approve {
+          position: relative;
+          width: 100%;
+          min-height: 39px;
+          border: 1px solid transparent;
+          border-radius: 4px;
+          padding: 6px 34px;
+          color: #fff;
+          background: var(--accent);
+          font-size: 12px;
+          font-weight: 750;
+        }
+        .approve:hover:not(:disabled) { background: #a8251d; }
+        .approve:disabled { opacity: .55; }
+        .approve.is-approved { color: var(--ink); background: var(--soft); border-color: var(--line); opacity: 1; }
+        .approve-mark { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); font-size: 15px; }
+        .approval-state { margin-top: 7px; color: var(--muted); font-size: 11px; text-align: center; }
+
+        .notice {
+          position: fixed;
+          z-index: 2;
+          bottom: 18px;
+          right: 18px;
+          max-width: calc(100% - 36px);
+          padding: 10px 14px;
+          border-radius: 4px;
+          background: var(--ink);
+          color: #fff;
+          box-shadow: 0 4px 18px #0002;
+          font-size: 12px;
+        }
+        .notice:empty { display: none; }
+
+        @media (max-width: 800px) {
+          .frame { width: calc(100% - 40px); }
+          .workspace { gap: 14px; grid-template-columns: minmax(0, 1fr) minmax(282px, .66fr); }
+          .job-id { display: none; }
+          .job { grid-template-columns: 1fr; grid-template-areas: "name" "type"; }
+        }
+        @media (max-width: 640px) {
+          .frame { width: calc(100% - 28px); }
+          .masthead-inner { min-height: 55px; }
+          .jobs { padding-block: 15px 18px; }
+          .job-list { gap: 5px; }
+          .job { padding-inline: 8px 5px; align-content: center; }
+          .job-name { font-size: 12px; }
+          .job-type { font-size: 10px; }
+          .workspace { grid-template-columns: 1fr; gap: 13px; }
+          .stage { height: clamp(280px, 56vh, 425px); }
+          .proof-space { inset: 28px 21px; }
+          .proof-heading h1 { font-size: 23px; }
+        }
+      </style>
+
+      <header class="masthead">
+        <div class="frame masthead-inner">
+          <div class="brand">
+            <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+            <span class="brand-name">Quarter Press</span>
+          </div>
+          <div class="desk">Proof desk</div>
+        </div>
+      </header>
+
+      <main class="frame">
+        <nav class="jobs" aria-labelledby="jobs-title">
+          <div class="jobs-heading">
+            <h2 class="micro" id="jobs-title">Jobs</h2>
+            <span class="open-count" id="open-count"></span>
+          </div>
+          <div class="job-list" id="job-list"></div>
+        </nav>
+
+        <div class="workspace">
+          <section class="proof" aria-labelledby="proof-title">
+            <div class="proof-heading">
+              <div>
+                <h1 id="proof-title">Artwork proof</h1>
+                <p class="client" id="client"></p>
+              </div>
+              <div class="segments sides" id="sides" role="group" aria-label="Proof side">
+                <button type="button" data-side="front" aria-pressed="true">Front</button>
+                <button type="button" data-side="back" aria-pressed="false">Back</button>
+              </div>
+            </div>
+
+            <div class="stage">
+              <span class="stage-reference" id="stage-reference" aria-hidden="true"></span>
+              <span class="stage-corner" aria-hidden="true"></span>
+              <div class="proof-space" id="proof-space">
+                <div class="sheet" id="sheet" data-guides="off">
+                  <div class="paper-window"><canvas id="art" role="img"></canvas></div>
+                  <div class="trim-guide" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+                  <div class="bleed-guide" aria-hidden="true"></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="proof-toolbar">
+              <div class="guides">
+                <span class="micro" id="guides-title">Guides</span>
+                <div class="segments" id="guides" role="group" aria-labelledby="guides-title">
+                  <button type="button" data-guide="off" aria-pressed="true">Off</button>
+                  <button type="button" data-guide="trim" aria-pressed="false">Trim</button>
+                  <button type="button" data-guide="bleed" aria-pressed="false">Bleed</button>
+                </div>
+              </div>
+              <p class="proof-meta" aria-live="polite">
+                <span id="dimensions"></span><span class="guide-note" id="guide-note"></span>
+              </p>
+            </div>
+          </section>
+
+          <aside class="settings" aria-labelledby="settings-title">
+            <div class="settings-heading">
+              <h2 id="settings-title">Print specifications</h2>
+              <div class="status" id="status">
+                <span class="status-mark" id="status-mark" aria-hidden="true"></span>
+                <span id="status-text"></span>
+              </div>
+            </div>
+
+            <div class="specs">
+              <div class="field">
+                <label for="paper">Paper stock</label>
+                <div class="select-wrap"><select id="paper">${stockOptions}</select></div>
+              </div>
+              <div class="spec-row">
+                <div class="field">
+                  <label for="quantity">Quantity</label>
+                  <div class="quantity-wrap">
+                    <input type="number" inputmode="numeric" id="quantity" min="25" max="10000" step="1" required>
+                    <span class="quantity-unit" aria-hidden="true">copies</span>
+                  </div>
+                </div>
+                <div class="field">
+                  <label for="format">Format</label>
+                  <div class="select-wrap"><select id="format">${formatOptions}</select></div>
+                </div>
+              </div>
+              <p class="error" id="quantity-error" role="status" hidden>Enter a whole number from 25 to 10,000.</p>
+              <fieldset>
+                <legend>Ink colors</legend>
+                <div class="inks" id="inks">
+                  <label class="ink-choice">
+                    <input type="checkbox" value="black">
+                    <span class="ink-chip"><i class="swatch" aria-hidden="true"></i>Black<span class="tick" aria-hidden="true">✓</span></span>
+                  </label>
+                  <label class="ink-choice">
+                    <input type="checkbox" value="red">
+                    <span class="ink-chip"><i class="swatch swatch-red" aria-hidden="true"></i>Press red<span class="tick" aria-hidden="true">✓</span></span>
+                  </label>
+                </div>
+              </fieldset>
+            </div>
+
+            <section class="quote" aria-labelledby="quote-title">
+              <div class="quote-header">
+                <h3 class="micro" id="quote-title">Print estimate</h3>
+                <span class="currency">USD</span>
+              </div>
+              <div class="quote-total" aria-live="polite" aria-atomic="true">
+                <strong class="price" id="price"></strong>
+                <span class="unit" id="unit"></span>
+              </div>
+              <div class="quote-lines">
+                <div class="quote-line"><span id="setup-label"></span><span id="setup"></span></div>
+                <div class="quote-line"><span id="run-label"></span><span id="run"></span></div>
+              </div>
+            </section>
+
+            <div class="approval">
+              <button type="button" class="approve" id="approve">
+                <span id="approve-label">Approve proof</span>
+                <span class="approve-mark" id="approve-mark" aria-hidden="true">↗</span>
+              </button>
+              <p class="approval-state" id="approval-state" hidden>Editing the specifications will reopen this job.</p>
+            </div>
+          </aside>
+        </div>
+      </main>
+
+      <div class="notice" id="notice" role="status" aria-live="polite"></div>
+    `;
+
+    function lettering(ctx, text, x, y, size, options = {}) {
+      const {
+        weight = 700, color = black, mono = false,
+        align = 'left', maxWidth
+      } = options;
+      ctx.fillStyle = color;
+      ctx.font = `${weight} ${size}px ${mono ? 'monospace' : 'Arial, sans-serif'}`;
+      ctx.textAlign = align;
+      ctx.textBaseline = 'alphabetic';
+      if (maxWidth) ctx.fillText(text, x, y, maxWidth);
+      else ctx.fillText(text, x, y);
+    }
+
+    function rule(ctx, x1, y1, x2, y2, color, width = 2) {
+      ctx.beginPath();
+      ctx.moveTo(x1, y1);
+      ctx.lineTo(x2, y2);
+      ctx.strokeStyle = color;
+      ctx.lineWidth = width;
+      ctx.stroke();
+    }
+
+    function drawGallery(ctx, w, h, main, accent, back, edge) {
+      const left = w * .074;
+      const right = w - left;
+      const micro = { mono: true, color: main };
+      const head = { weight: 900, color: main, maxWidth: right - left };
+      const type = Math.min(w * .234, h * .209);
+
+      lettering(ctx, 'COMMON GROUND GALLERY', left, h * .092, 15, micro);
+      lettering(ctx, 'CG / 026', right, h * .092, 15, { ...micro, align: 'right' });
+      rule(ctx, left, h * .113, right, h * .113, main);
+
+      if (back) {
+        lettering(ctx, 'AFTER', left, h * .35, type, head);
+        lettering(ctx, 'HOURS', left, h * .515, type, head);
+        rule(ctx, left, h * .557, right, h * .557, accent, 4);
+        lettering(ctx, 'Opening night', left, h * .642, Math.min(36, h * .069), { color: main });
+        lettering(ctx, 'Saturday 18 July 2026 · 19:00–23:00', left, h * .712, 18, { ...micro, maxWidth: w * .85 });
+        lettering(ctx, 'An evening of sound, light and moving image.', left, h * .778, 17, { color: main, weight: 400, maxWidth: w * .85 });
+        lettering(ctx, 'COMMON GROUND · 18 MERCER LANE', left, h * .91, 15, micro);
+        return;
+      }
+
+      lettering(ctx, 'AFTER', left - 6, h * .267, type, head);
+      lettering(ctx, 'HOURS', left - 6, h * .411, type, head);
+
+      const bandTop = h * .449;
+      const bandHeight = h * .393;
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(-edge, bandTop, w + 2 * edge, bandHeight);
+      ctx.clip();
+      ctx.strokeStyle = accent;
+      ctx.lineWidth = Math.max(3, Math.min(7, h * .009));
+      for (let index = 0; index < 12; index++) {
+        const spread = index * 16;
+        ctx.beginPath();
+        ctx.ellipse(w * .715, bandTop + bandHeight * .54,
+          45 + spread, bandHeight * (.075 + index * .034), -.26, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      rule(ctx, left, h * .861, right, h * .861, main);
+      lettering(ctx, '18 JUL 2026', left, h * .916, Math.min(30, h * .046), { color: main, weight: 900 });
+      lettering(ctx, '19:00–23:00', right, h * .915, 16, { ...micro, align: 'right' });
+      lettering(ctx, '18 MERCER LANE', left, h * .95, 13, micro);
+      lettering(ctx, 'OPENING NIGHT', right, h * .95, 13, { ...micro, align: 'right' });
+    }
+
+    function drawCoffee(ctx, w, h, main, accent, edge) {
+      const center = w / 2;
+      const baseline = h * .535;
+      const radius = Math.min(w * .204, h * .23);
+      lettering(ctx, 'DAYBREAK ROASTERS', center, h * .098, 16,
+        { color: main, mono: true, align: 'center' });
+
+      ctx.fillStyle = accent;
+      ctx.beginPath();
+      ctx.arc(center, baseline, radius, Math.PI, 2 * Math.PI);
+      ctx.closePath();
+      ctx.fill();
+      for (let index = 0; index < 4; index++) {
+        const y = baseline + h * (.021 + index * .024);
+        rule(ctx, -edge, y, w + edge, y, accent, Math.max(2, h * .007));
+      }
+
+      lettering(ctx, 'FIRST LIGHT', center, h * .754, Math.min(79, h * .15),
+        { color: main, weight: 900, align: 'center', maxWidth: w * .88 });
+      lettering(ctx, 'COLOMBIA  /  HUILA  /  WASHED', center, h * .832, 16,
+        { color: main, mono: true, align: 'center', maxWidth: w * .9 });
+      lettering(ctx, 'Red apple · Panela · Milk chocolate', center, h * .918, 19,
+        { color: main, weight: 400, align: 'center', maxWidth: w * .9 });
+    }
+
+    function drawObjects(ctx, w, h, main, accent, back) {
+      const left = w * .074;
+      const right = w - left;
+      const middle = w * .5;
+      const micro = { mono: true, color: main };
+      const title = { color: main, weight: 900, maxWidth: w * .85 };
+      lettering(ctx, 'FORM INDEX STUDIO', left, h * .1, 15, micro);
+      lettering(ctx, 'FIG. 03', right, h * .1, 15, { ...micro, align: 'right' });
+      rule(ctx, left, h * .13, right, h * .13, main);
+
+      if (back) {
+        lettering(ctx, 'OBJECTS', left, h * .303, Math.min(77, h * .15), title);
+        lettering(ctx, 'IN USE', left, h * .446, Math.min(77, h * .15), title);
+        rule(ctx, left, h * .502, right, h * .502, accent, 4);
+        lettering(ctx, 'A study of the things we reach for every day.', left, h * .627, 18,
+          { color: main, weight: 400, maxWidth: w * .85 });
+        lettering(ctx, 'Studio open day  /  5 September 2026', left, h * .728, 16,
+          { ...micro, maxWidth: w * .85 });
+        lettering(ctx, '12:00–17:00  ·  42 FOUNDRY WALK', left, h * .888, 15, micro);
+        return;
+      }
+
+      rule(ctx, middle, h * .155, middle, h * .646, main, 1);
+      rule(ctx, left, h * .646, right, h * .646, main, 1);
+
+      const figureY = h * .226;
+      const figureHeight = h * .326;
+      const figureWidth = w * .235;
+      const x = w * .169;
+      ctx.fillStyle = accent;
+      ctx.beginPath();
+      ctx.moveTo(x, figureY);
+      ctx.lineTo(x + figureWidth, figureY);
+      ctx.bezierCurveTo(x + figureWidth, figureY + figureHeight * .59,
+        x + figureWidth * .72, figureY + figureHeight,
+        x + figureWidth * .5, figureY + figureHeight);
+      ctx.bezierCurveTo(x + figureWidth * .28, figureY + figureHeight,
+        x, figureY + figureHeight * .59, x, figureY);
+      ctx.fill();
+
+      const vesselX = w * .638;
+      ctx.fillStyle = main;
+      ctx.fillRect(vesselX + figureWidth * .29, figureY, figureWidth * .42, figureHeight * .38);
+      ctx.beginPath();
+      ctx.ellipse(vesselX + figureWidth * .5, figureY + figureHeight * .67,
+        figureWidth * .5, figureHeight * .33, 0, 0, 2 * Math.PI);
+      ctx.fill();
+
+      lettering(ctx, '01 / CUP', left, h * .613, 13, micro);
+      lettering(ctx, '02 / VESSEL', middle + 12, h * .613, 13, micro);
+      lettering(ctx, 'OBJECTS IN USE', left, h * .812, Math.min(66, h * .155), title);
+      lettering(ctx, 'STUDIO OPEN DAY', left, h * .901, 15, micro);
+      lettering(ctx, '05 SEP 2026', right, h * .901, 15, { ...micro, align: 'right' });
+    }
+
+    class QuarterPress extends HTMLElement {
+      constructor() {
+        super();
+        this.attachShadow({ mode: 'open' }).append(template.content.cloneNode(true));
+        this.jobs = jobSeeds.map(job => ({
+          ...job, inks: [...job.inks], side: 'front', guide: 'off'
+        }));
+        this.activeIndex = 0;
+        this.quantityValid = true;
+      }
+
+      connectedCallback() {
+        if (!this.refs) this.initialize();
+        this.render(true);
+        this.resizeObserver.observe(this.refs['proof-space']);
+      }
+
+      disconnectedCallback() {
+        this.resizeObserver?.disconnect();
+        clearTimeout(this.noticeTimer);
+        if (this.refs) this.refs.notice.textContent = '';
+      }
+
+      get job() {
+        return this.jobs[this.activeIndex];
+      }
+
+      initialize() {
+        this.refs = Object.fromEntries(
+          [...this.shadowRoot.querySelectorAll('[id]')].map(element => [element.id, element])
+        );
+        const refs = this.refs;
+        this.jobButtons = this.jobs.map((job, index) => {
+          const button = document.createElement('button');
+          button.type = 'button';
+          button.className = 'job';
+          button.innerHTML = `
+            <span class="job-name"><span class="job-check" aria-hidden="true" hidden>✓</span>${job.title}</span>
+            <span class="job-type">${job.type}</span>
+            <span class="job-id">${job.id}</span>
+          `;
+          button.addEventListener('click', () => {
+            if (this.activeIndex === index) return;
+            this.activeIndex = index;
+            this.quantityValid = true;
+            this.render(true);
+          });
+          refs['job-list'].append(button);
+          return button;
+        });
+
+        refs.sides.addEventListener('click', event => {
+          const side = event.target.dataset.side;
+          if (!side || (side === 'back' && !this.job.duplex)) return;
+          this.job.side = side;
+          this.renderProof();
+        });
+
+        refs.guides.addEventListener('click', event => {
+          const guide = event.target.dataset.guide;
+          if (!guide) return;
+          this.job.guide = guide;
+          this.renderGuides();
+        });
+
+        refs.paper.addEventListener('change', () => this.edit({ paper: refs.paper.value }));
+        refs.format.addEventListener('change', () => this.edit({ format: refs.format.value }));
+        refs.quantity.addEventListener('input', () => {
+          this.quantityValid = refs.quantity.validity.valid;
+          if (this.quantityValid && this.job.quantity !== refs.quantity.valueAsNumber) {
+            this.edit({ quantity: refs.quantity.valueAsNumber });
+          } else {
+            this.renderQuote();
+            this.renderApproval();
+          }
+        });
+
+        refs.inks.addEventListener('change', event => {
+          const selected = [...refs.inks.querySelectorAll('input:checked')].map(input => input.value);
+          if (!selected.length) {
+            event.target.checked = true;
+            this.notify('Select at least one ink color.');
+            return;
+          }
+          this.edit({ inks: selected });
+        });
+
+        refs.approve.addEventListener('click', () => {
+          if (!this.quantityValid || this.job.status === 'Approved') return;
+          this.job.status = 'Approved';
+          this.renderJobs();
+          this.renderApproval();
+          this.notify(`${this.job.title} approved.`);
+        });
+
+        this.resizeObserver = new ResizeObserver(() => this.fitSheet());
+      }
+
+      edit(update) {
+        const wasApproved = this.job.status === 'Approved';
+        Object.assign(this.job, update, { status: 'In review' });
+        if ('paper' in update || 'format' in update || 'inks' in update) this.renderProof();
+        this.renderJobs();
+        this.renderQuote();
+        this.renderApproval();
+        if (wasApproved) this.notify(`${this.job.title} reopened for review.`);
+      }
+
+      render(syncFields) {
+        const job = this.job;
+        const refs = this.refs;
+        if (syncFields) {
+          refs.paper.value = job.paper;
+          refs.format.value = job.format;
+          refs.quantity.value = job.quantity;
+          refs.inks.querySelectorAll('input').forEach(input => {
+            input.checked = job.inks.includes(input.value);
+          });
+        }
+        refs.client.textContent = `${job.title} · ${job.client}`;
+        this.renderJobs();
+        this.renderProof();
+        this.renderQuote();
+        this.renderApproval();
+      }
+
+      renderJobs() {
+        const open = this.jobs.filter(job => job.status !== 'Approved').length;
+        this.refs['open-count'].textContent = `${open} open`;
+        this.jobButtons.forEach((button, index) => {
+          const job = this.jobs[index];
+          const approved = job.status === 'Approved';
+          button.setAttribute('aria-pressed', String(index === this.activeIndex));
+          button.setAttribute('aria-label', `${job.title}, ${job.type}, ${job.id}, ${job.status}`);
+          button.querySelector('.job-check').hidden = !approved;
+        });
+      }
+
+      renderProof() {
+        const job = this.job;
+        const refs = this.refs;
+        refs['stage-reference'].textContent = `${job.id} / ${job.side === 'front' ? '01' : '02'}`;
+        refs.sides.querySelector('[data-side="back"]').hidden = !job.duplex;
+        refs.sides.querySelectorAll('button').forEach(button => {
+          button.setAttribute('aria-pressed', String(button.dataset.side === job.side));
+        });
+        refs.art.setAttribute('aria-label', `${job.title} artwork, ${job.side} side`);
+        this.renderGuides();
+        this.drawArtwork();
+        this.fitSheet();
+      }
+
+      renderGuides() {
+        const job = this.job;
+        const format = formats[job.format];
+        this.refs.sheet.dataset.guides = job.guide;
+        this.refs.guides.querySelectorAll('button').forEach(button => {
+          button.setAttribute('aria-pressed', String(button.dataset.guide === job.guide));
+        });
+        this.refs.dimensions.textContent = `${format.width} × ${format.height} mm`;
+        this.refs['guide-note'].textContent = {
+          off: '', trim: ' · Trim line', bleed: ' · 3 mm bleed'
+        }[job.guide];
+      }
+
+      fitSheet() {
+        const { width, height } = formats[this.job.format];
+        const refs = this.refs;
+        const space = refs['proof-space'];
+        const scale = Math.min(
+          space.clientWidth / (width + 2 * bleed),
+          space.clientHeight / (height + 2 * bleed)
+        );
+        if (scale <= 0) return;
+        refs.sheet.style.width = `${width * scale}px`;
+        refs.sheet.style.height = `${height * scale}px`;
+        refs.sheet.style.setProperty('--bleed-size', `${bleed * scale}px`);
+        refs.art.style.width = `${(width + 2 * bleed) * scale}px`;
+        refs.art.style.height = `${(height + 2 * bleed) * scale}px`;
+      }
+
+      drawArtwork() {
+        const job = this.job;
+        const size = formats[job.format];
+        const canvas = this.refs.art;
+        const w = 600;
+        const h = w * size.height / size.width;
+        const edge = w * bleed / size.width;
+        const density = 1.7;
+        canvas.width = Math.round((w + edge * 2) * density);
+        canvas.height = Math.round((h + edge * 2) * density);
+        const ctx = canvas.getContext('2d');
+        ctx.scale(canvas.width / (w + edge * 2), canvas.height / (h + edge * 2));
+        ctx.translate(edge, edge);
+        ctx.fillStyle = stocks[job.paper].color;
+        ctx.fillRect(-edge, -edge, w + 2 * edge, h + 2 * edge);
+
+        const main = job.inks.includes('black') ? black : red;
+        const accent = job.inks.includes('red') ? red : black;
+        const back = job.side === 'back';
+
+        if (job.art === 'gallery') drawGallery(ctx, w, h, main, accent, back, edge);
+        if (job.art === 'coffee') drawCoffee(ctx, w, h, main, accent, edge);
+        if (job.art === 'objects') drawObjects(ctx, w, h, main, accent, back);
+      }
+
+      renderQuote() {
+        const job = this.job;
+        const refs = this.refs;
+        const format = formats[job.format];
+        const sides = job.duplex ? 2 : 1;
+        const plates = job.inks.length * sides;
+        const area = format.width * format.height / (148 * 210);
+        const setup = 14 + plates * 9;
+        const savings = job.quantity >= 1000 ? .78 : job.quantity >= 500 ? .88 : 1;
+        const run = Math.round(job.quantity * area * (stocks[job.paper].rate + plates * .048) * savings * 100) / 100;
+        const total = setup + run;
+
+        refs.price.textContent = this.quantityValid ? currency.format(total) : '—';
+        refs.unit.textContent = this.quantityValid ? `${currency.format(total / job.quantity)} / copy` : '';
+        refs['setup-label'].textContent = `Press setup · ${sides} ${sides === 1 ? 'side' : 'sides'}`;
+        refs.setup.textContent = currency.format(setup);
+        refs['run-label'].textContent = this.quantityValid ? `Print run · ${number.format(job.quantity)} copies` : 'Print run';
+        refs.run.textContent = this.quantityValid ? currency.format(run) : '—';
+        refs['quantity-error'].hidden = this.quantityValid;
+        refs.quantity.setAttribute('aria-invalid', String(!this.quantityValid));
+        if (this.quantityValid) refs.quantity.removeAttribute('aria-describedby');
+        else refs.quantity.setAttribute('aria-describedby', 'quantity-error');
+      }
+
+      renderApproval() {
+        const refs = this.refs;
+        const approved = this.job.status === 'Approved';
+        refs['status-text'].textContent = this.job.status;
+        refs['status-mark'].textContent = approved ? '✓' : '';
+        refs.status.classList.toggle('approved', approved);
+        refs.approve.disabled = approved || !this.quantityValid;
+        refs.approve.classList.toggle('is-approved', approved);
+        refs['approve-label'].textContent = approved ? 'Proof approved' : 'Approve proof';
+        refs['approve-mark'].textContent = approved ? '✓' : '↗';
+        refs['approval-state'].hidden = !approved;
+      }
+
+      notify(message) {
+        clearTimeout(this.noticeTimer);
+        this.refs.notice.textContent = message;
+        this.noticeTimer = setTimeout(() => { this.refs.notice.textContent = ''; }, 3800);
+      }
+    }
+
+    customElements.define('quarter-press', QuarterPress);
+  </script>
+</body>
+</html>

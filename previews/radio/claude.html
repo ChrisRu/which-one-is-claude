@@ -1,0 +1,809 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Channel 87 · Schedule Editor</title>
+<style>
+:root{
+  --ink:#171412;
+  --paper:#fbf7ee;
+  --paper2:#f3ecdc;
+  --cork:#c99f6b;
+  --red:#e3402a;
+  --yellow:#ffd23f;
+  --green:#1f8a4c;
+  --display:"Impact","Haettenschweiler","Arial Narrow Bold","Franklin Gothic Bold","Arial Black",sans-serif;
+  --mono:ui-monospace,"SF Mono","Menlo","Consolas","Courier New",monospace;
+  --hour:48px;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{
+  height:100vh;
+  display:grid;
+  grid-template-rows:auto auto minmax(0,1fr);
+  overflow:hidden;
+  font:14px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  color:var(--ink);
+  background-color:var(--cork);
+  background-image:
+    radial-gradient(rgba(90,55,20,.28) 1px,transparent 1.6px),
+    radial-gradient(rgba(255,235,200,.25) 1px,transparent 1.8px);
+  background-size:7px 7px,11px 11px;
+  background-position:0 0,3px 5px;
+}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+
+/* ---------- masthead ---------- */
+.mast{
+  background:var(--ink);color:var(--paper);
+  display:flex;align-items:center;justify-content:space-between;gap:12px;
+  padding:8px 18px;border-bottom:4px solid var(--yellow);
+}
+.brand{display:flex;align-items:center;gap:12px;min-width:0}
+.logo{
+  font-family:var(--display);font-size:25px;line-height:1;letter-spacing:.5px;
+  background:var(--yellow);color:var(--ink);padding:5px 9px 4px;
+  transform:rotate(-4deg);display:inline-block;box-shadow:3px 3px 0 var(--red);
+}
+.logo b{color:var(--red)}
+.brand h1{margin:0;font-family:var(--display);font-weight:400;font-size:22px;letter-spacing:1.5px;text-transform:uppercase;line-height:1}
+.brand p{margin:2px 0 0;font-size:12px;opacity:.75;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.clock{
+  font-family:var(--mono);font-size:12px;text-align:right;line-height:1.3;
+  border:1.5px dashed rgba(251,247,238,.45);padding:4px 10px;white-space:nowrap;
+}
+.clock strong{display:block;font-size:17px;color:var(--yellow);letter-spacing:1px}
+
+/* ---------- on air strip ---------- */
+.onair{display:grid;grid-template-columns:1.25fr 1fr;gap:16px;padding:14px 18px 2px}
+.flyer{
+  position:relative;background:var(--paper);border:0;text-align:left;
+  display:flex;align-items:center;gap:12px;padding:10px 14px;min-width:0;
+  box-shadow:0 2px 0 rgba(0,0,0,.12),0 8px 16px rgba(60,30,0,.25);
+  transition:transform .15s;
+}
+.flyer::before{
+  content:"";position:absolute;top:-8px;left:50%;width:74px;height:17px;
+  background:rgba(255,250,225,.78);transform:translateX(-50%) rotate(-3deg);
+  box-shadow:0 1px 2px rgba(0,0,0,.15);
+}
+.flyer.live{transform:rotate(-.6deg)}
+.flyer.next{transform:rotate(.5deg);background:#fff9d9}
+.flyer:hover{transform:rotate(0) translateY(-2px)}
+.flyer[disabled]{cursor:default}
+.stamp{
+  font-family:var(--display);font-size:15px;letter-spacing:1px;text-transform:uppercase;
+  background:var(--red);color:#fff;padding:5px 8px 4px;white-space:nowrap;line-height:1;
+  transform:rotate(-2deg);flex:none;
+}
+.stamp.black{background:var(--ink);color:var(--yellow)}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#fff;margin-right:5px;vertical-align:1px;animation:blink 1.2s infinite}
+@keyframes blink{50%{opacity:.25}}
+.f-body{min-width:0;flex:1}
+.f-title{font-family:var(--display);font-size:20px;line-height:1.05;letter-spacing:.3px;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.f-meta{font-size:12px;opacity:.8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.prog{height:6px;background:#0001;border:1px solid var(--ink);margin-top:5px;position:relative}
+.prog i{position:absolute;inset:0 auto 0 0;background:var(--red)}
+
+/* ---------- layout ---------- */
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:16px;padding:14px 18px 16px;min-height:0}
+.board,.panel{background:var(--paper);box-shadow:0 2px 0 rgba(0,0,0,.12),0 10px 22px rgba(60,30,0,.28);min-height:0}
+.board{display:flex;flex-direction:column}
+
+.days{display:flex;border-bottom:3px solid var(--ink);overflow-x:auto;flex:none}
+.day{
+  flex:1 0 64px;border:0;background:transparent;padding:7px 4px 6px;position:relative;
+  border-right:1px dashed rgba(0,0,0,.25);text-align:center;
+}
+.day:last-child{border-right:0}
+.day .d-name{font-family:var(--display);font-size:18px;letter-spacing:1px;text-transform:uppercase;line-height:1}
+.day small{display:block;font-size:11px;opacity:.7;margin-top:2px}
+.day:hover{background:var(--paper2)}
+.day[aria-selected="true"]{background:var(--ink);color:var(--yellow)}
+.day[aria-selected="true"] small{color:var(--paper);opacity:.85}
+.day .today{
+  position:absolute;top:2px;right:3px;font-size:9px;font-weight:700;letter-spacing:.5px;
+  background:var(--red);color:#fff;padding:0 4px;text-transform:uppercase;
+}
+
+.filters{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:8px 10px;border-bottom:1.5px dashed rgba(0,0,0,.3);flex:none}
+.search{
+  border:2px solid var(--ink);background:#fff;padding:4px 8px;width:170px;border-radius:0;
+}
+.chip{
+  border:1.5px solid var(--ink);border-radius:999px;background:#fff;padding:2px 9px 2px 6px;font-size:12px;
+  display:inline-flex;align-items:center;gap:5px;line-height:1.5;
+}
+.chip i{width:10px;height:10px;border-radius:50%;background:var(--g,#ddd);border:1px solid var(--ink)}
+.chip[aria-pressed="true"]{background:var(--g,var(--yellow));font-weight:700;box-shadow:2px 2px 0 var(--ink)}
+.chip.all[aria-pressed="true"]{background:var(--ink);color:var(--paper)}
+.f-count{font-size:12px;opacity:.75;margin-left:4px}
+.btn-add{
+  margin-left:auto;font-family:var(--display);font-size:16px;letter-spacing:1px;text-transform:uppercase;
+  background:var(--red);color:#fff;border:2px solid var(--ink);padding:5px 12px 4px;box-shadow:3px 3px 0 var(--ink);
+}
+.btn-add:active{transform:translate(2px,2px);box-shadow:1px 1px 0 var(--ink)}
+
+.tl-wrap{flex:1;overflow:auto;position:relative;min-height:0;background:
+  linear-gradient(90deg,transparent 55px,rgba(227,64,42,.35) 55px,rgba(227,64,42,.35) 56px,transparent 56px)}
+.timeline{position:relative;height:calc(24 * var(--hour) + 16px);margin:8px 12px 8px 60px;cursor:copy}
+.timeline.locked{cursor:crosshair}
+.hr{position:absolute;left:-60px;right:-12px;border-top:1px solid rgba(0,0,0,.16);pointer-events:none}
+.hr.half{border-top:1px dashed rgba(0,0,0,.08);left:0}
+.hr span{position:absolute;left:8px;top:-8px;font-family:var(--mono);font-size:11px;background:var(--paper);padding:0 2px;opacity:.75}
+.block{
+  position:absolute;left:4px;right:4px;background:var(--g);border:2px solid var(--ink);
+  padding:3px 8px;overflow:hidden;text-align:left;box-shadow:3px 3px 0 var(--ink);
+  display:flex;flex-direction:column;gap:0;z-index:2;cursor:pointer;
+  transition:transform .1s,box-shadow .1s;
+}
+.block:hover{transform:translate(-1px,-1px);box-shadow:4px 4px 0 var(--ink)}
+.locked .block{cursor:default}
+.block .b-time{font-family:var(--mono);font-size:11px;font-weight:700}
+.block strong{font-family:var(--display);font-weight:400;font-size:17px;letter-spacing:.4px;text-transform:uppercase;line-height:1.05;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.block .b-host{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.block .b-genre{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.6px;opacity:.7}
+.block.compact{flex-direction:row;align-items:center;gap:8px;padding:0 8px}
+.block.compact strong{font-size:15px}
+.block.compact .b-genre{display:none}
+.block.sel{outline:3px solid var(--red);outline-offset:2px;z-index:3}
+.block.editing{opacity:.35;border-style:dashed;box-shadow:none}
+.block.clash{
+  border-color:var(--red);box-shadow:3px 3px 0 var(--red);
+  background:repeating-linear-gradient(45deg,var(--g) 0 8px,#ffc9bf 8px 16px);
+}
+.block.hiddenbyfilter{opacity:.75}
+.badge{
+  position:absolute;top:4px;right:6px;font-size:10px;font-weight:800;letter-spacing:.5px;
+  background:var(--red);color:#fff;padding:1px 5px;text-transform:uppercase;
+}
+.badge.nx{background:var(--ink);color:var(--yellow)}
+.ghost{
+  position:absolute;left:38%;right:4px;z-index:5;pointer-events:none;
+  border:2.5px dashed var(--ink);background:rgba(255,255,255,.82);
+  padding:3px 8px;font-size:12px;font-weight:700;display:flex;flex-direction:column;overflow:hidden;
+}
+.ghost b{font-family:var(--display);font-weight:400;font-size:15px;letter-spacing:.5px;text-transform:uppercase}
+.ghost.ok{border-color:var(--green);color:var(--green)}
+.ghost.bad{
+  border-color:var(--red);color:#9b1d0c;
+  background:repeating-linear-gradient(-45deg,rgba(227,64,42,.28) 0 7px,rgba(255,255,255,.88) 7px 14px);
+  animation:wob .5s ease-in-out 1;
+}
+@keyframes wob{25%{transform:translateX(-4px)}75%{transform:translateX(4px)}}
+.nowline{position:absolute;left:-60px;right:-12px;border-top:2.5px solid var(--red);z-index:6;pointer-events:none}
+.nowline span{
+  position:absolute;left:0;top:-10px;background:var(--red);color:#fff;font-family:var(--mono);
+  font-size:10px;font-weight:700;padding:2px 5px;
+}
+.empty-day{
+  position:sticky;top:30%;margin:0 auto;width:max-content;max-width:90%;z-index:1;pointer-events:none;
+  font-family:var(--display);font-size:22px;letter-spacing:1px;text-transform:uppercase;text-align:center;
+  border:3px solid var(--ink);padding:10px 16px;background:var(--yellow);transform:rotate(-2deg);
+}
+.empty-day small{display:block;font-family:system-ui,sans-serif;font-size:12px;letter-spacing:0;text-transform:none}
+
+/* ---------- panel ---------- */
+.panel{overflow:auto;padding:18px 16px 16px;position:relative}
+.p-kicker{
+  display:inline-block;font-size:11px;font-weight:800;letter-spacing:1px;text-transform:uppercase;
+  background:var(--ink);color:var(--yellow);padding:2px 7px;
+}
+.p-title{font-family:var(--display);font-weight:400;font-size:28px;line-height:1;letter-spacing:.5px;text-transform:uppercase;margin:8px 0 6px;word-break:break-word}
+.card{
+  background:var(--g,#fff);border:2px solid var(--ink);padding:14px 14px 12px;margin-top:8px;position:relative;
+  box-shadow:4px 4px 0 var(--ink);transform:rotate(-.4deg);
+}
+.card::before{
+  content:"";position:absolute;top:-9px;left:24px;width:60px;height:16px;background:rgba(255,250,225,.8);
+  transform:rotate(-5deg);box-shadow:0 1px 2px rgba(0,0,0,.2);
+}
+.card .p-title{font-size:30px;margin-top:2px}
+.kv{display:grid;grid-template-columns:70px 1fr;gap:4px 8px;font-size:13px;margin:10px 0}
+.kv dt{font-weight:800;text-transform:uppercase;font-size:10px;letter-spacing:.8px;padding-top:2px}
+.kv dd{margin:0}
+.status{display:inline-block;font-size:12px;font-weight:700;border:1.5px solid var(--ink);background:#fff;padding:2px 8px}
+.status.live{background:var(--red);color:#fff;border-color:var(--red)}
+.desc{font-size:13px;background:rgba(255,255,255,.55);padding:8px;border-left:3px solid var(--ink);margin:8px 0 0;white-space:pre-wrap}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.btn{
+  border:2px solid var(--ink);background:#fff;padding:6px 12px;font-weight:700;box-shadow:2px 2px 0 var(--ink);
+}
+.btn:active{transform:translate(1px,1px);box-shadow:1px 1px 0 var(--ink)}
+.btn.primary{background:var(--ink);color:var(--yellow)}
+.btn.danger{background:var(--red);color:#fff}
+.btn.ghostbtn{background:transparent;box-shadow:none;border-color:transparent;text-decoration:underline;padding-left:4px;padding-right:4px}
+.confirm{margin-top:12px;border:2px solid var(--red);background:#ffe5de;padding:10px;font-size:13px}
+.confirm .actions{margin-top:8px}
+
+.agenda{list-style:none;padding:0;margin:10px 0 0;display:flex;flex-direction:column;gap:6px}
+.agenda button{
+  width:100%;text-align:left;display:grid;grid-template-columns:88px 1fr;gap:8px;align-items:center;
+  border:1.5px solid var(--ink);background:#fff;padding:6px 8px;
+}
+.agenda button:hover{background:var(--paper2)}
+.agenda .a-time{font-family:var(--mono);font-size:11px;font-weight:700;border-left:8px solid var(--g);padding-left:6px}
+.agenda .a-title{font-weight:700;font-size:13px;line-height:1.2}
+.agenda .a-host{font-size:11px;opacity:.7}
+.agenda .live .a-title::after{content:" ● LIVE";color:var(--red);font-size:10px}
+.muted{font-size:12px;opacity:.7}
+.section-h{font-size:11px;font-weight:800;letter-spacing:1px;text-transform:uppercase;margin:18px 0 6px;border-bottom:2px solid var(--ink);padding-bottom:3px}
+.week{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;align-items:end;height:90px}
+.week button{border:0;background:none;padding:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;gap:3px}
+.week .bar{width:70%;background:var(--ink);min-height:3px}
+.week button[aria-current="true"] .bar{background:var(--red)}
+.week span{font-size:10px;font-weight:700;text-transform:uppercase}
+.week em{font-style:normal;font-size:10px;font-family:var(--mono)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 10px;font-size:11px}
+.legend span{display:inline-flex;align-items:center;gap:4px}
+.legend i{width:12px;height:12px;background:var(--g);border:1px solid var(--ink)}
+
+/* form */
+.fld{display:block;margin-top:10px}
+.fld>span{display:block;font-size:10px;font-weight:800;letter-spacing:.8px;text-transform:uppercase;margin-bottom:3px}
+.fld input,.fld select,.fld textarea{
+  width:100%;border:2px solid var(--ink);background:#fff;padding:6px 8px;border-radius:0;
+}
+.fld textarea{resize:vertical;min-height:62px}
+.fld.bad input{border-color:var(--red);background:#fff2ee}
+.ferr{display:block;font-style:normal;color:#b3200b;font-size:12px;font-weight:700;min-height:0}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.slot{margin-top:12px;padding:9px 10px;font-size:13px;border:2px solid var(--ink)}
+.slot.ok{border-color:var(--green);background:#e5f6ea;color:#14532d}
+.slot.bad{border-color:var(--red);background:repeating-linear-gradient(-45deg,#ffe3dc 0 8px,#fff1ed 8px 16px);color:#7f1606}
+.slot strong{display:block;font-family:var(--display);font-weight:400;font-size:17px;letter-spacing:.6px;text-transform:uppercase}
+.slot ul{margin:4px 0 6px;padding-left:18px}
+.slot .btn{padding:3px 8px;font-size:12px;margin-top:2px}
+.tip{font-size:11px;opacity:.7;margin-top:8px}
+form.shake{animation:wob .4s}
+
+/* toast */
+.toast{
+  position:fixed;left:50%;bottom:18px;transform:translate(-50%,140%);transition:transform .25s;
+  background:var(--ink);color:var(--paper);padding:10px 14px;display:flex;gap:12px;align-items:center;
+  border:2px solid var(--yellow);box-shadow:4px 4px 0 var(--red);z-index:50;font-size:13px;max-width:92vw;
+}
+.toast.show{transform:translate(-50%,0)}
+.toast button{background:var(--yellow);border:0;font-weight:800;padding:3px 10px;color:var(--ink)}
+
+/* responsive */
+@media (max-width:860px){
+  .layout{grid-template-columns:minmax(0,1fr) 280px}
+  .search{width:130px}
+}
+@media (max-width:720px){
+  body{height:auto;overflow:auto;display:block}
+  .onair{grid-template-columns:1fr;gap:18px}
+  .layout{grid-template-columns:1fr}
+  .tl-wrap{height:500px;flex:none}
+  .clock{font-size:11px}
+  .brand p{display:none}
+  .search{width:100%;order:-1}
+  .btn-add{margin-left:0}
+}
+@media (max-width:420px){
+  .mast{padding:8px 10px}
+  .onair,.layout{padding-left:10px;padding-right:10px}
+  .logo{font-size:20px}
+  .brand h1{font-size:18px}
+}
+</style>
+</head>
+<body>
+
+<header class="mast">
+  <div class="brand">
+    <span class="logo">CH<b>87</b></span>
+    <div>
+      <h1>Channel 87</h1>
+      <p>Schedule editor · 87.0 FM · volunteer-run community radio</p>
+    </div>
+  </div>
+  <div class="clock" id="clock" title="Fixed demo time used for live / next-up"></div>
+</header>
+
+<section class="onair" id="onair" aria-label="On air status"></section>
+
+<main class="layout">
+  <section class="board" aria-label="Weekly schedule">
+    <nav class="days" id="days" role="tablist" aria-label="Day of week"></nav>
+    <div class="filters" id="filters">
+      <input class="search" id="search" type="search" placeholder="Search title, host…" aria-label="Search shows">
+      <span id="chips" style="display:contents"></span>
+      <span class="f-count" id="fcount"></span>
+      <button class="btn-add" id="addBtn" type="button">+ Add show</button>
+    </div>
+    <div class="tl-wrap" id="tlWrap">
+      <div class="timeline" id="timeline" aria-label="Day timeline. Click an empty area to add a show at that time."></div>
+    </div>
+  </section>
+  <aside class="panel" id="panel" aria-live="polite"></aside>
+</main>
+
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+(function(){
+"use strict";
+
+const DAYS=["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"];
+const DATES=[23,24,25,26,27,28,29];
+const DEMO={day:2,min:19*60+20};
+const WEEK=7*1440;
+const GENRES={
+  "Talk":"#ffd23f","Folk":"#a8e4a0","Electronic":"#8fd3ff","Jazz":"#ffb7cb",
+  "Punk & Rock":"#ff8f72","World":"#ffb65c","Hip-Hop":"#c9adff","Classical":"#e8dbbd","Community":"#b2eee0"
+};
+
+const t=s=>{const[a,b]=s.split(":").map(Number);return a*60+b};
+const fmt=m=>m>=1440?"00:00":String(Math.floor(m/60)).padStart(2,"0")+":"+String(m%60).padStart(2,"0");
+const range=s=>fmt(s.start)+"–"+fmt(s.end);
+const dur=m=>{const h=Math.floor(m/60),r=m%60;return h?(h+"h"+(r?" "+r+"m":"")):r+" min"};
+const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const $=id=>document.getElementById(id);
+
+let uid=1;
+const S=(day,s,e,title,host,genre,desc)=>({id:uid++,day,start:t(s),end:t(e),title,host,genre,desc});
+let shows=[
+  S(0,"07:00","09:00","Wake-Up Wavelength","Priya Nand","Talk","Weekday breakfast: local headlines, bus delays, birthdays and a song picked by a listener."),
+  S(0,"09:00","10:00","Coffee & Classifieds","Bev Ostrowski","Community","Lost cats, spare sofas and bake-sale notices read out live. Phone-ins welcome."),
+  S(0,"12:00","13:00","Lunchbox Folk","Tom Ardle","Folk","New and old acoustic recordings, plus a weekly session from someone's front room."),
+  S(0,"20:00","22:00","Basement Frequencies","Kofi Mensah","Electronic","Deep house, broken beat and local producers sending in unreleased tracks."),
+  S(1,"07:00","09:00","Wake-Up Wavelength","Priya Nand","Talk","Weekday breakfast: local headlines, bus delays, birthdays and a song picked by a listener."),
+  S(1,"10:00","11:30","The Allotment Hour","Marjorie Bell","Community","Seasonal growing tips, compost disputes and the plot-of-the-month award."),
+  S(1,"18:00","19:30","Jazz on the Tram Line","Inès Calder","Jazz","Hard bop and modal records for the commute home, with notes on who played what."),
+  S(1,"22:00","24:00","Fuzz Pedal Confessions","Dee Okafor","Punk & Rock","Loud guitars, garage demos and an honest review of whatever was on at the Union Hall."),
+  S(2,"07:00","09:00","Wake-Up Wavelength","Priya Nand","Talk","Weekday breakfast: local headlines, bus delays, birthdays and a song picked by a listener."),
+  S(2,"13:00","14:00","Council Watch","Sam Whitlow","Talk","Plain-language recap of the week's council meetings, planning notices and roadworks."),
+  S(2,"16:00","17:30","Homework Beats","Jae-min Park","Hip-Hop","Instrumental hip-hop for study time, presented by the Eastside Youth Media group."),
+  S(2,"18:00","20:00","Global Kitchen Radio","Amara Diallo","World","Music from the neighbourhood's many home countries, with a recipe from a listener each week."),
+  S(2,"20:00","21:30","Tape Deck Diaries","Ruth Kemble","Hip-Hop","Cassette-era rap, mixtape history and interviews with local MCs."),
+  S(2,"22:00","23:00","Night Shift Requests","Gus Moreau","Community","Dedications for hospital, bakery and depot workers on the late shift."),
+  S(3,"07:00","09:00","Wake-Up Wavelength","Priya Nand","Talk","Weekday breakfast: local headlines, bus delays, birthdays and a song picked by a listener."),
+  S(3,"09:30","10:30","Story Time for Big Kids","Leo Farrant","Community","Short stories read by volunteers, recorded at the Mill Lane library."),
+  S(3,"19:00","20:30","Fiddle & Fireside","Tom Ardle","Folk","Traditional tunes and a monthly live session from the Crown & Anchor back room."),
+  S(3,"21:00","23:00","Organ Loft","Hendrik Vos","Classical","Baroque to minimalism, with a soft spot for church organs and choirs."),
+  S(4,"07:00","09:00","Wake-Up Wavelength","Priya Nand","Talk","Weekday breakfast: local headlines, bus delays, birthdays and a song picked by a listener."),
+  S(4,"17:00","18:30","Weekend Gig Guide","Dee Okafor & Nico Varga","Punk & Rock","Every show worth leaving the house for this weekend, plus guest-list giveaways."),
+  S(4,"19:00","21:00","Passport Pressings","Amara Diallo","World","Vinyl finds from charity shops and record fairs, with stories behind each sleeve."),
+  S(4,"22:00","24:00","Basement Frequencies: After Hours","Kofi Mensah","Electronic","The late edition: longer mixes and guest DJs from the warehouse nights."),
+  S(5,"08:00","10:00","Market Day Mixtape","Lou Fennimore","Folk","Broadcast from the Saturday market stall: busking sets and trader interviews."),
+  S(5,"14:00","16:00","Terrace Talk","Fergal Doyle & Ama Boateng","Talk","Grassroots football, the netball league and Sunday-league scores."),
+  S(5,"20:00","23:00","Saturday Selector","DJ Halfmoon","Electronic","Three hours of dance-floor records. Takes requests by text."),
+  S(6,"09:00","11:00","Slow Sunday","Hendrik Vos","Classical","Gentle piano, strings and choral pieces for a quiet morning."),
+  S(6,"15:00","16:30","Open Mic Archive","Ruth Kemble","Community","Highlights from the monthly open mic: poems, songs and the occasional kazoo."),
+  S(6,"19:00","20:30","Blue Notes for Sunday","Inès Calder","Jazz","Ballads and vocal jazz to wind the week down."),
+  S(6,"21:00","22:00","Radio Pen Pals","Sam Whitlow","Talk","Letters and voice notes from listeners, read out and answered on air.")
+];
+
+const state={day:DEMO.day,genres:new Set(),q:"",selectedId:null,mode:"view",draft:null,tried:false,confirmDel:false,returnTo:null};
+
+/* ---------- helpers ---------- */
+const nowW=DEMO.day*1440+DEMO.min;
+const isLive=s=>s.day===DEMO.day&&s.start<=DEMO.min&&DEMO.min<s.end;
+const untilNext=s=>((s.day*1440+s.start)-nowW+WEEK)%WEEK;
+function fmtDelta(m){
+  if(m<60)return m+" min";
+  if(m<1440){const h=Math.floor(m/60),r=m%60;return h+"h"+(r?" "+r+"m":"")}
+  const d=Math.floor(m/1440),h=Math.floor((m%1440)/60);return d+"d"+(h?" "+h+"h":"");
+}
+function liveShow(){return shows.find(isLive)||null}
+function nextShow(){
+  let best=null,bd=Infinity;
+  shows.forEach(s=>{if(isLive(s))return;const d=untilNext(s);if(d>0&&d<bd){bd=d;best=s}});
+  return best;
+}
+function matches(s){
+  if(state.genres.size&&!state.genres.has(s.genre))return false;
+  if(state.q){const q=state.q.toLowerCase();return (s.title+" "+s.host+" "+s.desc).toLowerCase().includes(q)}
+  return true;
+}
+const byStart=(a,b)=>a.start-b.start;
+const dayShows=d=>shows.filter(s=>s.day===d).sort(byStart);
+function clashesFor(d){
+  return shows.filter(s=>s.id!==d.id&&s.day===d.day&&s.start<d.end&&d.start<s.end).sort(byStart);
+}
+function findFree(day,length,excl,from){
+  const ok=m=>!shows.some(s=>s.id!==excl&&s.day===day&&s.start<m+length&&m<s.end);
+  for(let m=from;m+length<=1440;m+=15)if(ok(m))return m;
+  for(let m=0;m<from&&m+length<=1440;m+=15)if(ok(m))return m;
+  return null;
+}
+function getShow(id){return shows.find(s=>s.id===id)}
+
+/* ---------- render: header / on air ---------- */
+function renderClock(){
+  $("clock").innerHTML=`<span>DEMO CLOCK · ${DAYS[DEMO.day].slice(0,3).toUpperCase()} ${DATES[DEMO.day]} NOV</span><strong>${fmt(DEMO.min)}</strong>`;
+}
+function renderOnAir(){
+  const l=liveShow(),n=nextShow();
+  let h="";
+  if(l){
+    const p=Math.round((DEMO.min-l.start)/(l.end-l.start)*100);
+    h+=`<button class="flyer live" data-go="${l.id}" type="button" aria-label="On air now: ${esc(l.title)}">
+      <span class="stamp"><span class="dot"></span>On air now</span>
+      <span class="f-body"><div class="f-title">${esc(l.title)}</div>
+      <div class="f-meta">with ${esc(l.host)} · ${esc(l.genre)} · ${range(l)} · ${dur(l.end-DEMO.min)} left</div>
+      <div class="prog"><i style="width:${p}%"></i></div></span></button>`;
+  }else{
+    h+=`<button class="flyer live" type="button" disabled><span class="stamp" style="background:#777">Off air</span>
+      <span class="f-body"><div class="f-title">Night Bus Jukebox</div><div class="f-meta">Automated playlist until the next live show</div></span></button>`;
+  }
+  if(n){
+    h+=`<button class="flyer next" data-go="${n.id}" type="button" aria-label="Next up: ${esc(n.title)}">
+      <span class="stamp black">Next up</span>
+      <span class="f-body"><div class="f-title">${esc(n.title)}</div>
+      <div class="f-meta">${DAYS[n.day].slice(0,3)} ${range(n)} · ${esc(n.host)} · in ${fmtDelta(untilNext(n))}</div></span></button>`;
+  }else{
+    h+=`<button class="flyer next" type="button" disabled><span class="stamp black">Next up</span><span class="f-body"><div class="f-title">Nothing scheduled</div></span></button>`;
+  }
+  $("onair").innerHTML=h;
+}
+
+/* ---------- days & filters ---------- */
+function renderDays(){
+  $("days").innerHTML=DAYS.map((d,i)=>{
+    const all=shows.filter(s=>s.day===i),vis=all.filter(matches).length;
+    const label=state.genres.size||state.q?`${vis}/${all.length} shows`:`${all.length} show${all.length===1?"":"s"}`;
+    return `<button class="day" role="tab" aria-selected="${i===state.day}" data-day="${i}" tabindex="${i===state.day?0:-1}">
+      ${i===DEMO.day?'<span class="today">Today</span>':""}
+      <div class="d-name">${d.slice(0,3)}</div><small>${DATES[i]} Nov · ${label}</small></button>`;
+  }).join("");
+}
+function renderChips(){
+  const all=`<button class="chip all" type="button" data-genre="" aria-pressed="${state.genres.size===0}">All genres</button>`;
+  $("chips").innerHTML=all+Object.keys(GENRES).map(g=>
+    `<button class="chip" type="button" data-genre="${esc(g)}" style="--g:${GENRES[g]}" aria-pressed="${state.genres.has(g)}"><i></i>${esc(g)}</button>`
+  ).join("");
+  const tot=dayShows(state.day).length,vis=dayShows(state.day).filter(matches).length;
+  $("fcount").textContent=(state.genres.size||state.q)?`Showing ${vis} of ${tot} on ${DAYS[state.day]}`:"";
+}
+
+/* ---------- timeline ---------- */
+const HOUR=48;
+function renderTimeline(){
+  const tl=$("timeline"),form=state.mode==="form",d=state.draft;
+  tl.classList.toggle("locked",form);
+  let h="";
+  for(let i=0;i<=24;i++){
+    h+=`<div class="hr" style="top:${i*HOUR}px"><span>${fmt(i*60)}</span></div>`;
+    if(i<24)h+=`<div class="hr half" style="top:${i*HOUR+HOUR/2}px"></div>`;
+  }
+  const clashIds=new Set();
+  let ghostBad=false;
+  if(form&&d&&d.day===state.day&&d.end>d.start){
+    const c=clashesFor(d);c.forEach(s=>clashIds.add(s.id));ghostBad=c.length>0;
+  }
+  const n=nextShow();
+  const list=dayShows(state.day).filter(s=>matches(s)||clashIds.has(s.id));
+  list.forEach(s=>{
+    const top=s.start/60*HOUR,ht=Math.max((s.end-s.start)/60*HOUR-3,18),len=s.end-s.start;
+    const cls=["block"];
+    if(len<=45)cls.push("compact");
+    if(state.selectedId===s.id&&!form)cls.push("sel");
+    if(form&&d&&d.id===s.id)cls.push("editing");
+    if(clashIds.has(s.id))cls.push("clash");
+    if(!matches(s))cls.push("hiddenbyfilter");
+    const badge=isLive(s)?'<span class="badge">● Live</span>':(n&&n.id===s.id?'<span class="badge nx">Next</span>':"");
+    h+=`<button type="button" class="${cls.join(" ")}" data-id="${s.id}" style="top:${top}px;height:${ht}px;--g:${GENRES[s.genre]||"#eee"}"
+      aria-label="${esc(s.title)}, ${range(s)}, with ${esc(s.host)}">
+      ${badge}<span class="b-time">${range(s)}</span><strong>${esc(s.title)}</strong>
+      ${len>45?`<span class="b-host">with ${esc(s.host)}</span>`:""}${len>=90?`<span class="b-genre">${esc(s.genre)}</span>`:""}</button>`;
+  });
+  if(form&&d&&d.day===state.day){
+    const valid=d.end>d.start;
+    const s=d.start,e=valid?d.end:d.start+15;
+    h+=`<div class="ghost ${valid&&!ghostBad?"ok":"bad"}" style="top:${s/60*HOUR}px;height:${Math.max((e-s)/60*HOUR-3,20)}px">
+      <b>${!valid?"Invalid time":ghostBad?"✖ Clash":"✓ Free slot"}</b><span>${fmt(s)}–${fmt(e)} ${esc(d.title||"New show")}</span></div>`;
+  }
+  if(state.day===DEMO.day){
+    h+=`<div class="nowline" style="top:${DEMO.min/60*HOUR}px"><span>NOW ${fmt(DEMO.min)}</span></div>`;
+  }
+  if(!list.length&&!form){
+    const total=dayShows(state.day).length;
+    h+=`<div class="empty-day">${total?"No matches on "+DAYS[state.day]:"Nothing on "+DAYS[state.day]}
+      <small>${total?"Try clearing the filters.":"Click anywhere on the timeline to pin a new show."}</small></div>`;
+  }
+  tl.innerHTML=h;
+}
+function scrollTo(min){
+  const w=$("tlWrap");w.scrollTop=Math.max(0,min/60*HOUR-70);
+}
+function scrollForDay(){
+  if(state.day===DEMO.day){scrollTo(DEMO.min-120);return}
+  const f=dayShows(state.day).filter(matches)[0];
+  scrollTo(f?f.start:7*60);
+}
+
+/* ---------- panel ---------- */
+function renderPanel(){
+  if(state.mode==="form")return renderForm();
+  const s=state.selectedId!=null&&getShow(state.selectedId);
+  if(s)return renderDetail(s);
+  state.selectedId=null;
+  renderAgenda();
+}
+function statusFor(s){
+  if(isLive(s))return `<span class="status live">● On air now · ${dur(s.end-DEMO.min)} left</span>`;
+  const n=nextShow();
+  return `<span class="status">${n&&n.id===s.id?"Next up · ":""}Next airs in ${fmtDelta(untilNext(s))}</span>`;
+}
+function renderDetail(s){
+  const p=$("panel");
+  p.innerHTML=`<span class="p-kicker">Show details</span>
+  <div class="card" style="--g:${GENRES[s.genre]}">
+    <div class="b-genre" style="font-size:11px;font-weight:800;letter-spacing:1px;text-transform:uppercase">${esc(s.genre)}</div>
+    <h2 class="p-title">${esc(s.title)}</h2>
+    ${statusFor(s)}
+    <dl class="kv">
+      <dt>Host</dt><dd>${esc(s.host)}</dd>
+      <dt>When</dt><dd>${DAYS[s.day]}s, ${range(s)}</dd>
+      <dt>Length</dt><dd>${dur(s.end-s.start)}</dd>
+    </dl>
+    ${s.desc?`<p class="desc">${esc(s.desc)}</p>`:""}
+  </div>
+  ${state.confirmDel?`<div class="confirm" role="alertdialog" aria-label="Confirm removal">
+     Remove <b>${esc(s.title)}</b> from ${DAYS[s.day]} ${range(s)}? The slot will become free.
+     <div class="actions"><button class="btn danger" data-act="del-yes" type="button">Yes, remove</button>
+     <button class="btn" data-act="del-no" type="button">Keep it</button></div></div>`
+   :`<div class="actions">
+     <button class="btn primary" data-act="edit" type="button">Edit show</button>
+     <button class="btn danger" data-act="del" type="button">Remove</button>
+     <button class="btn ghostbtn" data-act="close" type="button">Back to day</button></div>`}
+  <div class="section-h">Same host this week</div>
+  <ul class="agenda">${shows.filter(x=>x.host===s.host&&x.id!==s.id).sort((a,b)=>a.day-b.day||a.start-b.start).map(agendaItem).join("")||'<li class="muted">No other slots.</li>'}</ul>`;
+  if(state.confirmDel){const b=p.querySelector('[data-act="del-yes"]');b&&b.focus()}
+}
+function agendaItem(s){
+  return `<li><button type="button" data-go="${s.id}" class="${isLive(s)?"live":""}" style="--g:${GENRES[s.genre]}">
+    <span class="a-time">${state.day!==s.day||state.selectedId!=null?DAYS[s.day].slice(0,3)+" ":""}${range(s)}</span>
+    <span><div class="a-title">${esc(s.title)}</div><div class="a-host">${esc(s.host)}</div></span></button></li>`;
+}
+function renderAgenda(){
+  const list=dayShows(state.day).filter(matches);
+  const hours=DAYS.map((_,i)=>shows.filter(s=>s.day===i).reduce((a,s)=>a+s.end-s.start,0)/60);
+  const max=Math.max(4,...hours);
+  $("panel").innerHTML=`<span class="p-kicker">${state.day===DEMO.day?"Today · ":""}Running order</span>
+  <h2 class="p-title">${DAYS[state.day]}</h2>
+  <div class="muted">${list.length} show${list.length===1?"":"s"}${state.genres.size||state.q?" matching filters":""} · ${dur(dayShows(state.day).reduce((a,s)=>a+s.end-s.start,0))||"0 min"} live airtime</div>
+  <ul class="agenda">${list.map(agendaItem).join("")||'<li class="muted">Nothing here. Click the timeline or “+ Add show”.</li>'}</ul>
+  <div class="section-h">Live hours this week</div>
+  <div class="week">${hours.map((h,i)=>`<button type="button" data-day="${i}" aria-current="${i===state.day}" title="${DAYS[i]}: ${h} hours">
+     <em>${h%1?h.toFixed(1):h}h</em><div class="bar" style="height:${Math.round(h/max*60)}px"></div><span>${DAYS[i].slice(0,2)}</span></button>`).join("")}</div>
+  <div class="section-h">Genre key</div>
+  <div class="legend">${Object.entries(GENRES).map(([g,c])=>`<span style="--g:${c}"><i></i>${esc(g)}</span>`).join("")}</div>
+  <p class="tip">Tip: click an empty spot on the timeline to start a show at that time. Esc closes panels.</p>`;
+}
+
+/* ---------- form ---------- */
+function timeOpts(from,to,sel){
+  let o="";for(let m=from;m<=to;m+=15)o+=`<option value="${m}"${m===sel?" selected":""}>${m===1440?"00:00 (midnight)":fmt(m)}</option>`;return o;
+}
+function renderForm(){
+  const d=state.draft,isEdit=d.id!=null;
+  const p=$("panel");
+  p.innerHTML=`<form id="showForm" novalidate>
+    <span class="p-kicker">${isEdit?"Editing flyer":"New flyer"}</span>
+    <h2 class="p-title">${isEdit?"Edit show":"Add a show"}</h2>
+    <label class="fld" id="w-title"><span>Show title</span><input id="f-title" maxlength="60" value="${esc(d.title)}" placeholder="e.g. Brass Band Breakfast" autocomplete="off"><em class="ferr" id="e-title"></em></label>
+    <label class="fld" id="w-host"><span>Host(s)</span><input id="f-host" maxlength="60" value="${esc(d.host)}" placeholder="e.g. Rosa Lindqvist" autocomplete="off"><em class="ferr" id="e-host"></em></label>
+    <div class="row2">
+      <label class="fld"><span>Genre</span><select id="f-genre">${Object.keys(GENRES).map(g=>`<option${g===d.genre?" selected":""}>${esc(g)}</option>`).join("")}</select></label>
+      <label class="fld"><span>Day</span><select id="f-day">${DAYS.map((n,i)=>`<option value="${i}"${i===d.day?" selected":""}>${n}</option>`).join("")}</select></label>
+    </div>
+    <div class="row2">
+      <label class="fld"><span>Starts</span><select id="f-start">${timeOpts(0,1425,d.start)}</select></label>
+      <label class="fld"><span>Ends</span><select id="f-end">${timeOpts(15,1440,d.end)}</select></label>
+    </div>
+    <div id="slot" class="slot" aria-live="polite"></div>
+    <label class="fld"><span>Blurb (optional)</span><textarea id="f-desc" rows="3" maxlength="280" placeholder="What listeners can expect…">${esc(d.desc)}</textarea></label>
+    <div class="actions">
+      <button type="submit" class="btn primary">${isEdit?"Save changes":"Add to schedule"}</button>
+      <button type="button" class="btn" id="f-cancel">Cancel</button>
+    </div>
+    <p class="tip">Click an empty spot on the timeline to move this slot there. Overlapping shows are blocked.</p>
+  </form>`;
+  const f=$("showForm");
+  f.addEventListener("input",onFormInput);
+  f.addEventListener("change",onFormInput);
+  f.addEventListener("submit",onSubmit);
+  $("f-cancel").addEventListener("click",cancelForm);
+  $("slot").addEventListener("click",e=>{
+    const b=e.target.closest("[data-move]");if(!b)return;
+    const m=+b.dataset.move,len=d.end-d.start;d.start=m;d.end=m+len;syncTimeSelects();refreshDraft(true);
+  });
+  renderValidation();
+  setTimeout(()=>$("f-title").focus(),0);
+}
+function syncTimeSelects(){$("f-start").value=state.draft.start;$("f-end").value=state.draft.end}
+function onFormInput(e){
+  const d=state.draft,id=e.target.id;
+  const prevLen=d.end-d.start;
+  d.title=$("f-title").value;d.host=$("f-host").value;d.genre=$("f-genre").value;d.desc=$("f-desc").value;
+  d.day=+$("f-day").value;
+  d.start=+$("f-start").value;d.end=+$("f-end").value;
+  if(id==="f-start"&&e.type==="change"&&prevLen>0){d.end=Math.min(1440,d.start+prevLen);$("f-end").value=d.end}
+  const moved=id==="f-day"||id==="f-start"||id==="f-end";
+  refreshDraft(moved);
+}
+function refreshDraft(scroll){
+  const d=state.draft;
+  if(state.day!==d.day){state.day=d.day;renderDays();renderChips()}
+  renderTimeline();renderValidation();
+  if(scroll)scrollTo(d.start-30);
+}
+function validate(d){
+  const v={};
+  if(!d.title.trim())v.title="Give the show a title.";
+  if(!d.host.trim())v.host="Who presents it?";
+  if(d.end<=d.start)v.time="The end time must be after the start time.";
+  else{const c=clashesFor(d);if(c.length)v.clash=c}
+  return v;
+}
+function renderValidation(){
+  const d=state.draft,v=validate(d);
+  [["title","w-title","e-title"],["host","w-host","e-host"]].forEach(([k,w,e])=>{
+    const show=state.tried&&v[k];
+    $(e).textContent=show?v[k]:"";$(w).classList.toggle("bad",!!show);
+  });
+  const slot=$("slot");
+  if(v.time){
+    slot.className="slot bad";slot.innerHTML=`<strong>✖ Invalid time</strong>${v.time}`;
+  }else if(v.clash){
+    const len=d.end-d.start,free=findFree(d.day,len,d.id,d.start);
+    slot.className="slot bad";
+    slot.innerHTML=`<strong>✖ Slot overlaps</strong>${DAYS[d.day]} ${fmt(d.start)}–${fmt(d.end)} clashes with:
+      <ul>${v.clash.map(c=>`<li><b>${esc(c.title)}</b> (${range(c)}) — ${dur(Math.min(c.end,d.end)-Math.max(c.start,d.start))} overlap</li>`).join("")}</ul>
+      ${free!=null?`<button type="button" class="btn" data-move="${free}">Move to ${fmt(free)}–${fmt(free+len)}</button>`:`No free ${dur(len)} gap left on ${DAYS[d.day]}.`}`;
+  }else{
+    slot.className="slot ok";
+    slot.innerHTML=`<strong>✓ Slot is free</strong>${DAYS[d.day]} ${fmt(d.start)}–${fmt(d.end)} · ${dur(d.end-d.start)}`;
+  }
+}
+function onSubmit(e){
+  e.preventDefault();
+  const d=state.draft;state.tried=true;
+  const v=validate(d);
+  if(Object.keys(v).length){
+    renderValidation();
+    const f=$("showForm");f.classList.remove("shake");void f.offsetWidth;f.classList.add("shake");
+    if(v.title)$("f-title").focus();else if(v.host)$("f-host").focus();else $("f-start").focus();
+    if(v.clash||v.time)scrollTo(d.start-30);
+    return;
+  }
+  const rec={id:d.id,day:d.day,start:d.start,end:d.end,title:d.title.trim(),host:d.host.trim(),genre:d.genre,desc:d.desc.trim()};
+  if(d.id==null){rec.id=uid++;shows.push(rec);toast(`Pinned “${rec.title}” to ${DAYS[rec.day]} ${range(rec)}.`)}
+  else{const i=shows.findIndex(s=>s.id===d.id);const before=shows[i];shows[i]=rec;
+    toast(`Saved changes to “${rec.title}”.`,()=>{const j=shows.findIndex(s=>s.id===before.id);if(j>-1)shows[j]=before;state.day=before.day;renderAll()})}
+  state.mode="view";state.draft=null;state.selectedId=rec.id;state.day=rec.day;state.confirmDel=false;
+  // make sure the saved show is visible
+  if(!matches(rec)){state.genres.clear();state.q="";$("search").value=""}
+  renderAll();scrollTo(rec.start-30);
+}
+function startForm(draft){
+  state.returnTo=state.selectedId;
+  state.mode="form";state.tried=false;state.confirmDel=false;state.draft=draft;
+  state.day=draft.day;
+  renderDays();renderChips();renderTimeline();renderPanel();
+  scrollTo(draft.start-30);
+  if(window.innerWidth<=720)$("panel").scrollIntoView({behavior:"smooth",block:"start"});
+}
+function startAdd(day,start){
+  const from=start!=null?start:(state.day===DEMO.day?Math.ceil(DEMO.min/60)*60:10*60);
+  const s=start!=null?start:(findFree(day,60,null,from)??from);
+  startForm({id:null,title:"",host:"",genre:state.genres.size===1?[...state.genres][0]:"Community",day,start:s,end:Math.min(1440,s+60),desc:""});
+}
+function startEdit(s){startForm({...s})}
+function cancelForm(){
+  state.mode="view";state.draft=null;state.selectedId=state.returnTo&&getShow(state.returnTo)?state.returnTo:null;
+  renderAll();
+}
+
+/* ---------- actions ---------- */
+function select(id){
+  const s=getShow(id);if(!s)return;
+  state.selectedId=id;state.confirmDel=false;
+  const dayChanged=state.day!==s.day;state.day=s.day;
+  renderAll();
+  if(dayChanged||true){const w=$("tlWrap"),top=s.start/60*HOUR;if(top<w.scrollTop||top>w.scrollTop+w.clientHeight-60)scrollTo(s.start-30)}
+  if(window.innerWidth<=720)$("panel").scrollIntoView({behavior:"smooth",block:"start"});
+}
+function setDay(d){
+  if(state.mode==="form"){state.draft.day=d;$("f-day").value=d;refreshDraft(false);renderDays();renderChips();scrollTo(state.draft.start-30);return}
+  state.day=d;
+  const s=state.selectedId&&getShow(state.selectedId);
+  if(s&&s.day!==d)state.selectedId=null;
+  state.confirmDel=false;
+  renderAll();scrollForDay();
+}
+function removeSelected(){
+  const i=shows.findIndex(s=>s.id===state.selectedId);if(i<0)return;
+  const [gone]=shows.splice(i,1);
+  state.selectedId=null;state.confirmDel=false;renderAll();
+  toast(`Removed “${gone.title}” (${DAYS[gone.day].slice(0,3)} ${range(gone)}).`,()=>{
+    if(clashesFor(gone).length){toast("Can’t restore: that slot has since been taken.");return}
+    shows.push(gone);state.day=gone.day;state.selectedId=gone.id;renderAll();scrollTo(gone.start-30);
+  });
+}
+function renderAll(){
+  renderOnAir();renderDays();renderChips();renderTimeline();renderPanel();
+}
+
+let tTimer=null;
+function toast(msg,undo){
+  const el=$("toast");
+  el.innerHTML=`<span>${esc(msg)}</span>${undo?'<button type="button">Undo</button>':""}`;
+  el.classList.add("show");
+  clearTimeout(tTimer);tTimer=setTimeout(()=>el.classList.remove("show"),5500);
+  if(undo)el.querySelector("button").onclick=()=>{el.classList.remove("show");undo()};
+}
+
+/* ---------- events ---------- */
+$("days").addEventListener("click",e=>{const b=e.target.closest("[data-day]");if(b)setDay(+b.dataset.day)});
+$("days").addEventListener("keydown",e=>{
+  if(e.key!=="ArrowRight"&&e.key!=="ArrowLeft")return;
+  e.preventDefault();const d=(state.day+(e.key==="ArrowRight"?1:6))%7;setDay(d);
+  const b=$("days").querySelector(`[data-day="${d}"]`);b&&b.focus();
+});
+$("chips").addEventListener("click",e=>{
+  const b=e.target.closest("[data-genre]");if(!b)return;
+  const g=b.dataset.genre;
+  if(!g)state.genres.clear();else state.genres.has(g)?state.genres.delete(g):state.genres.add(g);
+  const s=state.selectedId&&getShow(state.selectedId);if(s&&!matches(s))state.selectedId=null;
+  renderDays();renderChips();renderTimeline();if(state.mode!=="form")renderPanel();
+});
+$("search").addEventListener("input",e=>{
+  state.q=e.target.value.trim();
+  renderDays();renderChips();renderTimeline();if(state.mode!=="form"){const s=state.selectedId&&getShow(state.selectedId);if(s&&!matches(s))state.selectedId=null;renderPanel()}
+});
+$("addBtn").addEventListener("click",()=>{
+  if(state.mode==="form"&&state.draft.id==null){$("f-title").focus();return}
+  startAdd(state.day);
+});
+$("timeline").addEventListener("click",e=>{
+  const b=e.target.closest(".block");
+  if(b){if(state.mode!=="form")select(+b.dataset.id);return}
+  const r=$("timeline").getBoundingClientRect();
+  let m=Math.floor((e.clientY-r.top)/HOUR*2)*30;
+  m=Math.max(0,Math.min(1410,m));
+  if(state.mode==="form"){
+    const d=state.draft,len=Math.max(15,d.end-d.start);
+    d.day=state.day;d.start=Math.min(m,1440-len);d.end=d.start+len;
+    $("f-day").value=d.day;syncTimeSelects();refreshDraft(false);
+  }else startAdd(state.day,m);
+});
+document.addEventListener("click",e=>{
+  const go=e.target.closest("[data-go]");
+  if(go&&state.mode!=="form"){select(+go.dataset.go);return}
+  if(go&&state.mode==="form"){toast("Finish or cancel the form first.");return}
+  const wk=e.target.closest(".week [data-day]");if(wk){setDay(+wk.dataset.day);return}
+  const a=e.target.closest("#panel [data-act]");if(!a)return;
+  const s=getShow(state.selectedId);
+  switch(a.dataset.act){
+    case "edit":if(s)startEdit(s);break;
+    case "del":state.confirmDel=true;renderPanel();break;
+    case "del-no":state.confirmDel=false;renderPanel();break;
+    case "del-yes":removeSelected();break;
+    case "close":state.selectedId=null;renderAll();break;
+  }
+});
+document.addEventListener("keydown",e=>{
+  if(e.key!=="Escape")return;
+  if(state.mode==="form")cancelForm();
+  else if(state.confirmDel){state.confirmDel=false;renderPanel()}
+  else if(state.selectedId!=null){state.selectedId=null;renderAll()}
+});
+
+/* ---------- init ---------- */
+renderClock();
+state.selectedId=(liveShow()||{}).id??null;
+renderAll();
+scrollForDay();
+})();
+</script>
+</body>
+</html>

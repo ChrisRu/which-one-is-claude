@@ -1,0 +1,989 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#171819">
+<title>Nighttrack · Capture Review</title>
+<style>
+  html { color-scheme: dark; background: #171819; }
+  body { margin: 0; }
+</style>
+</head>
+<body>
+<nighttrack-console></nighttrack-console>
+<script>
+(() => {
+  'use strict';
+
+  const stations = [
+    { name: 'Pine Hollow', code: 'PH-01' },
+    { name: 'Alder Crossing', code: 'AC-02' },
+    { name: 'Slate Ridge', code: 'SR-03' }
+  ];
+  const species = ['Red deer', 'Roe deer', 'Red fox', 'European badger', 'Wild boar', 'European hare', 'Other species'];
+  const records = [
+    [841, 0, '19', '02:14:38', 'Red deer',        94, 'deer'],
+    [840, 1, '19', '01:48:06', 'European badger', 87, 'badger'],
+    [839, 2, '18', '23:56:41', 'Red fox',         91, 'fox'],
+    [838, 0, '18', '22:37:12', 'Roe deer',        89, 'roe',    'Roe deer'],
+    [837, 1, '18', '21:08:53', 'No animal',       83, 'empty',  'empty'],
+    [836, 2, '18', '05:26:17', 'Wild boar',       92, 'boar'],
+    [835, 0, '18', '04:02:04', 'European hare',   24, 'empty'],
+    [834, 1, '17', '23:14:51', 'European hare',   83, 'hare',   'European hare'],
+    [833, 2, '17', '22:49:39', 'Red fox',         88, 'fox'],
+    [832, 0, '17', '04:42:25', 'Red deer',        96, 'deer',   'Red deer'],
+    [831, 1, '16', '23:50:31', 'European badger', 81, 'badger'],
+    [830, 2, '16', '21:51:09', 'No animal',       72, 'empty']
+  ];
+
+  const sceneWidth = 960;
+  const sceneHeight = 620;
+
+  function randomFrom(seed) {
+    return () => {
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+      return seed / 4294967296;
+    };
+  }
+
+  function ellipse(g, x, y, rx, ry, color, angle = 0) {
+    g.beginPath();
+    g.ellipse(x, y, rx, ry, angle, 0, Math.PI * 2);
+    g.fillStyle = color;
+    g.fill();
+  }
+
+  function fill(g, outline, color) {
+    g.fillStyle = color;
+    g.fill(new Path2D(outline));
+  }
+
+  function stroke(g, outline, color, width) {
+    g.strokeStyle = color;
+    g.lineWidth = width;
+    g.stroke(new Path2D(outline));
+  }
+
+  function drawTree(g, random, x, base, width, height, lean, depth, evergreen) {
+    const top = base - height;
+    const crown = x + lean;
+    const trunk = new Path2D(
+      `M ${x - width * .65} ${base + 8} Q ${x - width * .31} ${base - 15} ${x - width * .28} ${base - 70}
+       L ${crown - width * .15} ${top} L ${crown + width * .16} ${top}
+       L ${x + width * .39} ${base - 47} Q ${x + width * .49} ${base - 9} ${x + width * .7} ${base + 4} Z`
+    );
+    const bark = g.createLinearGradient(x - width * .5, 0, x + width * .55, 0);
+    bark.addColorStop(0, depth ? '#242825' : '#141715');
+    bark.addColorStop(.4, depth ? '#404640' : '#303630');
+    bark.addColorStop(.68, depth ? '#50574f' : '#464d44');
+    bark.addColorStop(1, '#171b18');
+    g.fillStyle = bark;
+    g.fill(trunk);
+    g.save();
+    g.clip(trunk);
+    for (let i = 0; i < width * 8; i++) {
+      const y = base - random() * height;
+      const center = x + lean * ((base - y) / height);
+      const bx = center + (random() - .5) * width * 1.1;
+      g.strokeStyle = random() > .56 ? 'rgba(153,159,145,.23)' : 'rgba(8,11,9,.39)';
+      g.lineWidth = .5 + random() * width * .032;
+      g.beginPath();
+      g.moveTo(bx, y);
+      g.lineTo(bx + lean * .05 + (random() - .5) * 4, y - 5 - random() * 44);
+      g.stroke();
+    }
+    g.restore();
+    for (const side of [-1, 1]) {
+      for (let j = 0; j < (evergreen ? 8 : 5); j++) {
+        const fraction = .29 + (j + random() * .55) * (evergreen ? .075 : .115);
+        const y = base - height * fraction;
+        if (y < -110) continue;
+        const bx = x + lean * fraction;
+        const reach = (width * 1.3 + random() * height * .19) * side;
+        const tipY = y + (evergreen ? 6 : -14) - random() * (evergreen ? 27 : 74);
+        g.strokeStyle = depth ? '#353a34' : '#232824';
+        g.lineWidth = Math.max(1, width * (.09 + random() * .07));
+        g.beginPath();
+        g.moveTo(bx, y);
+        g.quadraticCurveTo(bx + reach * .43, y - 3, bx + reach, tipY);
+        g.stroke();
+        for (let k = 0; k < (evergreen ? 11 : 4); k++) {
+          const t = .22 + random() * .83;
+          const tx = bx + reach * t;
+          const ty = y + (tipY - y) * t;
+          g.lineWidth = .6 + random() * 1.4;
+          g.beginPath();
+          g.moveTo(tx, ty);
+          g.lineTo(tx + reach * (.07 + random() * .26), ty - 5 - random() * 30);
+          g.stroke();
+          if (evergreen) {
+            for (let n = 0; n < 7; n++) {
+              ellipse(g, tx + (random() - .34) * 33, ty + (random() - .5) * 18,
+                3 + random() * 9, 1 + random() * 3,
+                n % 2 ? '#292e29' : '#3a4039', (random() - .5) * .65);
+            }
+          }
+        }
+      }
+    }
+  }
+
+  function drawBrush(g, random, x, y, height, near) {
+    const palette = near ? ['#30362e', '#4d5347', '#656a5b', '#272d27'] :
+      ['#393f35', '#53594b', '#474e41', '#616656'];
+    for (let i = 0; i < 4 + height / 5; i++) {
+      const start = x + (random() - .5) * height * .7;
+      const tip = start + (random() - .5) * height * 1.25;
+      const end = y - height * (.27 + random() * .82);
+      g.strokeStyle = palette[Math.floor(random() * palette.length)];
+      g.lineWidth = .5 + random() * (near ? 1.9 : 1);
+      g.beginPath();
+      g.moveTo(start, y);
+      g.quadraticCurveTo(start + (tip - start) * .12, y - (y - end) * .62, tip, end);
+      g.stroke();
+      if (random() > .64) ellipse(g, tip, end, 1.2 + height * .024, 2 + height * .045, g.strokeStyle, -.7);
+    }
+  }
+
+  function fur(g, random, outline, bounds, colors, flecks) {
+    const [x, y, width, height] = bounds;
+    const shape = new Path2D(outline);
+    const shading = g.createLinearGradient(x, y, x + width * .18, y + height);
+    colors.forEach((color, i) => shading.addColorStop(i / (colors.length - 1), color));
+    g.fillStyle = shading;
+    g.fill(shape);
+    g.save();
+    g.clip(shape);
+    for (let i = 0; i < flecks; i++) {
+      const fx = x + random() * width;
+      const fy = y + random() * height;
+      g.beginPath();
+      g.moveTo(fx, fy);
+      g.lineTo(fx + 1 + random() * 5, fy + .2 + random() * 2.3);
+      g.lineWidth = .35 + random() * .85;
+      g.strokeStyle = random() > .48 ? 'rgba(232,232,211,.17)' : 'rgba(13,17,13,.23)';
+      g.stroke();
+    }
+    g.restore();
+  }
+
+  function drawDeer(g, random, antlers) {
+    const hide = 'M-138 -91 C-151 -105 -169 -105 -181 -94 L-202 -81 Q-215 -74 -204 -66 Q-198 -61 -185 -65 L-163 -70 C-148 -63 -148 -44 -136 -25 Q-125 4 -101 21 C-64 40 -5 25 41 24 C80 28 112 22 125 4 C138 -10 130 -37 111 -48 C88 -62 55 -57 20 -51 C-15 -46 -48 -52 -77 -49 Q-105 -49 -117 -66 Z';
+    fill(g, 'M-104 1 Q-98 28 -93 55 L-100 81 L-107 115 L-97 116 L-88 84 L-78 59 L-76 10Z', '#464d43');
+    fill(g, 'M58 9 Q79 40 91 59 L87 89 L75 113 L84 115 L100 89 L105 54 L89 10Z', '#4d5349');
+    fur(g, random, 'M78 -17 Q116 -18 115 9 Q106 40 94 56 L99 83 L91 120 L78 122 L85 112 L87 84 L77 61 Q77 48 66 31 Q49 3 78 -17Z',
+      [50, -20, 70, 146], ['#7c8273', '#6e7467', '#3d443a'], 290);
+    fur(g, random, 'M-117 -10 Q-95 -8 -94 24 L-101 57 L-110 77 L-109 110 L-116 124 L-128 123 L-121 111 L-119 77 L-117 50 Q-122 20 -123 11Z',
+      [-130, -11, 39, 138], ['#7d8374', '#6f7668', '#40473d'], 210);
+    fill(g, 'M109 -31 Q130 -39 143 -51 Q146 -32 133 -21 Q126 -18 119 -15Z', '#8e9283');
+    fill(g, 'M116 -34 Q131 -39 143 -51 Q137 -35 124 -26Z', '#51584d');
+
+    if (antlers) {
+      g.lineCap = 'round';
+      stroke(g, 'M-156 -96 Q-159 -115 -175 -131 Q-186 -142 -185 -161 M-174 -130 Q-193 -134 -203 -145 M-181 -142 Q-168 -153 -174 -169 M-188 -141 Q-199 -151 -199 -162 M-145 -99 Q-137 -118 -130 -131 Q-123 -145 -132 -165 M-131 -133 Q-113 -138 -109 -155 M-126 -147 Q-118 -155 -121 -172 M-136 -121 Q-124 -122 -115 -131', '#a4a798', 3.1);
+      stroke(g, 'M-156 -97 Q-160 -116 -175 -131 M-145 -98 Q-140 -116 -131 -131', '#d0cdb8', 1.2);
+    }
+    fill(g, 'M-149 -92 Q-143 -110 -116 -112 Q-116 -95 -132 -87Z', '#888d7e');
+    fill(g, 'M-144 -94 Q-136 -106 -120 -109 Q-127 -98 -137 -92Z', '#444c41');
+    fill(g, 'M-168 -96 Q-180 -111 -200 -108 Q-193 -95 -178 -89Z', '#70786b');
+    fur(g, random, hide, [-213, -108, 350, 151], ['#b4b5a3', '#969b89', '#767e6e', '#454d42'], 3100);
+    fill(g, 'M-185 -65 Q-172 -69 -161 -75 Q-152 -71 -146 -55 Q-140 -34 -123 -18 Q-114 -9 -101 -7 Q-114 4 -128 -11 Q-143 -28 -150 -50 Q-157 -65 -168 -64 Q-181 -61 -185 -65Z', 'rgba(202,200,179,.37)');
+    fill(g, 'M-92 20 Q-49 30 -11 26 Q24 21 44 23 Q9 40 -57 35 Q-81 31 -92 20Z', 'rgba(32,40,32,.22)');
+    stroke(g, 'M-109 -40 Q-92 -29 -89 -9 M91 -40 Q114 -31 118 -12', 'rgba(207,209,190,.25)', 2.5);
+    fill(g, 'M-207 -79 Q-199 -79 -196 -73 Q-198 -66 -206 -68 Q-212 -72 -207 -79Z', '#282d28');
+    stroke(g, 'M-201 -66 Q-191 -64 -184 -68', '#42483f', 1.2);
+    ellipse(g, -171, -89, 5, 3.2, '#30352e', -.15);
+    ellipse(g, -171.8, -90, 1.65, 1.45, '#e2dfbc');
+    ellipse(g, -172.2, -90.2, .7, .7, '#fff9dd');
+    fill(g, 'M-129 119 L-114 119 L-116 124 L-130 124Z M77 118 L93 115 L91 122 L76 123Z', '#292f29');
+  }
+
+  const smallAnimals = {
+    fox: {
+      body: 'M-110 -23 L-126 -38 L-116 -42 L-110 -69 L-94 -51 L-78 -65 L-78 -40 Q-63 -29 -42 -34 C-13 -46 28 -44 57 -28 Q79 -17 65 0 Q43 15 17 10 Q-34 20 -64 4 Q-76 -10 -90 -12 L-115 -12 L-130 -21Z',
+      tail: 'M54 -20 Q83 -24 109 -6 Q140 16 174 8 Q167 34 137 38 Q102 43 64 13Z',
+      legs: 'M-62 -5 L-55 16 L-59 45 L-68 46 L-69 38 L-68 12 L-76 -4Z M42 -4 Q64 1 56 18 L63 40 L58 46 L47 46 L48 29 L37 17 L31 2Z',
+      accent: 'M-126 -18 Q-103 -20 -93 -22 Q-80 -21 -72 -6 Q-55 8 -36 10 Q-59 16 -72 4 Q-83 -10 -94 -12 L-115 -12Z M149 12 Q163 13 174 8 Q168 28 150 35 Q155 19 149 12Z',
+      eye: [-106, -34], nose: [-128, -21], colors: ['#a6a490', '#888d79', '#626b5c', '#40493f'],
+      bounds: [-133, -72, 208, 98]
+    },
+    badger: {
+      body: 'M-119 -5 Q-117 -19 -103 -25 L-89 -39 Q-79 -49 -69 -39 C-51 -45 -28 -48 4 -45 Q63 -44 83 -14 Q101 11 76 23 Q34 36 -13 23 Q-52 27 -70 12 Q-98 19 -115 7Z',
+      tail: 'M72 -11 Q91 -9 100 12 Q87 22 77 13Z',
+      legs: 'M-69 9 L-63 34 Q-73 42 -87 36 L-83 15Z M57 16 Q70 15 76 21 L68 37 L53 38 L51 33Z',
+      accent: 'M-118 -4 Q-106 -21 -89 -33 Q-83 -40 -73 -40 Q-57 -36 -54 -25 Q-73 -27 -87 -10 L-110 7 Q-118 3 -118 -4Z M-109 10 Q-93 2 -78 -13 Q-67 -22 -57 -20 Q-62 -10 -67 3 Q-90 21 -109 10Z',
+      eye: [-96, -10], nose: [-117, 0], colors: ['#a4a79a', '#878f81', '#60695d', '#373f36'],
+      bounds: [-122, -50, 220, 88]
+    },
+    boar: {
+      body: 'M-127 -3 L-118 -19 Q-105 -27 -99 -48 L-90 -73 Q-75 -72 -59 -57 C-27 -83 41 -77 77 -53 Q113 -30 99 1 Q83 19 43 22 L-24 24 Q-55 17 -74 13 L-114 18 Q-128 15 -127 -3Z',
+      tail: 'M89 -39 Q106 -44 119 -36 L115 -31 Q105 -37 98 -27Z',
+      legs: 'M-59 8 L-49 32 L-55 52 L-69 54 L-71 48 L-65 29 L-77 11Z M71 8 L84 25 L77 52 L62 53 L63 45 L67 29 L55 18Z',
+      accent: 'M-117 15 Q-108 15 -103 8 Q-103 17 -111 20Z M-89 -71 Q-80 -67 -72 -52 L-87 -48Z',
+      eye: [-94, -29], nose: [-123, 1], colors: ['#777c70', '#606758', '#4b5448', '#303a31'],
+      bounds: [-130, -84, 238, 113]
+    },
+    hare: {
+      body: 'M-68 8 Q-66 -6 -50 -19 Q-63 -33 -65 -58 Q-68 -81 -58 -82 Q-44 -79 -36 -45 Q-42 -91 -32 -91 Q-16 -86 -17 -38 Q-11 -28 -5 -17 Q14 -30 37 -27 Q70 -23 78 4 Q83 23 63 34 Q33 46 8 33 Q-13 31 -26 24 Q-41 23 -52 21 Q-66 20 -68 8Z',
+      tail: 'M67 -1 Q77 -14 90 -6 Q99 7 87 16 L72 20Z',
+      legs: 'M-20 23 L-15 38 L-29 42 L-46 39 L-40 34 L-31 34 L-30 23Z M43 25 Q67 23 65 38 Q53 49 14 43 L10 39 L34 35Z',
+      accent: 'M-59 -76 Q-50 -72 -43 -44 L-48 -46 Q-58 -64 -59 -76Z M-31 -85 Q-23 -82 -21 -53 L-27 -56Z M-65 13 Q-48 13 -38 20 Q-26 27 -17 27 Q-42 28 -53 23Z',
+      eye: [-46, -4], nose: [-65, 10], colors: ['#a6a794', '#939783', '#68705e', '#424b3f'],
+      bounds: [-70, -95, 153, 146]
+    }
+  };
+
+  function drawAnimal(g, random, animal) {
+    if (animal === 'deer' || animal === 'roe') {
+      drawDeer(g, random, animal === 'deer');
+      return;
+    }
+    const figure = smallAnimals[animal];
+    fill(g, figure.legs, '#50594d');
+    fur(g, random, figure.tail, [45, -53, 135, 95], ['#777e70', '#667060', '#3f483d'], 490);
+    fur(g, random, figure.body, figure.bounds, figure.colors, 2250);
+    fill(g, figure.accent, animal === 'badger' ? 'rgba(211,213,195,.64)' : 'rgba(200,200,180,.44)');
+    ellipse(g, ...figure.nose, 4.5, 3.5, '#282e29');
+    ellipse(g, ...figure.eye, 4, 2.7, '#252b26');
+    ellipse(g, figure.eye[0] - .4, figure.eye[1] - .55, 1.55, 1.4, '#e6dfbd');
+  }
+
+  function paintScene(canvas, capture) {
+    const g = canvas.getContext('2d', { willReadFrequently: true });
+    const random = randomFrom(capture.id * 307 + capture.station * 613);
+    const { animal, station, id } = capture;
+    const clearing = [534, 432, 576][station];
+    g.save();
+    g.scale(canvas.width / sceneWidth, canvas.height / sceneHeight);
+    g.lineCap = 'round';
+    const background = g.createRadialGradient(clearing, 310, 20, clearing, 310, 650);
+    background.addColorStop(0, '#62685f');
+    background.addColorStop(.33, '#474f46');
+    background.addColorStop(.68, '#262d27');
+    background.addColorStop(1, '#101512');
+    g.fillStyle = background;
+    g.fillRect(0, 0, 960, 620);
+
+    const ground = g.createLinearGradient(0, 326, 0, 620);
+    ground.addColorStop(0, '#3e473d');
+    ground.addColorStop(.58, '#5a6052');
+    ground.addColorStop(1, '#393f35');
+    fill(g, 'M0 346 Q242 322 374 348 Q511 326 677 351 Q812 325 960 345 L960 620 H0Z', ground);
+
+    if (station === 1) {
+      const water = g.createLinearGradient(0, 347, 0, 620);
+      water.addColorStop(0, '#697367');
+      water.addColorStop(.54, '#485951');
+      water.addColorStop(1, '#293933');
+      fill(g, 'M413 352 Q458 367 448 389 Q413 415 502 446 Q569 474 385 526 Q282 557 313 620 H49 Q69 569 264 512 Q373 478 337 440 Q297 399 396 365Z', water);
+      for (let i = 0; i < 135; i++) {
+        const t = random();
+        const y = 358 + t * 262;
+        const x = 434 - t * t * 244 + Math.sin(t * 6.7) * 64 + (random() - .5) * (35 + t * 98);
+        ellipse(g, x, y, 2 + random() * (5 + t * 24), .4 + t * 1.6, i % 2 ? '#728278' : '#394d44', -.1);
+      }
+    } else {
+      const trail = g.createRadialGradient(clearing, 484, 24, clearing, 484, 410);
+      trail.addColorStop(0, '#73776a');
+      trail.addColorStop(.65, '#606458');
+      trail.addColorStop(1, '#454c41');
+      fill(g, `M${clearing - 16} 345 Q${clearing - 79} 387 ${clearing - 99} 436 Q${clearing - 165} 500 280 620 H884 Q723 535 ${clearing + 105} 457 Q${clearing + 68} 385 ${clearing + 13} 345Z`, trail);
+    }
+
+    for (let i = 0; i < 3200; i++) {
+      const y = 334 + Math.pow(random(), .83) * 289;
+      const x = random() * 970;
+      const scale = (y - 310) / 285;
+      const leaf = random() < .2;
+      const color = ['rgba(31,39,31,.32)', 'rgba(163,166,149,.25)', 'rgba(23,29,23,.24)', 'rgba(122,128,112,.36)'][i % 4];
+      ellipse(g, x, y, (.8 + random() * (leaf ? 10 : 4)) * scale, (.65 + random() * 2.3) * scale, color, (random() - .5) * .8);
+    }
+
+    for (let i = 0; i < 114; i++) {
+      const x = random() * 975;
+      const y = 324 + random() * 44;
+      const w = .6 + random() * 5.4;
+      const height = 65 + random() * 340;
+      const lean = (random() - .5) * 44;
+      g.strokeStyle = ['#394338', '#535d50', '#343d35', '#4c564c', '#666e63'][i % 5];
+      g.lineWidth = w;
+      g.beginPath();
+      g.moveTo(x, y);
+      g.lineTo(x + lean, y - height);
+      g.stroke();
+      if (i % 2 === 0) {
+        const by = y - height * (.17 + random() * .49);
+        g.lineWidth = w * .46;
+        g.beginPath();
+        g.moveTo(x + lean * (y - by) / height, by);
+        g.lineTo(x + (random() - .5) * 61, by - 15 - random() * 30);
+        g.stroke();
+      }
+    }
+
+    for (let i = 0; i < 26; i++) {
+      const x = i * 38 + random() * 32;
+      const base = 350 + random() * 46;
+      if (Math.abs(x - clearing) < 103 && i % 3) continue;
+      drawTree(g, random, x, base, 8 + random() * 22, 290 + random() * 310,
+        (random() - .5) * 83, 1, station === 0 || i % 3 === 0);
+    }
+
+    const flankTrees = [
+      [[20, 509, 79, 685, 34], [154, 415, 38, 532, -25], [288, 384, 21, 494, -41], [748, 391, 30, 499, 16], [889, 473, 73, 703, -31]],
+      [[38, 486, 71, 627, -29], [197, 396, 31, 545, 49], [652, 385, 26, 449, -41], [824, 452, 62, 650, 43], [951, 511, 54, 689, -58]],
+      [[-4, 483, 83, 663, 25], [177, 412, 49, 571, -36], [312, 383, 22, 520, 19], [726, 389, 24, 537, -66], [908, 457, 66, 580, -26]]
+    ][station];
+    for (const [x, base, width, height, lean] of flankTrees) {
+      drawTree(g, random, x, base, width, height, lean, 0, station !== 1);
+    }
+
+    if (station === 2) {
+      for (let i = 0; i < 23; i++) {
+        const x = random() > .48 ? 745 + random() * 208 : random() * 274;
+        const y = 398 + random() * 184;
+        const w = 13 + random() * 63;
+        const h = 7 + random() * 31;
+        fill(g, `M${x - w} ${y} L${x - w * .68} ${y - h * .78} L${x + w * .26} ${y - h} L${x + w} ${y - h * .48} L${x + w * .63} ${y + 5}Z`, '#424b44');
+        stroke(g, `M${x - w * .65} ${y - h * .68} L${x + w * .23} ${y - h * .86} L${x + w * .82} ${y - h * .43}`, '#666e64', 1.8);
+      }
+    }
+
+    for (let i = 0; i < 190; i++) {
+      const x = random() * 960;
+      const y = 347 + random() * 278;
+      const opening = 72 + (y - 347) * .62;
+      if (Math.abs(x - clearing) < opening && random() < .87) continue;
+      drawBrush(g, random, x, y, (14 + random() * 29) * (.48 + (y - 347) / 242), false);
+    }
+
+    if (animal !== 'empty') {
+      const tall = animal === 'deer' || animal === 'roe';
+      const sizes = { deer: 1.15, roe: .89, fox: 1.12, badger: 1.10, boar: 1.26, hare: .89 };
+      const size = sizes[animal] * (id === 841 ? 1 : .91 + random() * .15);
+      const x = id === 841 ? 538 : clearing + (random() - .5) * 174;
+      const y = id === 841 ? 396 : (tall ? 384 : 440) + random() * 39;
+      const foot = y + (tall ? 119 : 45) * size;
+      const shadow = g.createRadialGradient(x, foot, 4, x, foot, (tall ? 143 : 112) * size);
+      shadow.addColorStop(0, 'rgba(13,19,14,.58)');
+      shadow.addColorStop(1, 'rgba(13,19,14,0)');
+      ellipse(g, x, foot + 1, (tall ? 146 : 116) * size, 16 * size, shadow, -.035);
+      g.save();
+      g.translate(x, y);
+      g.scale(id === 839 || id === 831 ? -size : size, size);
+      drawAnimal(g, random, animal);
+      g.restore();
+    }
+
+    for (let i = 0; i < 60; i++) {
+      const x = random() > .46 ? 782 + random() * 196 : random() * 185;
+      const y = 458 + random() * 175;
+      drawBrush(g, random, x, y, 23 + random() * 67, true);
+    }
+
+    const vignette = g.createRadialGradient(clearing, 335, 128, clearing, 335, 625);
+    vignette.addColorStop(0, 'rgba(5,9,6,0)');
+    vignette.addColorStop(.61, 'rgba(5,9,6,.11)');
+    vignette.addColorStop(1, 'rgba(4,8,6,.73)');
+    g.fillStyle = vignette;
+    g.fillRect(0, 0, 960, 620);
+    g.restore();
+
+    const grain = g.getImageData(0, 0, canvas.width, canvas.height);
+    const pixels = grain.data;
+    for (let row = 0; row < canvas.height; row++) {
+      const scan = row % 7 === 0 ? -2 : 0;
+      for (let col = 0; col < canvas.width; col++) {
+        const offset = (row * canvas.width + col) * 4;
+        const tone = (random() - .5) * 25 + scan;
+        pixels[offset] += tone;
+        pixels[offset + 1] += tone;
+        pixels[offset + 2] += tone;
+      }
+    }
+    g.putImageData(grain, 0, 0);
+  }
+
+  const template = document.createElement('template');
+  template.innerHTML = `
+  <style>
+    :host {
+      display: block;
+      min-height: 100vh;
+      --page: #171819;
+      --panel: #1e2021;
+      --line: #353735;
+      --muted: #a3a49e;
+      --faint: #80837c;
+      --text: #f0efea;
+      --amber: #f4bc70;
+      --green: #a6c09c;
+      --mono: ui-monospace, "SFMono-Regular", Consolas, monospace;
+      color: var(--text);
+      background: radial-gradient(ellipse at 62% -72%, #323027 0, transparent 67%), var(--page);
+      font: 13px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif;
+      color-scheme: dark;
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    h1, h2, p { margin: 0; }
+    button, select { font: inherit; }
+    button { color: inherit; cursor: pointer; }
+    button:disabled, select:disabled { cursor: default; }
+    button:focus-visible, select:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
+    [hidden] { display: none !important; }
+    .masthead { border-bottom: 1px solid #30322f; background: #191b1bf0; }
+    .mast-inner { min-height: 61px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .mast-inner, main { max-width: 1440px; padding-inline: 24px; margin-inline: auto; }
+    .brand { display: flex; align-items: center; gap: 10px; text-transform: uppercase; }
+    .brand strong { display: block; font-size: 15px; font-weight: 790; letter-spacing: .19em; line-height: 1.1; }
+    .brand small { display: block; margin-top: 4px; color: var(--muted); font: 9px/1 var(--mono); letter-spacing: .105em; }
+    .logo { position: relative; width: 34px; height: 34px; color: var(--amber); border: 1px solid #6c5437; border-radius: 8px; background: #32291e; flex: none; }
+    .logo::before { content: ""; position: absolute; inset: 8px; border: 1px solid currentColor; border-radius: 50%; }
+    .logo::after { content: ""; position: absolute; top: 14px; left: 14px; width: 4px; height: 4px; border-radius: 50%; background: currentColor; box-shadow: 0 0 7px #eeb57180; }
+    .logo i { position: absolute; inset: 5px; background: linear-gradient(currentColor,currentColor) 50% 0/1px 5px, linear-gradient(currentColor,currentColor) 100% 50%/5px 1px, linear-gradient(currentColor,currentColor) 50% 100%/1px 5px, linear-gradient(currentColor,currentColor) 0 50%/5px 1px; background-repeat: no-repeat; }
+    .session { display: flex; gap: 8px; align-items: center; font-size: 11px; color: var(--muted); white-space: nowrap; }
+    .dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: currentColor; flex: none; }
+    .session .dot { color: var(--green); width: 6px; height: 6px; box-shadow: 0 0 0 3px #a6c09c18; }
+    .intro { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding-block: 23px 20px; }
+    h1 { font-size: clamp(25px, 4vw, 34px); letter-spacing: -.045em; font-weight: 690; line-height: 1.09; }
+    .intro p { margin-top: 7px; color: var(--muted); font-size: 12px; }
+    .intro p span { margin-inline: 4px; color: #686b63; }
+    .summary { width: 250px; flex: none; padding: 9px 12px 10px; border: 1px solid var(--line); border-radius: 8px; background: #202121; }
+    .summary-line { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+    .summary strong { font-size: 12px; font-weight: 680; color: var(--amber); white-space: nowrap; }
+    .summary small { color: var(--muted); font: 10px/1.2 var(--mono); white-space: nowrap; }
+    .meter { height: 4px; margin-top: 8px; overflow: hidden; border-radius: 3px; background: #3a3a34; }
+    .meter > span { display: block; height: 100%; width: 0; border-radius: inherit; background: var(--amber); transition: width 180ms ease; }
+    .workspace { display: grid; grid-template-columns: 198px minmax(0, 1fr) 216px; grid-template-areas: "queue viewer review"; gap: 12px; height: clamp(505px, calc(100dvh - 220px), 720px); }
+    .panel { min-width: 0; min-height: 0; display: flex; flex-direction: column; overflow: hidden; border: 1px solid var(--line); background: var(--panel); border-radius: 10px; }
+    .panel h2 { font-size: 14px; letter-spacing: -.015em; font-weight: 680; }
+    .queue { grid-area: queue; }
+    .viewer { grid-area: viewer; }
+    .review { grid-area: review; }
+    .queue-heading, .viewer-heading, .review-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .queue-heading { padding: 13px 12px 10px; }
+    .count { color: var(--muted); background: #2c2e2c; border: 1px solid #3b3e38; padding: 2px 6px; border-radius: 5px; font: 10px/1.25 var(--mono); }
+    .filters { display: grid; gap: 6px; padding: 0 10px 11px; border-bottom: 1px solid var(--line); }
+    .select-box { position: relative; min-width: 0; }
+    .select-box::after { content: ""; position: absolute; right: 12px; top: 50%; width: 6px; height: 6px; margin-top: -5px; border-right: 1px solid #b7b7ae; border-bottom: 1px solid #b7b7ae; transform: rotate(45deg); pointer-events: none; }
+    select { appearance: none; display: block; width: 100%; min-width: 0; min-height: 33px; padding: 5px 24px 5px 9px; border: 1px solid #42443e; border-radius: 6px; color: var(--text); background: #252727; overflow: hidden; text-overflow: ellipsis; }
+    select:hover { border-color: #66665a; }
+    .filters select { font-size: 11px; }
+    .filter-icon { position: absolute; left: 9px; top: 50%; transform: translateY(-50%); width: 13px; color: #a5a79e; text-align: center; font-size: 13px; pointer-events: none; }
+    .filters .select-box select { padding-left: 28px; }
+    .queue-list { flex: 1; min-height: 0; overflow: auto; scrollbar-width: thin; scrollbar-color: #52534a transparent; padding: 5px; }
+    .capture-row { position: relative; display: grid; grid-template-columns: 48px minmax(0,1fr) 8px; align-items: center; gap: 7px; min-height: 56px; width: 100%; padding: 5px 5px 5px 6px; text-align: left; border: 1px solid transparent; border-radius: 6px; background: transparent; }
+    .capture-row + .capture-row { margin-top: 2px; }
+    .capture-row:hover { background: #292b29; }
+    .capture-row[aria-current="true"] { background: #372e22; border-color: #725637; }
+    .capture-row[aria-current="true"]::before { content: ""; position: absolute; left: -1px; top: 9px; bottom: 9px; width: 2px; border-radius: 2px; background: var(--amber); }
+    .thumb { width: 48px; height: 36px; object-fit: cover; border: 1px solid #51534b; border-radius: 4px; background: #191d19; }
+    .row-title, .row-time { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .row-title { font-size: 11px; font-weight: 640; }
+    .row-time { color: var(--muted); font: 8.5px/1.5 var(--mono); margin-top: 4px; letter-spacing: -.025em; }
+    .row-state { font-size: 10px; line-height: 1; color: var(--green); text-align: center; }
+    .capture-row[data-state="pending"] .row-state { color: var(--amber); }
+    .capture-row[data-state="empty"] .row-state { color: var(--muted); }
+    .list-empty { padding: 15px 8px; color: var(--muted); font-size: 12px; }
+    .viewer-heading { min-height: 55px; padding: 9px 12px; }
+    .viewer-heading p { margin-top: 2px; color: var(--muted); font-size: 11px; }
+    .camera { padding: 4px 6px; border: 1px solid #3d4039; border-radius: 4px; color: #b9bcb2; font: 10px/1.1 var(--mono); white-space: nowrap; }
+    .frame { flex: 1; position: relative; isolation: isolate; overflow: hidden; min-height: 0; margin-inline: 10px; border-radius: 6px; border: 1px solid #41463e; background: #101411; touch-action: pan-y; }
+    .frame.is-zoomed { cursor: grab; touch-action: none; }
+    .frame.is-dragging { cursor: grabbing; }
+    .hero { position: absolute; width: 100%; height: 100%; inset: 0; object-fit: contain; transform-origin: center; pointer-events: none; }
+    .frame-shade { position: absolute; inset: 0; background: linear-gradient(180deg,#080b0980,transparent 15%,transparent 75%,#080b09cf); pointer-events: none; }
+    .frame-data { display: flex; justify-content: space-between; gap: 8px; position: absolute; inset: auto 13px 11px; color: #dedfd2; font: 10px/1.3 var(--mono); letter-spacing: .02em; text-shadow: 0 1px 4px #000; pointer-events: none; }
+    .frame-data span:last-child { color: #c2c7ba; }
+    .bracket { position: absolute; width: 13px; height: 13px; border-color: #d7dbce92; border-style: solid; pointer-events: none; }
+    .bracket.tl { top: 12px; left: 12px; border-width: 1px 0 0 1px; }
+    .bracket.tr { top: 12px; right: 12px; border-width: 1px 1px 0 0; }
+    .bracket.bl { bottom: 34px; left: 12px; border-width: 0 0 1px 1px; }
+    .bracket.br { bottom: 34px; right: 12px; border-width: 0 1px 1px 0; }
+    .viewer-empty { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; text-align: center; padding: 12px; }
+    .viewer-empty strong { margin-bottom: 5px; font-size: 15px; }
+    .viewer-empty p { color: var(--muted); margin-bottom: 15px; }
+    .view-tools, .navigation { display: flex; align-items: center; justify-content: space-between; gap: 7px; padding-inline: 11px; }
+    .view-tools { min-height: 49px; }
+    .zoom-group { display: flex; align-items: center; min-width: 117px; border: 1px solid #41443d; border-radius: 6px; overflow: hidden; background: #242625; }
+    .zoom-group button { width: 30px; height: 28px; padding: 0; background: transparent; border: 0; font-size: 17px; }
+    .zoom-group button:focus-visible { outline-offset: -2px; }
+    .zoom-group output { min-width: 49px; padding-inline: 5px; text-align: center; color: #deded6; font: 10px/1.3 var(--mono); }
+    .navigation { min-height: 53px; border-top: 1px solid var(--line); background: #202222; }
+    .position { white-space: nowrap; color: var(--muted); font: 11px/1.3 var(--mono); letter-spacing: .045em; }
+    .position strong { color: var(--text); font-weight: 600; }
+    .button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 32px; padding: 5px 9px; border: 1px solid #43463f; border-radius: 6px; background: #292b29; font-size: 11px; font-weight: 620; white-space: nowrap; }
+    .button:hover:not(:disabled), .zoom-group button:hover:not(:disabled) { background: #353831; border-color: #64675b; }
+    .button:active:not(:disabled) { transform: translateY(1px); }
+    .button:disabled, .zoom-group button:disabled { opacity: .45; }
+    .next { border-color: #665237; background: #30291f; color: var(--amber); }
+    .next:hover:not(:disabled) { background: #423323; border-color: #957041; }
+    .frame-icon { width: 12px; height: 12px; background: linear-gradient(currentColor,currentColor) top left/5px 1px, linear-gradient(currentColor,currentColor) top left/1px 5px, linear-gradient(currentColor,currentColor) top right/5px 1px, linear-gradient(currentColor,currentColor) top right/1px 5px, linear-gradient(currentColor,currentColor) bottom left/5px 1px, linear-gradient(currentColor,currentColor) bottom left/1px 5px, linear-gradient(currentColor,currentColor) bottom right/5px 1px, linear-gradient(currentColor,currentColor) bottom right/1px 5px; background-repeat: no-repeat; }
+    .arrow { font-size: 15px; line-height: 1; }
+    .review-heading { min-height: 49px; padding-inline: 13px; border-bottom: 1px solid var(--line); }
+    .review-content { padding: 13px; }
+    .review-placeholder { color: var(--muted); padding: 13px; font-size: 12px; }
+    .status { display: inline-flex; align-items: center; gap: 6px; padding: 4px 7px; border: 1px solid #59462e; border-radius: 5px; color: var(--amber); background: #342b20; font-size: 10px; font-weight: 670; }
+    .status .dot { width: 6px; height: 6px; }
+    .status[data-state="reviewed"] { color: #bad3af; background: #29342a; border-color: #485c45; }
+    .status[data-state="empty"] { color: #d0d3c9; background: #30332f; border-color: #4d534a; }
+    .review-label { margin-top: 8px; color: var(--muted); overflow-wrap: anywhere; font-size: 11px; }
+    .detector { margin-top: 15px; padding: 10px; background: #262826; border: 1px solid #3a3d36; border-radius: 7px; }
+    .eyebrow { color: #b1b3a9; font: 9px/1.3 var(--mono); letter-spacing: .11em; text-transform: uppercase; }
+    .detection { display: flex; justify-content: space-between; align-items: baseline; gap: 5px; margin-top: 7px; }
+    .detection strong { font-size: 12px; line-height: 1.25; font-weight: 640; }
+    .detection span { color: var(--amber); font: 11px/1.25 var(--mono); }
+    .detector .meter { margin-top: 7px; height: 3px; }
+    .form { border-top: 1px solid var(--line); margin-top: 16px; padding-top: 14px; display: grid; gap: 8px; }
+    .form label { font-size: 11px; font-weight: 660; }
+    .form select { min-height: 36px; font-size: 12px; }
+    .form select[aria-invalid="true"] { border-color: var(--amber); }
+    .form .button { min-height: 36px; }
+    .save { margin-top: 2px; background: var(--amber); border-color: var(--amber); color: #211a12; font-weight: 760; }
+    .save:hover:not(:disabled) { background: #ffd297; border-color: #ffd297; }
+    .empty-button { background: transparent; color: #d0d1c9; }
+    .error { color: #f7c68a; font-size: 11px; }
+    .review-bottom { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 13px; }
+    .undo { padding: 3px 0; border: 0; background: none; color: var(--muted); font-size: 11px; text-align: left; }
+    .undo:hover { color: var(--amber); }
+    .footer { min-height: 47px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .shortcuts { display: flex; align-items: center; gap: 14px; color: var(--muted); font-size: 10px; }
+    .shortcuts > span { white-space: nowrap; }
+    kbd { display: inline-block; min-width: 17px; margin-right: 2px; text-align: center; padding: 1px 3px; color: #d3d4cc; background: #232524; border: 1px solid #3b3d38; border-radius: 3px; font: 10px/1.3 var(--mono); }
+    .feedback { color: #d6c9af; font-size: 11px; text-align: right; }
+    @media (min-width: 1180px) {
+      .workspace { grid-template-columns: 224px minmax(0, 1fr) 238px; gap: 15px; }
+      .capture-row { grid-template-columns: 55px minmax(0,1fr) 9px; min-height: 60px; }
+      .thumb { width: 55px; height: 39px; }
+      .row-title { font-size: 12px; }
+      .row-time { font-size: 9px; }
+    }
+    @media (max-width: 860px) {
+      .mast-inner, main { padding-inline: 16px; }
+      .workspace { grid-template-columns: 170px minmax(0, 1fr) 185px; gap: 9px; }
+      .capture-row { grid-template-columns: 39px minmax(0,1fr) 7px; gap: 5px; }
+      .thumb { width: 39px; height: 32px; }
+      .review-content, .review-heading { padding-inline: 10px; }
+    }
+    @media (max-width: 715px) {
+      .workspace { grid-template-columns: minmax(0,1fr) 190px; grid-template-areas: "queue queue" "viewer review"; height: auto; }
+      .queue-list { display: flex; gap: 4px; min-height: 67px; }
+      .capture-row { flex: 0 0 152px; }
+      .capture-row + .capture-row { margin-top: 0; }
+      .filters { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); padding-bottom: 8px; }
+      .frame { min-height: 248px; }
+      .viewer { min-height: 410px; }
+    }
+    @media (max-width: 490px) {
+      .mast-inner, main { padding-inline: 12px; }
+      .mast-inner { min-height: 54px; }
+      .brand strong { font-size: 13px; }
+      .brand small { font-size: 8px; letter-spacing: .025em; }
+      .intro { align-items: stretch; flex-direction: column; gap: 11px; padding-block: 16px 13px; }
+      .summary { width: 100%; }
+      .workspace { grid-template-columns: minmax(0, 1fr); grid-template-areas: "queue" "viewer" "review"; }
+      .viewer { min-height: 373px; }
+      .frame { min-height: 220px; }
+      .review-content { padding-bottom: 15px; }
+      .footer { flex-wrap: wrap; padding-block: 10px; }
+      .feedback { text-align: left; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .meter > span { transition: none; }
+    }
+  </style>
+  <header class="masthead">
+    <div class="mast-inner">
+      <div class="brand"><span class="logo" aria-hidden="true"><i></i></span><div><strong>Nighttrack</strong><small>Regional Wildlife Survey</small></div></div>
+      <div class="session" title="Review changes are kept until the page is reloaded"><span class="dot" aria-hidden="true"></span>Local session</div>
+    </div>
+  </header>
+  <main>
+    <div class="intro">
+      <div><h1>Capture review</h1><p>16–19 November 2026 <span aria-hidden="true">·</span> 3 camera stations</p></div>
+      <section class="summary" aria-label="Survey review progress">
+        <div class="summary-line"><strong id="remaining"></strong><small id="reviewed"></small></div>
+        <div class="meter" id="progress" role="progressbar" aria-label="Captures reviewed" aria-valuemin="0" aria-valuemax="12" aria-valuenow="4"><span></span></div>
+      </section>
+    </div>
+    <div class="workspace">
+      <section class="panel queue" aria-labelledby="queue-title">
+        <div class="queue-heading"><h2 id="queue-title">Capture queue</h2><span class="count" id="count"></span></div>
+        <div class="filters">
+          <div class="select-box"><span class="filter-icon" aria-hidden="true">⌖</span><select id="station" aria-label="Filter by camera station"><option value="all">All stations</option></select></div>
+          <div class="select-box"><span class="filter-icon" aria-hidden="true">≡</span><select id="filter" aria-label="Filter by review status"><option value="all">All statuses</option><option value="pending">To review</option><option value="reviewed">Reviewed</option><option value="empty">Marked empty</option></select></div>
+        </div>
+        <div class="queue-list" id="queue" aria-label="Matching captures"></div>
+      </section>
+      <section class="panel viewer" aria-labelledby="capture-title">
+        <div class="viewer-heading"><div><h2 id="capture-title"></h2><p id="capture-station"></p></div><span class="camera" id="camera"></span></div>
+        <div class="frame" id="frame">
+          <canvas class="hero" id="hero" width="960" height="620" role="img"></canvas>
+          <div class="frame-shade" id="frame-overlay" aria-hidden="true">
+            <i class="bracket tl"></i><i class="bracket tr"></i><i class="bracket bl"></i><i class="bracket br"></i>
+            <div class="frame-data"><span id="timestamp"></span><span>IR NIGHT</span></div>
+          </div>
+          <div class="viewer-empty" id="viewer-empty" hidden><strong>No matching captures</strong><p>Change the station or review status filter.</p><button class="button" id="reset-filters">Clear filters</button></div>
+        </div>
+        <div class="view-tools">
+          <div class="zoom-group" aria-label="Zoom">
+            <button id="minus" title="Zoom out (−)" aria-label="Zoom out">−</button><output id="zoom-value" aria-label="Zoom level">100%</output><button id="plus" title="Zoom in (+)" aria-label="Zoom in">+</button>
+          </div>
+          <button class="button" id="full" title="Show full frame (0)"><i class="frame-icon" aria-hidden="true"></i>Full frame</button>
+        </div>
+        <div class="navigation">
+          <button class="button" id="previous"><span class="arrow" aria-hidden="true">←</span>Previous</button>
+          <div class="position" id="position" aria-label="Capture position"></div>
+          <button class="button next" id="next">Next<span class="arrow" aria-hidden="true">→</span></button>
+        </div>
+      </section>
+      <section class="panel review" aria-labelledby="review-title">
+        <div class="review-heading"><h2 id="review-title">Review capture</h2></div>
+        <div class="review-content" id="review-content">
+          <span class="status" id="status"><i class="dot" aria-hidden="true"></i><span></span></span>
+          <p class="review-label" id="review-label" hidden></p>
+          <div class="detector">
+            <p class="eyebrow">Camera detection</p>
+            <div class="detection"><strong id="suggestion"></strong><span id="confidence"></span></div>
+            <div class="meter" id="confidence-meter" role="meter" aria-label="Detection confidence" aria-valuemin="0" aria-valuemax="100"><span></span></div>
+          </div>
+          <div class="form">
+            <label for="species">Species label</label>
+            <div class="select-box"><select id="species" aria-describedby="species-error"><option value="">Select a species</option></select></div>
+            <p class="error" id="species-error" hidden>Choose a species to save this review.</p>
+            <button class="button save" id="save"><span aria-hidden="true">✓</span><span>Save review</span></button>
+            <button class="button empty-button" id="mark-empty"><span aria-hidden="true">⊘</span>Mark as empty</button>
+          </div>
+          <div class="review-bottom"><button class="undo" id="reopen" hidden>Return to queue as unreviewed</button></div>
+        </div>
+        <p class="review-placeholder" id="review-placeholder" hidden>Select a capture to review it.</p>
+      </section>
+    </div>
+    <footer class="footer">
+      <div class="shortcuts"><span><kbd>←</kbd><kbd>→</kbd> Browse</span><span><kbd>+</kbd><kbd>−</kbd> Zoom</span><span><kbd>0</kbd> Full frame</span></div>
+      <div class="feedback" id="feedback" role="status" aria-atomic="true"></div>
+    </footer>
+  </main>`;
+
+  class NighttrackConsole extends HTMLElement {
+    constructor() {
+      super();
+      this.attachShadow({ mode: 'open' }).append(template.content.cloneNode(true));
+      this.captures = records.map(([id, station, day, time, detection, confidence, animal, label]) => ({
+        id, station, day, time, detection, confidence, animal,
+        label: label && label !== 'empty' ? label : '',
+        status: label === 'empty' ? 'empty' : label ? 'reviewed' : 'pending'
+      }));
+      this.active = this.captures[0];
+      this.visible = this.captures;
+      this.drafts = new Map();
+      this.thumbnails = new Map();
+      this.rows = new Map();
+      this.queueKey = null;
+      this.shownId = null;
+      this.zoom = 1;
+      this.pan = { x: 0, y: 0 };
+      this.drag = null;
+      this.elements = Object.fromEntries(
+        Array.from(this.shadowRoot.querySelectorAll('[id]'), node => [node.id, node])
+      );
+
+      const el = this.elements;
+      stations.forEach(({ name }, i) => el.station.add(new Option(name, String(i))));
+      species.forEach(name => el.species.add(new Option(name, name)));
+      el.station.addEventListener('change', () => this.applyFilters());
+      el.filter.addEventListener('change', () => this.applyFilters());
+      el['reset-filters'].addEventListener('click', () => {
+        el.station.value = el.filter.value = 'all';
+        this.applyFilters();
+        el.station.focus();
+      });
+      el.queue.addEventListener('click', event => {
+        const row = event.target.closest('button[data-id]');
+        if (row) this.selectCapture(this.visible.find(capture => capture.id === Number(row.dataset.id)));
+      });
+      el.previous.addEventListener('click', () => this.move(-1));
+      el.next.addEventListener('click', () => this.move(1));
+      el.minus.addEventListener('click', () => this.changeZoom(-.5));
+      el.plus.addEventListener('click', () => this.changeZoom(.5));
+      el.full.addEventListener('click', () => this.resetFrame());
+      el.species.addEventListener('change', () => {
+        if (this.active) this.drafts.set(this.active.id, el.species.value);
+        this.clearError();
+      });
+      el.save.addEventListener('click', () => {
+        if (!this.active) return;
+        if (!el.species.value) {
+          el['species-error'].hidden = false;
+          el.species.setAttribute('aria-invalid', 'true');
+          el.species.focus();
+          return;
+        }
+        this.saveReview('reviewed', el.species.value);
+      });
+      el['mark-empty'].addEventListener('click', () => this.saveReview('empty'));
+      el.reopen.addEventListener('click', () => this.saveReview('pending'));
+
+      el.frame.addEventListener('pointerdown', event => {
+        if (!this.active || this.zoom <= 1 || event.button !== 0) return;
+        this.drag = { id: event.pointerId, x: event.clientX - this.pan.x, y: event.clientY - this.pan.y };
+        el.frame.setPointerCapture(event.pointerId);
+        el.frame.classList.add('is-dragging');
+      });
+      el.frame.addEventListener('pointermove', event => {
+        if (event.pointerId !== this.drag?.id) return;
+        this.pan.x = event.clientX - this.drag.x;
+        this.pan.y = event.clientY - this.drag.y;
+        this.renderZoom();
+      });
+      const finishDrag = () => {
+        this.drag = null;
+        el.frame.classList.remove('is-dragging');
+      };
+      ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(type => el.frame.addEventListener(type, finishDrag));
+
+      this.handleKey = event => {
+        if (event.defaultPrevented || event.ctrlKey || event.altKey || event.metaKey || !this.active) return;
+        if (event.composedPath()[0]?.closest?.('select, input, textarea, [contenteditable]')) return;
+        switch (event.key) {
+          case 'ArrowLeft': this.move(-1); break;
+          case 'ArrowRight': this.move(1); break;
+          case '+':
+          case '=': this.changeZoom(.5); break;
+          case '-': this.changeZoom(-.5); break;
+          case '0': this.resetFrame(); break;
+          default: return;
+        }
+        event.preventDefault();
+      };
+      this.resize = new ResizeObserver(() => this.renderZoom());
+    }
+
+    connectedCallback() {
+      this.render();
+      document.addEventListener('keydown', this.handleKey);
+      this.resize.observe(this.elements.frame);
+    }
+
+    disconnectedCallback() {
+      document.removeEventListener('keydown', this.handleKey);
+      this.resize.disconnect();
+    }
+
+    getMatches() {
+      const { station, filter } = this.elements;
+      return this.captures.filter(capture => {
+        const stationMatches = station.value === 'all' || Number(station.value) === capture.station;
+        const status = filter.value;
+        return stationMatches && (status === 'all' || capture.status === status ||
+          (status === 'reviewed' && capture.status === 'empty'));
+      });
+    }
+
+    applyFilters() {
+      this.visible = this.getMatches();
+      if (!this.visible.includes(this.active)) this.active = this.visible[0] || null;
+      this.elements.feedback.textContent = '';
+      this.render();
+    }
+
+    selectCapture(capture) {
+      if (!capture || capture === this.active) return;
+      this.active = capture;
+      this.elements.feedback.textContent = '';
+      this.render();
+    }
+
+    move(step) {
+      const index = this.visible.indexOf(this.active);
+      if (index < 0) return;
+      const destination = this.visible[index + step];
+      if (!destination) return;
+      const focus = this.shadowRoot.activeElement;
+      this.selectCapture(destination);
+      if (focus?.classList.contains('capture-row')) this.rows.get(destination.id)?.button.focus({ preventScroll: true });
+    }
+
+    saveReview(status, label = '') {
+      const capture = this.active;
+      if (!capture) return;
+      const index = this.visible.indexOf(capture);
+      const focus = this.shadowRoot.activeElement;
+      capture.status = status;
+      capture.label = label;
+      this.drafts.delete(capture.id);
+      this.visible = this.getMatches();
+      if (!this.visible.includes(capture)) this.active = this.visible[Math.min(index, this.visible.length - 1)] || null;
+      this.render();
+      const result = status === 'reviewed' ? `saved as ${label}` :
+        status === 'empty' ? 'marked as empty' : 'returned to the review queue';
+      this.elements.feedback.textContent = `NT-0${capture.id} ${result}.`;
+      if (!this.active) this.elements['reset-filters'].focus();
+      else if (focus?.hidden || focus?.disabled) this.elements.species.focus();
+    }
+
+    clearError() {
+      this.elements['species-error'].hidden = true;
+      this.elements.species.removeAttribute('aria-invalid');
+    }
+
+    thumbnail(capture) {
+      let canvas = this.thumbnails.get(capture.id);
+      if (!canvas) {
+        canvas = document.createElement('canvas');
+        canvas.width = 128;
+        canvas.height = 83;
+        canvas.className = 'thumb';
+        canvas.setAttribute('aria-hidden', 'true');
+        paintScene(canvas, capture);
+        this.thumbnails.set(capture.id, canvas);
+      }
+      return canvas;
+    }
+
+    renderQueue() {
+      const list = this.elements.queue;
+      const key = this.visible.map(capture => capture.id).join(',');
+      if (this.queueKey !== key) {
+        const fragment = document.createDocumentFragment();
+        this.rows.clear();
+        for (const capture of this.visible) {
+          const button = document.createElement('button');
+          button.className = 'capture-row';
+          button.dataset.id = capture.id;
+          const details = document.createElement('span');
+          const station = document.createElement('span');
+          station.className = 'row-title';
+          station.textContent = stations[capture.station].name;
+          const time = document.createElement('span');
+          time.className = 'row-time';
+          time.textContent = `${capture.day} Nov · ${capture.time.slice(0,5)}`;
+          details.append(station, time);
+          const state = document.createElement('span');
+          state.className = 'row-state';
+          state.setAttribute('aria-hidden', 'true');
+          button.append(this.thumbnail(capture), details, state);
+          fragment.append(button);
+          this.rows.set(capture.id, { button, state });
+        }
+        if (!this.visible.length) {
+          const message = document.createElement('p');
+          message.className = 'list-empty';
+          message.textContent = 'No captures in this view.';
+          fragment.append(message);
+        }
+        list.replaceChildren(fragment);
+        this.queueKey = key;
+      }
+      const statusText = { pending: 'To review', reviewed: 'Reviewed', empty: 'Marked empty' };
+      for (const capture of this.visible) {
+        const { button, state } = this.rows.get(capture.id);
+        button.dataset.state = capture.status;
+        if (capture === this.active) button.setAttribute('aria-current', 'true');
+        else button.removeAttribute('aria-current');
+        state.textContent = capture.status === 'pending' ? '●' : capture.status === 'reviewed' ? '✓' : '–';
+        button.setAttribute('aria-label', `${stations[capture.station].name}, ${capture.day} November at ${capture.time}, ${statusText[capture.status]}`);
+      }
+      const selected = this.rows.get(this.active?.id)?.button;
+      if (!selected) return;
+      const outer = list.getBoundingClientRect();
+      const inner = selected.getBoundingClientRect();
+      if (inner.top < outer.top) list.scrollTop += inner.top - outer.top - 5;
+      else if (inner.bottom > outer.bottom) list.scrollTop += inner.bottom - outer.bottom + 5;
+      if (inner.left < outer.left) list.scrollLeft += inner.left - outer.left - 5;
+      else if (inner.right > outer.right) list.scrollLeft += inner.right - outer.right + 5;
+    }
+
+    render() {
+      const el = this.elements;
+      const capture = this.active;
+      const reviewed = this.captures.filter(record => record.status !== 'pending').length;
+      el.remaining.textContent = `${this.captures.length - reviewed} remaining`;
+      el.reviewed.textContent = `${reviewed} / ${this.captures.length} reviewed`;
+      el.progress.setAttribute('aria-valuenow', reviewed);
+      el.progress.firstElementChild.style.width = `${reviewed / this.captures.length * 100}%`;
+      el.count.textContent = this.visible.length;
+      el.count.setAttribute('aria-label', `${this.visible.length} matching captures`);
+      this.renderQueue();
+
+      const position = this.visible.indexOf(capture);
+      el.previous.disabled = position <= 0;
+      el.next.disabled = position < 0 || position === this.visible.length - 1;
+      const currentNumber = document.createElement('strong');
+      currentNumber.textContent = position < 0 ? '00' : String(position + 1).padStart(2, '0');
+      el.position.replaceChildren(currentNumber, ` / ${String(this.visible.length).padStart(2, '0')}`);
+
+      el.hero.hidden = el['frame-overlay'].hidden = el.camera.hidden = el['review-content'].hidden = !capture;
+      el['viewer-empty'].hidden = el['review-placeholder'].hidden = Boolean(capture);
+      el['capture-title'].textContent = capture ? `Capture NT-0${capture.id}` : 'Capture viewer';
+      el['capture-station'].textContent = capture ? stations[capture.station].name : '';
+      if (capture) {
+        el.camera.textContent = stations[capture.station].code;
+        el.timestamp.textContent = `2026-11-${capture.day}  ${capture.time}`;
+        const visual = capture.animal === 'empty' ? 'a woodland clearing with no visible animal' : {
+          deer: 'a stag in a woodland clearing', roe: 'a roe deer in a woodland clearing', badger: 'a badger near a creek',
+          fox: 'a fox crossing a trail', hare: 'a hare beside a creek', boar: 'a wild boar on a rocky trail'
+        }[capture.animal];
+        el.hero.setAttribute('aria-label', `Infrared camera preview showing ${visual}`);
+        if (this.shownId !== capture.id) paintScene(el.hero, capture);
+        const statusText = { pending: 'To review', reviewed: 'Reviewed', empty: 'Marked empty' };
+        el.status.dataset.state = capture.status;
+        el.status.lastElementChild.textContent = statusText[capture.status];
+        el['review-label'].hidden = capture.status !== 'reviewed';
+        el['review-label'].textContent = capture.label ? `Saved label · ${capture.label}` : '';
+        el.suggestion.textContent = capture.detection;
+        el.confidence.textContent = `${capture.confidence}%`;
+        el['confidence-meter'].setAttribute('aria-valuenow', capture.confidence);
+        el['confidence-meter'].firstElementChild.style.width = `${capture.confidence}%`;
+        el.species.value = this.drafts.get(capture.id) ?? capture.label;
+        el.save.lastElementChild.textContent = capture.status === 'reviewed' ? 'Update label' : 'Save review';
+        el['mark-empty'].disabled = capture.status === 'empty';
+        el.reopen.hidden = capture.status === 'pending';
+      }
+      if (this.shownId !== (capture?.id ?? null)) {
+        this.shownId = capture?.id ?? null;
+        this.resetFrame();
+      } else {
+        this.renderZoom();
+      }
+      this.clearError();
+    }
+
+    changeZoom(step) {
+      if (!this.active) return;
+      this.zoom = Math.max(1, Math.min(3, this.zoom + step));
+      this.renderZoom();
+    }
+
+    resetFrame() {
+      this.zoom = 1;
+      this.pan = { x: 0, y: 0 };
+      this.drag = null;
+      this.elements.frame.classList.remove('is-dragging');
+      this.renderZoom();
+    }
+
+    renderZoom() {
+      const el = this.elements;
+      const width = el.frame.clientWidth;
+      const height = el.frame.clientHeight;
+      const fit = Math.min(width / sceneWidth, height / sceneHeight);
+      const maxX = Math.max(0, (sceneWidth * fit * this.zoom - width) / 2);
+      const maxY = Math.max(0, (sceneHeight * fit * this.zoom - height) / 2);
+      this.pan.x = Math.max(-maxX, Math.min(maxX, this.pan.x));
+      this.pan.y = Math.max(-maxY, Math.min(maxY, this.pan.y));
+      el.hero.style.transform = `translate(${this.pan.x}px, ${this.pan.y}px) scale(${this.zoom})`;
+      el.frame.classList.toggle('is-zoomed', Boolean(this.active && this.zoom > 1));
+      el['zoom-value'].textContent = `${Math.round(this.zoom * 100)}%`;
+      el.minus.disabled = !this.active || this.zoom <= 1;
+      el.plus.disabled = !this.active || this.zoom >= 3;
+      el.full.disabled = !this.active;
+    }
+  }
+
+  customElements.define('nighttrack-console', NighttrackConsole);
+})();
+</script>
+</body>
+</html>

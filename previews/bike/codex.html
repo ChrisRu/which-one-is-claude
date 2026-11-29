@@ -1,0 +1,1176 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>Dockline · Dispatch</title>
+<style>
+  :root {
+    --ink: #172634;
+    --muted: #536576;
+    --line: #dce4eb;
+    --paper: #f2f5f7;
+    --blue: #164fdc;
+    --blue-soft: #edf3ff;
+    --low: #bc3d42;
+    --full: #8b550b;
+    --green: #176247;
+    --radius: 12px;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--paper);
+    color: var(--ink);
+    font: 14px/1.4 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  button, input, select { font: inherit; }
+  button, select, a { -webkit-tap-highlight-color: transparent; }
+  button { cursor: pointer; }
+  button:disabled { cursor: default; }
+  :focus-visible { outline: 2px solid var(--blue); outline-offset: 3px; }
+  h1, h2, h3, p { margin: 0; }
+  [hidden] { display: none !important; }
+  [id] { scroll-margin-top: 70px; }
+  .visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .topbar { position: sticky; top: 0; z-index: 5; background: #132736; color: white; }
+  .topbar-inner {
+    max-width: 1320px;
+    height: 54px;
+    margin: auto;
+    padding: 0 26px;
+    display: flex;
+    align-items: center;
+    gap: 31px;
+  }
+  .brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+    color: white;
+    text-decoration: none;
+    font-size: 21px;
+    font-weight: 780;
+    letter-spacing: -.8px;
+  }
+  .brand-mark {
+    position: relative;
+    width: 27px;
+    height: 27px;
+    border-radius: 7px;
+    background: #a7eada;
+  }
+  .brand-mark::before, .brand-mark::after {
+    content: "";
+    position: absolute;
+    top: 7px;
+    left: 6px;
+    width: 8px;
+    height: 13px;
+    border: 2px solid #132736;
+    border-radius: 2px 6px 6px 2px;
+  }
+  .brand-mark::after { left: 13px; }
+  .nav { display: flex; align-self: stretch; gap: 21px; }
+  .nav a {
+    display: flex;
+    align-items: center;
+    padding: 2px 1px 0;
+    border-bottom: 2px solid transparent;
+    color: #c2d0da;
+    font-size: 12px;
+    font-weight: 650;
+    text-decoration: none;
+  }
+  .nav a:hover, .nav a[aria-current] { color: white; }
+  .nav a[aria-current] { border-color: #a7eada; }
+  .topbar :focus-visible { outline-color: #a7eada; }
+  .duty {
+    margin-left: auto;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    color: #e3edf2;
+    font-size: 12px;
+    white-space: nowrap;
+  }
+  .duty-dot {
+    width: 7px;
+    height: 7px;
+    background: #8ce3bf;
+    border-radius: 50%;
+    box-shadow: 0 0 0 3px #284b4c;
+  }
+  .avatar {
+    display: grid;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    margin-left: 8px;
+    border: 1px solid #49606e;
+    border-radius: 50%;
+    background: #294352;
+    font-size: 10px;
+    font-weight: 750;
+  }
+
+  main { max-width: 1320px; margin: auto; padding: 18px 26px 20px; }
+  .page-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 14px;
+  }
+  h1 { font-size: clamp(25px, 3.5vw, 34px); line-height: 1.13; font-weight: 780; letter-spacing: -.045em; }
+  .snapshot {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    margin-top: 5px;
+    color: var(--muted);
+    font-size: 12px;
+  }
+  .snapshot time { font-variant-numeric: tabular-nums; }
+  .button {
+    display: inline-flex;
+    justify-content: center;
+    align-items: center;
+    gap: 7px;
+    min-height: 32px;
+    padding: 0 11px;
+    border: 1px solid #cbd7e3;
+    border-radius: 7px;
+    background: white;
+    color: #254057;
+    font-size: 12px;
+    font-weight: 700;
+    text-decoration: none;
+    white-space: nowrap;
+  }
+  .button:hover { border-color: #95aac3; background: #f4f7fa; }
+  .button.primary {
+    min-height: 36px;
+    padding: 0 13px;
+    border-color: var(--blue);
+    background: var(--blue);
+    color: white;
+  }
+  .button.primary:hover { border-color: #123eac; background: #123eac; }
+  .button.primary:disabled { border-color: #dbe3eb; background: #e5ebf1; color: #657686; }
+  .plus { font-size: 18px; line-height: 1; font-weight: 500; }
+
+  .metrics {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 11px;
+    margin-bottom: 13px;
+  }
+  .metric, .panel {
+    min-width: 0;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: white;
+    box-shadow: 0 1px 2px #17263409;
+  }
+  .metric { position: relative; padding: 9px 12px 8px; }
+  .metric-label { color: #45596b; font-size: 11px; font-weight: 700; }
+  .metric-value {
+    display: block;
+    margin: 1px 0;
+    font-size: 27px;
+    line-height: 1.13;
+    font-weight: 770;
+    letter-spacing: -.045em;
+    font-variant-numeric: tabular-nums;
+  }
+  .metric-note { color: var(--muted); font-size: 11px; }
+  .metric-icon {
+    position: absolute;
+    top: 10px;
+    right: 11px;
+    display: grid;
+    place-items: center;
+    width: 25px;
+    height: 25px;
+    border-radius: 7px;
+    background: #edf3ff;
+    color: #204cb0;
+    font-size: 16px;
+    font-weight: 700;
+    line-height: 1;
+  }
+  .metric-icon.docks { background: #e9f5f2; color: #217057; }
+  .metric-icon.attention { background: #fff2de; color: #8b550b; font-size: 14px; }
+  .metric-icon.transfers { background: #edf0fb; color: #4d54a1; }
+
+  .workspace, .activity {
+    display: grid;
+    grid-template-columns: minmax(0, 1.16fr) minmax(0, 1fr);
+    gap: 13px;
+    align-items: stretch;
+  }
+  .activity { margin-top: 13px; align-items: start; }
+  .panel-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    min-height: 39px;
+    padding: 0 12px;
+  }
+  h2 { font-size: 14px; font-weight: 760; letter-spacing: -.015em; }
+  .panel-meta { color: var(--muted); font-size: 11px; white-space: nowrap; }
+  .legend { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px 10px; color: #4f6070; font-size: 10px; }
+  .legend span, .condition { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+  .dot {
+    flex: none;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--station-color, #3271d9);
+  }
+  .low { --station-color: #bc3d42; --condition-ink: #9f3035; --condition-bg: #fbecee; }
+  .balanced { --station-color: #2f68c3; --condition-ink: #245596; --condition-bg: #edf3ff; }
+  .full { --station-color: #a66716; --condition-ink: #784909; --condition-bg: #fff1dc; }
+
+  .map-panel { display: flex; flex-direction: column; }
+  .map {
+    position: relative;
+    isolation: isolate;
+    flex: 1 0 198px;
+    min-height: 198px;
+    overflow: hidden;
+    border-block: 1px solid var(--line);
+    background: #e8eeeb;
+  }
+  .map canvas, #markers { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .marker {
+    position: absolute;
+    display: grid;
+    justify-items: center;
+    gap: 2px;
+    z-index: 1;
+    transform: translate(-50%, -12px);
+    padding: 0;
+    border: 0;
+    border-radius: 5px;
+    background: transparent;
+    color: #26394b;
+  }
+  .marker:hover, .marker:focus-visible, .marker[aria-pressed="true"] { z-index: 2; }
+  .pin {
+    display: grid;
+    place-items: center;
+    min-width: 25px;
+    height: 25px;
+    padding: 0 4px;
+    border: 2px solid white;
+    border-radius: 50%;
+    background: var(--station-color);
+    color: white;
+    font-size: 10px;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    box-shadow: 0 1px 4px #1228364d;
+  }
+  .pin-label {
+    padding: 1px 4px;
+    border-radius: 3px;
+    background: #fffffff0;
+    box-shadow: 0 1px 2px #1228361a;
+    font-size: 10px;
+    font-weight: 750;
+    white-space: nowrap;
+  }
+  .marker:hover .pin, .marker[aria-pressed="true"] .pin { outline: 2px solid var(--station-color); }
+  .marker[aria-pressed="true"] .pin-label { background: #132736; color: white; }
+  .map-key {
+    position: absolute;
+    bottom: 7px;
+    left: 10px;
+    pointer-events: none;
+    color: #385665;
+    font-size: 8px;
+    font-weight: 750;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+  }
+  .detail { padding: 8px 12px 9px; }
+  .detail-top { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+  .detail-name { display: flex; align-items: center; flex-wrap: wrap; gap: 5px 7px; }
+  .detail h3 { font-size: 15px; font-weight: 780; line-height: 1.2; }
+  .condition {
+    padding: 2px 6px;
+    border-radius: 20px;
+    background: var(--condition-bg);
+    color: var(--condition-ink);
+    font-size: 10px;
+    font-weight: 750;
+  }
+  .detail .button { min-height: 27px; padding: 0 8px; color: #204cb0; font-size: 11px; }
+  .detail-counts { display: flex; flex-wrap: wrap; gap: 3px 12px; margin-top: 2px; color: var(--muted); font-size: 11px; }
+  .detail-counts strong { color: var(--ink); font-weight: 750; font-variant-numeric: tabular-nums; }
+  .detail-alert { margin-top: 4px; color: var(--muted); font-size: 11px; }
+  .detail-alert.has-alert { color: #805010; }
+
+  .controls { display: flex; gap: 7px; padding: 0 12px 7px; }
+  .search-wrap { position: relative; flex: 1; min-width: 0; }
+  .search-icon {
+    position: absolute;
+    top: 9px;
+    left: 9px;
+    width: 10px;
+    height: 10px;
+    border: 1.5px solid #5e7488;
+    border-radius: 50%;
+    pointer-events: none;
+  }
+  .search-icon::after {
+    content: "";
+    position: absolute;
+    top: 7px;
+    left: 6px;
+    width: 5px;
+    height: 1.5px;
+    transform: rotate(45deg);
+    background: #5e7488;
+  }
+  input, select {
+    min-width: 0;
+    border: 1px solid #ccd7e1;
+    border-radius: 6px;
+    background: white;
+    color: var(--ink);
+  }
+  .controls input, .controls select { height: 29px; font-size: 11px; }
+  .controls input { width: 100%; padding: 0 7px 0 26px; }
+  .controls input::placeholder { color: #627586; }
+  .controls select { max-width: 48%; padding: 0 5px 0 7px; }
+  .station-table { width: 100%; border-collapse: collapse; font-size: 11px; font-variant-numeric: tabular-nums; }
+  .station-table thead { background: #f3f6f8; color: #4e6274; }
+  .station-table th {
+    height: 24px;
+    padding: 0 7px;
+    font-size: 10px;
+    font-weight: 750;
+    text-align: right;
+    white-space: nowrap;
+  }
+  .station-table td { height: 27px; padding: 0 7px; border-top: 1px solid #e7edf2; text-align: right; white-space: nowrap; }
+  .station-table th:first-child, .station-table td:first-child { padding-left: 12px; text-align: left; }
+  .station-table th:last-child, .station-table td:last-child { padding-right: 12px; }
+  .station-table tbody tr { cursor: pointer; }
+  .station-table tbody tr:hover { background: #f5f8fc; }
+  .station-table tbody tr.selected { background: var(--blue-soft); }
+  .station-table tbody tr.selected td:first-child { box-shadow: inset 2px 0 var(--blue); }
+  .station-table tbody tr:last-child td:first-child { border-bottom-left-radius: 11px; }
+  .station-table tbody tr:last-child td:last-child { border-bottom-right-radius: 11px; }
+  .station-name {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    min-height: 24px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--ink);
+    font-size: 11px;
+    font-weight: 700;
+    text-align: left;
+  }
+  .selected .station-name { color: #164bbb; }
+  .station-table strong { font-weight: 760; }
+  .capacity, .no-alert { color: var(--muted); }
+  .alert-count {
+    display: inline-grid;
+    place-items: center;
+    min-width: 17px;
+    height: 16px;
+    border-radius: 4px;
+    background: #fff0d7;
+    color: #805010;
+    font-size: 10px;
+    font-weight: 750;
+  }
+  .empty-list { display: grid; justify-items: center; gap: 7px; padding: 26px 10px; color: var(--muted); text-align: center; font-size: 12px; }
+
+  .feed { margin: 0; padding: 0; list-style: none; }
+  .feed li { border-top: 1px solid #e7edf2; }
+  .trip-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; min-height: 48px; padding: 5px 12px; }
+  .trip-route { font-size: 12px; font-weight: 750; }
+  .route-arrow { margin: 0 2px; color: #597184; }
+  .trip-meta { margin-top: 1px; color: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+  .trip-row .button { min-height: 26px; color: #204cb0; font-size: 11px; }
+  .completed {
+    padding: 3px 7px;
+    border-radius: 20px;
+    background: #e7f5ed;
+    color: var(--green);
+    font-size: 10px;
+    font-weight: 750;
+    white-space: nowrap;
+  }
+  .alert-row {
+    display: flex;
+    width: 100%;
+    min-height: 26px;
+    align-items: baseline;
+    gap: 6px;
+    padding: 5px 12px;
+    border: 0;
+    background: transparent;
+    color: var(--muted);
+    font-size: 11px;
+    text-align: left;
+  }
+  .alert-row:hover { background: #f5f8fc; }
+  .alert-row:focus-visible { outline-offset: -2px; }
+  .alert-row .dot { width: 6px; height: 6px; align-self: center; background: #b36d16; }
+  .alert-row .dot.service { background: #52769a; }
+  .alert-copy { flex: 1; }
+  .alert-row strong { color: var(--ink); font-weight: 750; }
+  .alert-row time { flex: none; font-variant-numeric: tabular-nums; }
+  .feed li:last-child .alert-row { border-radius: 0 0 11px 11px; }
+  .empty-feed { padding: 9px 12px; color: var(--muted); font-size: 12px; }
+
+  dialog {
+    width: min(462px, calc(100% - 24px));
+    max-height: calc(100dvh - 24px);
+    padding: 0;
+    overflow: auto;
+    border: 1px solid #cfdbe6;
+    border-radius: 15px;
+    background: white;
+    color: var(--ink);
+    box-shadow: 0 20px 70px #11293652;
+  }
+  dialog::backdrop { background: #12253285; }
+  .dialog-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 16px 19px; border-bottom: 1px solid var(--line); }
+  .dialog-head h2 { font-size: 20px; }
+  .close-button { min-width: 30px; min-height: 30px; padding: 0; font-size: 20px; font-weight: 500; }
+  .form-fields { display: grid; gap: 13px; padding: 16px 19px 10px; }
+  .field { display: grid; align-content: start; gap: 4px; min-width: 0; }
+  .field label { color: #33495c; font-size: 12px; font-weight: 750; }
+  .field input, .field select { width: 100%; min-height: 36px; padding: 5px 9px; }
+  .field-hint { color: var(--muted); font-size: 11px; }
+  .form-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .form-error { padding: 0 19px 8px; color: #a22937; font-size: 12px; }
+  .dialog-actions { display: flex; justify-content: flex-end; align-items: center; gap: 8px; padding: 11px 19px 16px; }
+  .dialog-actions .button { min-height: 36px; }
+  .toast {
+    position: fixed;
+    right: 16px;
+    bottom: 15px;
+    z-index: 6;
+    max-width: min(390px, calc(100% - 32px));
+    padding: 10px 14px;
+    border: 1px solid #355367;
+    border-radius: 9px;
+    background: #132736;
+    color: white;
+    box-shadow: 0 6px 20px #12253238;
+    font-size: 12px;
+    pointer-events: none;
+    opacity: 0;
+    transform: translateY(5px);
+    transition: opacity .16s, transform .16s;
+  }
+  .toast.visible { opacity: 1; transform: translateY(0); }
+
+  @media (max-width: 790px) {
+    .topbar-inner, main { padding-inline: 17px; }
+    .workspace, .activity { grid-template-columns: minmax(0, 1fr); gap: 11px; }
+    .map { flex-basis: 224px; }
+    .station-table td { height: 31px; }
+    .alert-row { min-height: 31px; }
+  }
+  @media (max-width: 560px) {
+    .topbar-inner, main { padding-inline: 12px; }
+    .topbar-inner { gap: 16px; }
+    .nav { gap: 11px; }
+    .avatar { display: none; }
+    .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+    .page-head { align-items: flex-start; flex-wrap: wrap; }
+    .map { flex-basis: 205px; }
+    .pin-label { display: none; }
+    .marker[aria-pressed="true"] .pin-label, .marker:focus-visible .pin-label { display: block; }
+  }
+  @media (max-width: 365px) {
+    .topbar-inner { gap: 12px; }
+    .nav { gap: 8px; }
+    .duty-label { display: none; }
+    .duty { padding-right: 3px; }
+    .panel-head { padding-inline: 9px; }
+    .legend { gap: 4px 6px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { transition: none !important; }
+  }
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="topbar-inner">
+    <a class="brand" href="#overview" aria-label="Dockline overview">
+      <span class="brand-mark" aria-hidden="true"></span>Dockline
+    </a>
+    <nav class="nav" aria-label="Dispatch">
+      <a href="#overview" aria-current="location">Overview</a>
+      <a href="#trips">Trips</a>
+      <a href="#alerts">Alerts</a>
+    </nav>
+    <div class="duty">
+      <span class="duty-dot" aria-hidden="true"></span><span class="duty-label">On duty</span>
+      <span class="avatar" title="Jamie Singh, dispatcher" aria-label="Jamie Singh, dispatcher">JS</span>
+    </div>
+  </div>
+</header>
+
+<main id="overview">
+  <div class="page-head">
+    <div>
+      <h1>Morning operations</h1>
+      <p class="snapshot">
+        <time datetime="2025-05-14">Wednesday, 14 May 2025</time>
+        <span aria-hidden="true">·</span>
+        <time datetime="2025-05-14T08:40">08:40 local</time>
+      </p>
+    </div>
+    <button class="button primary" id="schedule" type="button">
+      <span class="plus" aria-hidden="true">+</span> Schedule trip
+    </button>
+  </div>
+
+  <section class="metrics" aria-label="Headline operational metrics">
+    <div class="metric">
+      <p class="metric-label">Ready bikes</p>
+      <span class="metric-icon" aria-hidden="true">●</span>
+      <strong class="metric-value" id="ready-total"></strong>
+      <p class="metric-note" id="ready-note"></p>
+    </div>
+    <div class="metric">
+      <p class="metric-label">Empty docks</p>
+      <span class="metric-icon docks" aria-hidden="true">⊞</span>
+      <strong class="metric-value" id="empty-total"></strong>
+      <p class="metric-note" id="empty-note"></p>
+    </div>
+    <div class="metric">
+      <p class="metric-label">Rebalance priority</p>
+      <span class="metric-icon attention" aria-hidden="true">!</span>
+      <strong class="metric-value" id="priority-total"></strong>
+      <p class="metric-note" id="priority-note"></p>
+    </div>
+    <div class="metric">
+      <p class="metric-label">Scheduled trips</p>
+      <span class="metric-icon transfers" aria-hidden="true">⇄</span>
+      <strong class="metric-value" id="trip-total"></strong>
+      <p class="metric-note" id="trip-note"></p>
+    </div>
+  </section>
+
+  <div class="workspace">
+    <section class="panel map-panel" aria-labelledby="map-heading">
+      <div class="panel-head">
+        <h2 id="map-heading">Network map</h2>
+        <div class="legend" aria-label="Station conditions">
+          <span title="At most 25% full"><i class="dot low" aria-hidden="true"></i>Low bikes</span>
+          <span><i class="dot balanced" aria-hidden="true"></i>Balanced</span>
+          <span title="At least 80% full"><i class="dot full" aria-hidden="true"></i>Near full</span>
+        </div>
+      </div>
+      <div class="map" aria-label="Map of Dockline stations">
+        <canvas id="street-map" aria-hidden="true"></canvas>
+        <span class="map-key" aria-hidden="true">↑ N</span>
+        <div id="markers"></div>
+      </div>
+      <div class="detail" id="station-detail" aria-label="Selected station"></div>
+    </section>
+
+    <section class="panel" aria-labelledby="stations-heading">
+      <div class="panel-head">
+        <h2 id="stations-heading">Stations</h2>
+        <span class="panel-meta" id="station-count"></span>
+      </div>
+      <div class="controls">
+        <label class="search-wrap">
+          <span class="visually-hidden">Search stations</span>
+          <span class="search-icon" aria-hidden="true"></span>
+          <input id="search" type="search" placeholder="Search stations" autocomplete="off">
+        </label>
+        <label>
+          <span class="visually-hidden">Filter stations by condition</span>
+          <select id="condition-filter">
+            <option value="all">All conditions</option>
+            <option value="low">Low bikes</option>
+            <option value="balanced">Balanced</option>
+            <option value="full">Near full</option>
+            <option value="alerts">Open alerts</option>
+          </select>
+        </label>
+      </div>
+      <table class="station-table" id="station-table">
+        <thead>
+          <tr><th scope="col">Station</th><th scope="col">Ready / cap.</th><th scope="col">Empty</th><th scope="col">Alerts</th></tr>
+        </thead>
+        <tbody id="station-rows"></tbody>
+      </table>
+      <div class="empty-list" id="station-empty" hidden>
+        <p>No stations match your filters.</p>
+        <button class="button" id="reset-filters" type="button">Clear filters</button>
+      </div>
+    </section>
+  </div>
+
+  <div class="activity">
+    <section class="panel" id="trips" aria-labelledby="trip-heading">
+      <div class="panel-head">
+        <h2 id="trip-heading">Rebalancing queue</h2>
+        <span class="panel-meta" id="queue-meta"></span>
+      </div>
+      <ul class="feed" id="trip-list"></ul>
+    </section>
+
+    <section class="panel" id="alerts" aria-labelledby="alert-heading">
+      <div class="panel-head">
+        <h2 id="alert-heading">Fleet alerts</h2>
+        <span class="panel-meta" id="alert-meta"></span>
+      </div>
+      <ul class="feed" id="alert-list"></ul>
+    </section>
+  </div>
+</main>
+
+<dialog id="trip-dialog" aria-labelledby="dialog-heading">
+  <div class="dialog-head">
+    <h2 id="dialog-heading">Schedule rebalancing trip</h2>
+    <button class="button close-button" type="button" data-close aria-label="Close">×</button>
+  </div>
+  <form id="trip-form" novalidate>
+    <div class="form-fields">
+      <div class="field">
+        <label for="from-station">Pick up from</label>
+        <select id="from-station" aria-describedby="pickup-hint" autofocus></select>
+        <p class="field-hint" id="pickup-hint"></p>
+      </div>
+      <div class="field">
+        <label for="to-station">Drop off at</label>
+        <select id="to-station" aria-describedby="dropoff-hint"></select>
+        <p class="field-hint" id="dropoff-hint"></p>
+      </div>
+      <div class="form-pair">
+        <div class="field">
+          <label for="bike-quantity">Bikes to move</label>
+          <input id="bike-quantity" type="number" min="1" step="1" required aria-describedby="trip-limit">
+          <p class="field-hint" id="trip-limit"></p>
+        </div>
+        <div class="field">
+          <label for="departure">Departure today</label>
+          <input id="departure" type="time" min="08:40" required>
+        </div>
+      </div>
+    </div>
+    <p class="form-error" id="form-error" role="alert"></p>
+    <div class="dialog-actions">
+      <button class="button" type="button" data-close>Cancel</button>
+      <button class="button primary" id="submit-trip" type="submit">Add to queue</button>
+    </div>
+  </form>
+</dialog>
+
+<div class="toast" id="toast" role="status" aria-atomic="true"></div>
+
+<script>
+  "use strict";
+
+  const stations = [
+    { id: "herring", name: "Herring Quay", capacity: 18, ready: 2, x: 29, y: 65 },
+    { id: "north", name: "North Market", capacity: 20, ready: 17, x: 48, y: 17 },
+    { id: "civic", name: "Civic Square", capacity: 24, ready: 14, x: 48, y: 43 },
+    { id: "foundry", name: "Foundry Lane", capacity: 16, ready: 8, x: 79, y: 23 },
+    { id: "willow", name: "Willow Park", capacity: 22, ready: 11, x: 14, y: 22 },
+    { id: "canal", name: "Canal Steps", capacity: 15, ready: 3, x: 68, y: 62 },
+    { id: "museum", name: "Museum Gate", capacity: 20, ready: 12, x: 23, y: 43 },
+    { id: "east", name: "East Wharf", capacity: 18, ready: 13, x: 86, y: 77 }
+  ];
+
+  const alerts = [
+    { station: "herring", time: "08:32", text: "Low stock after ferry arrival", lowStock: true },
+    { station: "canal", time: "08:26", text: "Dock 07 latch sticking" },
+    { station: "east", time: "08:11", text: "Bike DL-284 service due at noon", service: true }
+  ];
+
+  const trips = [
+    { id: 1, from: "foundry", to: "canal", bikes: 3, time: "08:55", complete: false }
+  ];
+
+  const conditions = { low: "Low bikes", balanced: "Balanced", full: "Near full" };
+  const snapshotTime = "08:40";
+  let selected = "herring";
+  let nextTrip = 2;
+  let toastTimer;
+
+  const el = id => document.getElementById(id);
+  const station = id => stations.find(item => item.id === id);
+  const empty = item => item.capacity - item.ready;
+  const plural = (count, word) => `${count} ${word}${count === 1 ? "" : "s"}`;
+  const queued = () => trips.filter(trip => !trip.complete);
+  const openAlerts = () => alerts.filter(alert => !alert.lowStock || condition(station(alert.station)) === "low");
+  const byStation = item => openAlerts().filter(alert => alert.station === item.id);
+
+  function condition(item) {
+    const fill = item.ready / item.capacity;
+    if (fill <= .25) return "low";
+    if (fill >= .8) return "full";
+    return "balanced";
+  }
+
+  function available(item, direction) {
+    const reserved = queued()
+      .filter(trip => trip[direction] === item.id)
+      .reduce((total, trip) => total + trip.bikes, 0);
+    return (direction === "from" ? item.ready : empty(item)) - reserved;
+  }
+
+  function notify(message) {
+    clearTimeout(toastTimer);
+    el("toast").textContent = message;
+    el("toast").classList.add("visible");
+    toastTimer = setTimeout(() => {
+      el("toast").classList.remove("visible");
+      el("toast").textContent = "";
+    }, 4600);
+  }
+
+  function renderMetrics() {
+    const capacity = stations.reduce((total, item) => total + item.capacity, 0);
+    const ready = stations.reduce((total, item) => total + item.ready, 0);
+    const low = stations.filter(item => condition(item) === "low").length;
+    const full = stations.filter(item => condition(item) === "full").length;
+    el("ready-total").textContent = ready;
+    el("ready-note").textContent = `of ${capacity} total docks`;
+    el("empty-total").textContent = capacity - ready;
+    el("empty-note").textContent = `${Math.round(100 * (capacity - ready) / capacity)}% of all docks`;
+    el("priority-total").textContent = low + full;
+    el("priority-note").textContent = `${low} low · ${full} near full`;
+    el("trip-total").textContent = queued().length;
+    el("trip-note").textContent = `${trips.length - queued().length} completed this shift`;
+  }
+
+  function renderStations() {
+    const query = el("search").value.trim().toLowerCase();
+    const filter = el("condition-filter").value;
+    const results = stations.filter(item => {
+      const matches = filter === "all" || filter === condition(item) ||
+        (filter === "alerts" && byStation(item).length > 0);
+      return matches && item.name.toLowerCase().includes(query);
+    });
+
+    el("station-count").textContent = results.length === stations.length
+      ? plural(stations.length, "station")
+      : `${results.length} of ${stations.length} stations`;
+    el("station-table").hidden = !results.length;
+    el("station-empty").hidden = results.length > 0;
+    el("station-rows").innerHTML = results.map(item => {
+      const status = condition(item);
+      const count = byStation(item).length;
+      return `<tr data-pick="${item.id}">
+        <td><button class="station-name" type="button" data-pick="${item.id}" aria-label="${item.name}, ${conditions[status]}">
+          <span class="dot ${status}" aria-hidden="true"></span>${item.name}</button></td>
+        <td><strong>${item.ready}</strong> <span class="capacity">/ ${item.capacity}</span></td>
+        <td>${empty(item)}</td>
+        <td>${count ? `<span class="alert-count">${count}</span>` : '<span class="no-alert" aria-label="No open alerts">—</span>'}</td>
+      </tr>`;
+    }).join("");
+    updateSelection();
+  }
+
+  function updateSelection() {
+    document.querySelectorAll("#station-rows tr").forEach(row => {
+      const active = row.dataset.pick === selected;
+      row.classList.toggle("selected", active);
+      row.querySelector("button").setAttribute("aria-pressed", active);
+    });
+    document.querySelectorAll(".marker").forEach(marker => {
+      marker.setAttribute("aria-pressed", marker.dataset.pick === selected);
+    });
+  }
+
+  function renderMarkers() {
+    for (const item of stations) {
+      const marker = el(`marker-${item.id}`);
+      const status = condition(item);
+      marker.className = `marker ${status}`;
+      marker.querySelector(".pin").textContent = item.ready;
+      marker.setAttribute("aria-label", `${item.name}, ${item.ready} ready of ${item.capacity}, ${conditions[status]}`);
+      marker.title = `${item.name} · ${item.ready} ready · ${empty(item)} empty`;
+    }
+    updateSelection();
+  }
+
+  function renderDetail() {
+    const item = station(selected);
+    const status = condition(item);
+    const notices = byStation(item);
+    const action = status === "low" ? "Send bikes" : status === "full" ? "Move bikes out" : "Plan transfer";
+
+    el("station-detail").innerHTML = `
+      <div class="detail-top">
+        <div class="detail-name">
+          <h3>${item.name}</h3>
+          <span class="condition ${status}"><i class="dot" aria-hidden="true"></i>${conditions[status]}</span>
+        </div>
+        <button class="button" id="detail-trip" type="button">${action} <span aria-hidden="true">↗</span></button>
+      </div>
+      <div class="detail-counts">
+        <span><strong>${item.ready}</strong> ready</span>
+        <span><strong>${empty(item)}</strong> empty</span>
+        <span><strong>${item.capacity}</strong> capacity</span>
+      </div>
+      <p class="detail-alert${notices.length ? " has-alert" : ""}">
+        ${notices.length ? notices.map(alert => `${alert.time} · ${alert.text}`).join(" / ") : "No open fleet alerts"}
+      </p>`;
+  }
+
+  function selectStation(id) {
+    selected = id;
+    updateSelection();
+    renderDetail();
+  }
+
+  function renderTrips() {
+    const ordered = [...trips].sort((a, b) => Number(a.complete) - Number(b.complete) ||
+      (a.complete ? b.id - a.id : a.time.localeCompare(b.time)));
+    el("queue-meta").textContent = `${queued().length} scheduled`;
+    el("trip-list").innerHTML = ordered.map(trip => {
+      const from = station(trip.from);
+      const to = station(trip.to);
+      return `<li class="trip-row">
+        <div>
+          <p class="trip-route">${from.name} <span class="route-arrow">→</span> ${to.name}</p>
+          <p class="trip-meta"><time datetime="${trip.time}">${trip.time}</time> departure · ${plural(trip.bikes, "bike")}</p>
+        </div>
+        ${trip.complete
+          ? `<span class="completed" id="trip-result-${trip.id}" tabindex="-1">✓ Completed</span>`
+          : `<button class="button" type="button" id="trip-action-${trip.id}" data-complete="${trip.id}" aria-label="Complete trip from ${from.name} to ${to.name}">Complete</button>`}
+      </li>`;
+    }).join("");
+  }
+
+  function renderAlerts() {
+    const active = openAlerts();
+    el("alert-meta").textContent = `${active.length} open`;
+    el("alert-list").innerHTML = active.length ? active.map(alert => `
+      <li><button class="alert-row" type="button" data-alert="${alert.station}">
+        <span class="dot${alert.service ? " service" : ""}" aria-hidden="true"></span>
+        <span class="alert-copy"><strong>${station(alert.station).name}</strong> · ${alert.text}</span>
+        <time datetime="${alert.time}">${alert.time}</time>
+      </button></li>`).join("") : '<li class="empty-feed">No open fleet alerts.</li>';
+  }
+
+  function render() {
+    renderMetrics();
+    renderStations();
+    renderMarkers();
+    renderDetail();
+    renderTrips();
+    renderAlerts();
+  }
+
+  function completeTrip(id) {
+    const trip = trips.find(item => item.id === id && !item.complete);
+    if (!trip) return;
+    const from = station(trip.from);
+    const to = station(trip.to);
+    if (from.ready < trip.bikes || empty(to) < trip.bikes) {
+      notify("Station availability changed. The trip is still scheduled.");
+      return;
+    }
+
+    from.ready -= trip.bikes;
+    to.ready += trip.bikes;
+    trip.complete = true;
+    render();
+    el(`trip-result-${trip.id}`).focus({ preventScroll: true });
+    notify(`Trip complete. ${from.name} has ${from.ready} ready, and ${to.name} has ${to.ready} ready.`);
+  }
+
+  const dialog = el("trip-dialog");
+  const fromField = el("from-station");
+  const toField = el("to-station");
+  const quantity = el("bike-quantity");
+  const departure = el("departure");
+
+  const options = stations.map(item => `<option value="${item.id}">${item.name}</option>`).join("");
+  fromField.innerHTML = options;
+  toField.innerHTML = options;
+
+  function tripLimit() {
+    return Math.min(available(station(fromField.value), "from"), available(station(toField.value), "to"));
+  }
+
+  function updateForm(showErrors = false) {
+    const from = station(fromField.value);
+    const to = station(toField.value);
+    const limit = tripLimit();
+    const sameStation = from === to;
+    const count = quantity.valueAsNumber;
+    let problem = "";
+
+    el("pickup-hint").textContent = `${plural(available(from, "from"), "bike")} available after scheduled pickups`;
+    el("dropoff-hint").textContent = `${plural(available(to, "to"), "dock")} available after scheduled drop-offs`;
+    quantity.max = sameStation ? 0 : limit;
+    el("trip-limit").textContent = sameStation ? "Choose two different stations."
+      : limit ? `Up to ${plural(limit, "bike")} on this route.` : "This route has no available transfer capacity.";
+    if (sameStation) problem = "Choose different pickup and drop-off stations.";
+    else if (limit < 1) problem = "Choose a pickup with ready bikes and a drop-off with empty docks.";
+    else if (!Number.isInteger(count) || count < 1 || count > limit) problem = `Enter a whole number from 1 to ${limit}.`;
+    else if (!departure.validity.valid || departure.value < snapshotTime) problem = "Enter a departure time at or after 08:40.";
+
+    el("submit-trip").disabled = sameStation || limit < 1;
+    el("form-error").textContent = showErrors ? problem : "";
+    return !problem;
+  }
+
+  function openTrip(focusStation) {
+    let from = station("north");
+    let to = station("herring");
+    if (focusStation) {
+      const item = station(focusStation);
+      const others = stations.filter(candidate => candidate !== item);
+      if (condition(item) === "low") {
+        from = others.sort((a, b) => available(b, "from") - available(a, "from"))[0];
+        to = item;
+      } else {
+        from = item;
+        to = others.filter(candidate => available(candidate, "to") > 0)
+          .sort((a, b) => a.ready / a.capacity - b.ready / b.capacity)[0] || others[0];
+      }
+    }
+
+    fromField.value = from.id;
+    toField.value = to.id;
+    quantity.value = Math.max(1, Math.min(5, tripLimit()));
+    departure.value = "09:00";
+    updateForm();
+    dialog.showModal();
+  }
+
+  el("schedule").addEventListener("click", () => openTrip());
+  el("station-detail").addEventListener("click", event => {
+    if (event.target.closest("#detail-trip")) openTrip(selected);
+  });
+  dialog.querySelectorAll("[data-close]").forEach(button => {
+    button.addEventListener("click", () => dialog.close());
+  });
+  for (const field of [fromField, toField]) {
+    field.addEventListener("change", () => {
+      const limit = tripLimit();
+      if (limit > 0 && quantity.valueAsNumber > limit) quantity.value = limit;
+      updateForm();
+    });
+  }
+  quantity.addEventListener("input", () => updateForm());
+  departure.addEventListener("input", () => updateForm());
+
+  el("trip-form").addEventListener("submit", event => {
+    event.preventDefault();
+    if (!updateForm(true)) return;
+
+    const trip = {
+      id: nextTrip++,
+      from: fromField.value,
+      to: toField.value,
+      bikes: quantity.valueAsNumber,
+      time: departure.value,
+      complete: false
+    };
+    trips.push(trip);
+    dialog.close();
+    renderMetrics();
+    renderTrips();
+    const action = el(`trip-action-${trip.id}`);
+    action.focus({ preventScroll: true });
+    action.scrollIntoView({ block: "nearest" });
+    notify(`Scheduled for ${trip.time}. ${plural(trip.bikes, "bike")} from ${station(trip.from).name} to ${station(trip.to).name}.`);
+  });
+
+  el("trip-list").addEventListener("click", event => {
+    const button = event.target.closest("[data-complete]");
+    if (button) completeTrip(Number(button.dataset.complete));
+  });
+
+  el("markers").innerHTML = stations.map(item => `
+    <button class="marker" id="marker-${item.id}" type="button" data-pick="${item.id}" style="left:${item.x}%;top:${item.y}%">
+      <span class="pin" aria-hidden="true"></span>
+      <span class="pin-label" aria-hidden="true">${item.name}</span>
+    </button>`).join("");
+
+  for (const container of [el("markers"), el("station-rows")]) {
+    container.addEventListener("click", event => {
+      const target = event.target.closest("[data-pick]");
+      if (target) selectStation(target.dataset.pick);
+    });
+  }
+
+  el("search").addEventListener("input", renderStations);
+  el("condition-filter").addEventListener("change", renderStations);
+  el("reset-filters").addEventListener("click", () => {
+    el("search").value = "";
+    el("condition-filter").value = "all";
+    renderStations();
+    el("search").focus();
+  });
+
+  el("alert-list").addEventListener("click", event => {
+    const button = event.target.closest("[data-alert]");
+    if (!button) return;
+    selectStation(button.dataset.alert);
+    el("detail-trip").focus({ preventScroll: true });
+    el("station-detail").scrollIntoView({ block: "nearest" });
+  });
+
+  const navLinks = [...document.querySelectorAll(".nav a")];
+
+  function highlightNav() {
+    const section = location.hash || "#overview";
+    for (const link of navLinks) {
+      if (link.hash === section) link.setAttribute("aria-current", "location");
+      else link.removeAttribute("aria-current");
+    }
+  }
+
+  window.addEventListener("hashchange", highlightNav);
+  highlightNav();
+
+  const canvas = el("street-map");
+  const ctx = canvas.getContext("2d");
+
+  function drawMap() {
+    if (!ctx || !canvas.clientWidth || !canvas.clientHeight) return;
+    const ratio = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.round(canvas.clientWidth * ratio);
+    canvas.height = Math.round(canvas.clientHeight * ratio);
+    ctx.setTransform(canvas.width / 520, 0, 0, canvas.height / 210, 0, 0);
+    ctx.fillStyle = "#e9eeeb";
+    ctx.fillRect(0, 0, 520, 210);
+    ctx.lineJoin = "round";
+    ctx.lineCap = "round";
+
+    function trace(points) {
+      ctx.beginPath();
+      ctx.moveTo(...points[0]);
+      for (const point of points.slice(1)) ctx.lineTo(...point);
+    }
+
+    function road(points, width = 3, color = "#f9fbf9") {
+      trace(points);
+      ctx.lineWidth = width;
+      ctx.strokeStyle = color;
+      ctx.stroke();
+    }
+
+    function block(points, color) {
+      trace(points);
+      ctx.closePath();
+      ctx.fillStyle = color;
+      ctx.fill();
+    }
+
+    block([[0,0],[111,0],[117,30],[92,62],[32,67],[0,49]], "#dbe9dc");
+    block([[0,8],[28,10],[44,32],[31,47],[0,44]], "#d0e4d3");
+    block([[315,4],[362,0],[373,36],[360,58],[325,56]], "#d9e7d9");
+    block([[411,168],[461,156],[492,168],[479,209],[407,210]], "#d5e6d9");
+    block([[196,157],[230,147],[258,165],[240,205],[181,210]], "#dbe7db");
+    block([[23,92],[68,81],[82,106],[61,126],[19,121]], "#dbe8dd");
+
+    const sideStreets = [
+      [[-5,21],[39,30],[86,28],[122,16],[170,8],[223,13],[278,27],[329,21],[387,7],[456,11],[530,4]],
+      [[-9,48],[34,55],[78,49],[125,38],[173,32],[218,41],[270,52],[328,51],[386,34],[452,28],[526,38]],
+      [[-10,76],[37,73],[81,69],[127,61],[175,59],[218,70],[267,75],[319,78],[378,67],[444,57],[526,57]],
+      [[-8,107],[35,105],[80,95],[129,91],[179,83],[224,94],[270,100],[319,102],[382,91],[444,86],[524,77]],
+      [[-8,133],[39,128],[84,119],[129,114],[179,112],[225,120],[269,129],[318,127],[382,116],[444,106],[527,96]],
+      [[0,158],[45,151],[88,145],[132,141],[182,136],[231,144],[279,156],[331,156],[382,144],[440,137],[529,120]],
+      [[-5,201],[63,193],[116,190],[171,185],[224,178],[282,192],[339,194],[395,180],[454,177],[521,161]],
+      [[39,-5],[46,32],[43,56],[39,82],[34,106],[45,159],[49,216]],
+      [[82,-8],[86,27],[80,51],[81,70],[89,115],[89,145],[104,192],[106,216]],
+      [[124,-6],[122,17],[125,39],[127,62],[130,92],[129,113],[136,158],[154,216]],
+      [[166,-8],[170,8],[173,34],[176,61],[179,85],[177,110],[182,136],[174,182],[178,215]],
+      [[219,-5],[222,17],[218,42],[218,70],[224,94],[225,120],[233,144],[224,177],[220,216]],
+      [[266,-9],[272,20],[270,51],[267,75],[270,101],[269,129],[282,161],[281,215]],
+      [[322,-7],[329,22],[329,52],[319,79],[319,103],[318,128],[332,155],[335,215]],
+      [[371,-7],[380,22],[378,52],[378,68],[383,91],[382,117],[383,143],[397,182],[401,215]],
+      [[419,-8],[425,16],[430,39],[444,57],[445,85],[443,106],[441,136],[455,176],[459,216]],
+      [[477,-6],[478,29],[477,48],[481,81],[483,104],[493,129],[480,167],[498,216]]
+    ];
+    for (const street of sideStreets) {
+      road(street, 4, "#e0e7e4");
+      road(street, 2.6);
+    }
+
+    const avenues = [
+      [[-8,88],[48,84],[110,75],[177,70],[220,79],[273,86],[321,91],[385,80],[444,68],[526,66]],
+      [[149,-8],[145,32],[148,63],[153,103],[155,135],[166,163],[183,208]],
+      [[299,-9],[299,27],[296,57],[296,91],[300,119],[313,151],[319,214]],
+      [[400,-9],[401,28],[406,54],[412,82],[410,115],[407,142],[420,172],[427,216]]
+    ];
+    for (const avenue of avenues) {
+      road(avenue, 7, "#dce5df");
+      road(avenue, 5.5, "#fffdf8");
+    }
+
+    function canal() {
+      ctx.beginPath();
+      ctx.moveTo(-25, 188);
+      ctx.bezierCurveTo(44, 202, 99, 170, 169, 171);
+      ctx.bezierCurveTo(232, 171, 258, 202, 325, 177);
+      ctx.bezierCurveTo(375, 158, 389, 137, 431, 129);
+      ctx.bezierCurveTo(470, 122, 487, 129, 547, 111);
+    }
+
+    canal();
+    ctx.lineWidth = 34;
+    ctx.strokeStyle = "#b8d4de";
+    ctx.stroke();
+    canal();
+    ctx.lineWidth = 30;
+    ctx.strokeStyle = "#c8e1ea";
+    ctx.stroke();
+
+    for (const bridge of [
+      [[154,143],[161,162],[171,188],[175,195]],
+      [[300,142],[306,164],[315,194],[316,207]],
+      [[405,106],[409,124],[413,145],[419,171]]
+    ]) {
+      road(bridge, 8, "#aebdc2");
+      road(bridge, 5, "#fffcf5");
+    }
+
+    ctx.save();
+    ctx.translate(42, 189);
+    ctx.rotate(-.17);
+    ctx.fillStyle = "#497280";
+    ctx.font = "700 8px system-ui";
+    ctx.fillText("DOCKLINE CANAL", 0, 0);
+    ctx.restore();
+  }
+
+  render();
+  drawMap();
+  if ("ResizeObserver" in window) new ResizeObserver(drawMap).observe(canvas);
+  else window.addEventListener("resize", drawMap);
+</script>
+</body>
+</html>

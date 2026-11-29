@@ -1,0 +1,609 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Yard 6</title>
+  <style>
+    html, body { margin: 0; background: #fff; }
+  </style>
+</head>
+<body>
+  <yard-six></yard-six>
+
+  <template id="yard-six-template">
+    <style>
+      :host {
+        --ink: #161616;
+        --floor: #ebebeb;
+        --line: #c8c8c8;
+        --wagon-a: #9a2941;
+        --wagon-b: #235887;
+        --mono: ui-monospace, "Courier New", monospace;
+        display: block;
+        color: var(--ink);
+        font: 14px/1.4 Arial, sans-serif;
+      }
+
+      *, *::before, *::after { box-sizing: border-box; }
+      [hidden] { display: none !important; }
+
+      .yard {
+        width: calc(100% - 64px);
+        max-width: 850px;
+        margin: 0 auto;
+        padding: 48px 0 32px;
+      }
+
+      .toolbar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 20px;
+        padding-bottom: 16px;
+        border-bottom: 1px solid var(--line);
+      }
+
+      h1 {
+        margin: 0;
+        font-size: 40px;
+        line-height: 1;
+        letter-spacing: -1.6px;
+        white-space: nowrap;
+      }
+
+      .toolbar-controls {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+
+      button, select {
+        min-height: 36px;
+        border: 1px solid var(--line);
+        border-radius: 0;
+        background: #fff;
+        color: var(--ink);
+        font: inherit;
+      }
+
+      button { padding: 0 13px; font-weight: 700; cursor: pointer; }
+      select { padding: 0 7px 0 10px; cursor: pointer; }
+      button:not(:disabled):hover, select:hover { background: var(--floor); }
+      button:not(:disabled):active { background: var(--ink); color: #fff; }
+      button:disabled { opacity: .45; cursor: default; }
+
+      :focus-visible {
+        outline: 2px solid var(--ink);
+        outline-offset: 3px;
+      }
+
+      .moves {
+        display: flex;
+        align-items: baseline;
+        gap: 8px;
+        margin: 0 5px;
+        padding: 4px 12px;
+        border-left: 1px solid var(--line);
+        white-space: nowrap;
+      }
+
+      .moves output {
+        min-width: 2ch;
+        font: 700 17px/1 var(--mono);
+        text-align: right;
+      }
+
+      .layout {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 218px;
+        gap: 28px;
+        margin-top: 24px;
+        align-items: start;
+      }
+
+      .board {
+        display: grid;
+        grid-template-columns: repeat(9, minmax(0, 1fr));
+        gap: 1px;
+        border: 1px solid var(--line);
+        background: var(--line);
+      }
+
+      .cell {
+        position: relative;
+        display: grid;
+        place-items: center;
+        min-width: 0;
+        aspect-ratio: 1;
+        background: var(--floor);
+        font: 700 clamp(13px, 3.3vw, 25px)/1 var(--mono);
+        user-select: none;
+      }
+
+      .cell.wall { background: var(--ink); }
+      .a { --accent: var(--wagon-a); }
+      .b { --accent: var(--wagon-b); }
+
+      .bay, .piece {
+        position: absolute;
+        display: grid;
+        place-items: center;
+      }
+
+      .bay {
+        inset: 13%;
+        border: 2px dashed var(--accent);
+        color: var(--accent);
+      }
+
+      .bay.occupied { color: transparent; }
+      .bay.parked { border-style: solid; }
+
+      .piece {
+        inset: 22%;
+        background: var(--accent, var(--ink));
+        color: #fff;
+      }
+
+      .status-bar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px 16px;
+        flex-wrap: wrap;
+        min-height: 51px;
+        padding-top: 9px;
+      }
+
+      .status { margin: 0; }
+      .status[data-complete="true"] { font-weight: 700; }
+      .next { border-color: var(--ink); }
+
+      .panel {
+        min-width: 0;
+        border-left: 1px solid var(--line);
+        padding-left: 20px;
+      }
+
+      .panel h2 { margin: 0 0 6px; font-size: 16px; line-height: 1.25; }
+      .panel p { margin: 0; }
+      kbd { font: 700 13px var(--mono); white-space: nowrap; }
+
+      .direction-pad {
+        display: grid;
+        grid-template:
+          ". up ." auto
+          "left down right" auto
+          / repeat(3, 44px);
+        gap: 5px;
+        width: max-content;
+        margin-top: 15px;
+      }
+
+      .direction-pad button {
+        width: 44px;
+        height: 44px;
+        padding: 0;
+        border-color: var(--ink);
+        font: 400 23px/1 Arial, sans-serif;
+      }
+
+      [data-direction="up"] { grid-area: up; }
+      [data-direction="left"] { grid-area: left; }
+      [data-direction="down"] { grid-area: down; }
+      [data-direction="right"] { grid-area: right; }
+
+      .objectives {
+        margin-top: 22px;
+        padding-top: 16px;
+        border-top: 1px solid var(--line);
+      }
+
+      .objective-list { list-style: none; margin: 12px 0 0; padding: 0; }
+
+      .objective {
+        display: grid;
+        grid-template-columns: 26px minmax(0, 1fr) auto;
+        align-items: center;
+        gap: 9px;
+        padding: 8px 0;
+        border-top: 1px solid var(--line);
+      }
+
+      .wagon-label {
+        display: grid;
+        place-items: center;
+        width: 26px;
+        height: 26px;
+        background: var(--accent);
+        color: #fff;
+        font: 700 15px/1 var(--mono);
+      }
+
+      .objective[data-parked="true"] .objective-state { font-weight: 700; }
+      .check { color: var(--accent); font-size: 16px; font-weight: 700; }
+
+      @media (max-width: 680px) {
+        .yard { width: calc(100% - 36px); padding-top: 26px; }
+        .layout { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+        .panel {
+          display: grid;
+          grid-template-columns: minmax(135px, .8fr) minmax(0, 1fr);
+          gap: 16px;
+          border: 0;
+          border-top: 1px solid var(--line);
+          padding: 16px 0 0;
+        }
+        .objectives {
+          margin: 0;
+          padding: 0 0 0 16px;
+          border: 0;
+          border-left: 1px solid var(--line);
+        }
+      }
+
+      @media (max-width: 510px) {
+        .toolbar { align-items: flex-start; flex-direction: column; gap: 13px; }
+        .layout { margin-top: 16px; }
+        h1 { font-size: 34px; }
+      }
+
+      @media (max-width: 380px) {
+        .yard { width: calc(100% - 24px); }
+        .toolbar-controls { gap: 6px; }
+        .moves { margin: 0; padding-inline: 7px; gap: 4px; }
+        .toolbar button { padding-inline: 9px; }
+        .direction-pad { grid-template-columns: repeat(3, 40px); }
+        .direction-pad button { width: 40px; height: 40px; }
+        .panel { gap: 10px; }
+        .objectives { padding-left: 10px; }
+      }
+    </style>
+
+    <main class="yard">
+      <header class="toolbar">
+        <h1>Yard 6</h1>
+        <div class="toolbar-controls">
+          <select aria-label="Level">
+            <option value="0">Level 1 of 2</option>
+            <option value="1">Level 2 of 2</option>
+          </select>
+          <div class="moves"><span>Moves</span><output aria-label="Move count" aria-live="off">0</output></div>
+          <button type="button" class="undo" disabled>Undo</button>
+          <button type="button" class="reset">Reset</button>
+        </div>
+      </header>
+
+      <div class="layout">
+        <section aria-label="Playing area">
+          <div class="board" role="img" tabindex="0"></div>
+          <div class="status-bar">
+            <p class="status" role="status" aria-atomic="true"></p>
+            <button type="button" class="next" hidden>Next level <span aria-hidden="true">→</span></button>
+          </div>
+        </section>
+
+        <aside class="panel" aria-label="Controls and objectives">
+          <section aria-labelledby="controls-heading">
+            <h2 id="controls-heading">Controls</h2>
+            <p><kbd>W A S D</kbd> or arrow keys</p>
+            <div class="direction-pad" role="group" aria-label="Direction controls">
+              <button type="button" data-direction="up" aria-label="Move up">↑</button>
+              <button type="button" data-direction="left" aria-label="Move left">←</button>
+              <button type="button" data-direction="down" aria-label="Move down">↓</button>
+              <button type="button" data-direction="right" aria-label="Move right">→</button>
+            </div>
+          </section>
+
+          <section class="objectives" aria-labelledby="objectives-heading">
+            <h2 id="objectives-heading">Objectives</h2>
+            <p>Push each wagon onto its matching bay.</p>
+            <ul class="objective-list"></ul>
+          </section>
+        </aside>
+      </div>
+    </main>
+  </template>
+
+  <script>
+    (() => {
+      "use strict";
+
+      const columns = 9;
+      const rows = 7;
+      const levelMaps = [
+        "#########|#...a...#|#.......#|#...A...#|#..#.#..#|#...P...#|#########",
+        "#########|#..a....#|#..#..b.#|#..A.B..#|#....#..#|#..P....#|#########"
+      ];
+
+      const levels = levelMaps.map(map => {
+        const tiles = map.split("|").join("");
+        const bays = new Map();
+        const wagons = {};
+        let engine;
+
+        Array.from(tiles).forEach((tile, index) => {
+          if (tile === "P") engine = index;
+          if (tile === "a" || tile === "b") bays.set(index, tile.toUpperCase());
+          if (tile === "A" || tile === "B") wagons[tile] = index;
+        });
+
+        return { tiles, bays, initial: { engine, wagons } };
+      });
+
+      const directions = {
+        up: [0, -1],
+        left: [-1, 0],
+        down: [0, 1],
+        right: [1, 0]
+      };
+
+      const keys = new Map([
+        ["arrowup", "up"], ["w", "up"],
+        ["arrowleft", "left"], ["a", "left"],
+        ["arrowdown", "down"], ["s", "down"],
+        ["arrowright", "right"], ["d", "right"]
+      ]);
+
+      function neighbor(index, direction) {
+        const [dx, dy] = directions[direction];
+        const column = index % columns + dx;
+        const row = Math.floor(index / columns) + dy;
+        if (column < 0 || column >= columns || row < 0 || row >= rows) return -1;
+        return row * columns + column;
+      }
+
+      function coordinates(index) {
+        return `column ${index % columns + 1}, row ${Math.floor(index / columns) + 1}`;
+      }
+
+      function initialAttempt(level) {
+        return { position: level.initial, history: [], message: "Engine ready." };
+      }
+
+      class YardSix extends HTMLElement {
+        constructor() {
+          super();
+          const root = this.attachShadow({ mode: "open" });
+          root.append(document.getElementById("yard-six-template").content.cloneNode(true));
+
+          this.board = root.querySelector(".board");
+          this.levelSelect = root.querySelector("select");
+          this.moveCount = root.querySelector("output");
+          this.undoButton = root.querySelector(".undo");
+          this.nextButton = root.querySelector(".next");
+          this.status = root.querySelector(".status");
+          this.objectives = root.querySelector(".objective-list");
+          this.directionButtons = [...root.querySelectorAll("[data-direction]")];
+          this.attempts = levels.map(initialAttempt);
+          this.levelIndex = 0;
+          this.cells = [];
+
+          this.levelSelect.addEventListener("change", () => {
+            this.selectLevel(Number(this.levelSelect.value));
+          });
+          this.undoButton.addEventListener("click", () => this.undo());
+          root.querySelector(".reset").addEventListener("click", () => this.reset());
+          this.nextButton.addEventListener("click", () => {
+            this.selectLevel(this.levelIndex + 1);
+            this.board.focus();
+          });
+          for (const button of this.directionButtons) {
+            button.addEventListener("click", () => this.move(button.dataset.direction));
+          }
+
+          this.handleKeys = event => {
+            if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
+            const target = event.composedPath()[0];
+            if (target.closest?.("select, input, textarea, [contenteditable]")) return;
+
+            const direction = keys.get(event.key.toLowerCase());
+            if (direction) {
+              event.preventDefault();
+              this.move(direction);
+            }
+          };
+        }
+
+        connectedCallback() {
+          window.addEventListener("keydown", this.handleKeys);
+          this.selectLevel(this.levelIndex);
+        }
+
+        disconnectedCallback() {
+          window.removeEventListener("keydown", this.handleKeys);
+        }
+
+        get level() { return levels[this.levelIndex]; }
+        get attempt() { return this.attempts[this.levelIndex]; }
+
+        get complete() {
+          return Array.from(this.level.bays).every(([index, wagon]) => {
+            return this.attempt.position.wagons[wagon] === index;
+          });
+        }
+
+        selectLevel(index) {
+          this.levelIndex = index;
+          this.levelSelect.value = String(index);
+
+          const grid = document.createDocumentFragment();
+          this.cells = Array.from(this.level.tiles, (tile, index) => {
+            const cell = document.createElement("div");
+            cell.className = tile === "#" ? "cell wall" : "cell";
+            cell.setAttribute("aria-hidden", "true");
+
+            const bay = this.level.bays.get(index);
+            if (bay) {
+              const marker = document.createElement("span");
+              marker.className = `bay ${bay.toLowerCase()}`;
+              marker.textContent = bay;
+              cell.append(marker);
+            }
+            grid.append(cell);
+            return cell;
+          });
+          this.board.replaceChildren(grid);
+
+          this.objectives.replaceChildren();
+          this.objectiveRows = new Map();
+          for (const wagon of this.level.bays.values()) {
+            const row = document.createElement("li");
+            row.className = `objective ${wagon.toLowerCase()}`;
+
+            const label = document.createElement("span");
+            label.className = "wagon-label";
+            label.textContent = wagon;
+            label.setAttribute("aria-hidden", "true");
+
+            const state = document.createElement("span");
+            state.className = "objective-state";
+
+            const check = document.createElement("span");
+            check.className = "check";
+            check.textContent = "✓";
+            check.setAttribute("aria-hidden", "true");
+
+            row.append(label, state, check);
+            this.objectives.append(row);
+            this.objectiveRows.set(wagon, { row, state, check });
+          }
+
+          this.render();
+        }
+
+        move(direction) {
+          if (this.complete) return;
+
+          const { position, history } = this.attempt;
+          const target = neighbor(position.engine, direction);
+          if (target < 0 || this.level.tiles[target] === "#") {
+            this.setMessage("Blocked by a wall.");
+            return;
+          }
+
+          const wagon = Object.keys(position.wagons).find(letter => position.wagons[letter] === target);
+          let wagons = position.wagons;
+          let message = `Engine moved ${direction}.`;
+
+          if (wagon) {
+            const destination = neighbor(target, direction);
+            if (destination < 0 || this.level.tiles[destination] === "#") {
+              this.setMessage(`Wagon ${wagon} is blocked by a wall.`);
+              return;
+            }
+
+            const obstruction = Object.keys(wagons).find(letter => wagons[letter] === destination);
+            if (obstruction) {
+              this.setMessage(`Wagon ${wagon} is blocked by wagon ${obstruction}.`);
+              return;
+            }
+
+            wagons = { ...wagons, [wagon]: destination };
+            message = this.level.bays.get(destination) === wagon
+              ? `Wagon ${wagon} parked in bay ${wagon}.`
+              : `Pushed wagon ${wagon} ${direction}.`;
+          }
+
+          history.push(position);
+          this.attempt.position = { engine: target, wagons };
+          this.attempt.message = message;
+          this.render();
+        }
+
+        undo() {
+          const previous = this.attempt.history.pop();
+          if (!previous) return;
+          this.attempt.position = previous;
+          this.attempt.message = "Last move undone.";
+          this.render();
+        }
+
+        reset() {
+          this.attempts[this.levelIndex] = initialAttempt(this.level);
+          this.attempt.message = `Level ${this.levelIndex + 1} reset.`;
+          this.render();
+        }
+
+        setMessage(message) {
+          this.attempt.message = message;
+          if (this.status.textContent !== message) this.status.textContent = message;
+        }
+
+        render() {
+          const { position, history, message } = this.attempt;
+          const pieces = new Map([[position.engine, "P"]]);
+          for (const [wagon, index] of Object.entries(position.wagons)) {
+            pieces.set(index, wagon);
+          }
+
+          this.cells.forEach((cell, index) => {
+            cell.querySelector(".piece")?.remove();
+            const piece = pieces.get(index);
+            const bay = cell.querySelector(".bay");
+            if (bay) {
+              bay.classList.toggle("occupied", Boolean(piece));
+              bay.classList.toggle("parked", this.level.bays.get(index) === piece);
+            }
+            if (piece) {
+              const token = document.createElement("span");
+              token.className = piece === "P" ? "piece" : `piece ${piece.toLowerCase()}`;
+              token.textContent = piece;
+              cell.append(token);
+            }
+          });
+
+          const description = [
+            `Yard grid, ${columns} columns by ${rows} rows.`,
+            `Engine P at ${coordinates(position.engine)}.`
+          ];
+          for (const [index, wagon] of this.level.bays) {
+            const parked = position.wagons[wagon] === index;
+            const { row, state, check } = this.objectiveRows.get(wagon);
+            row.dataset.parked = String(parked);
+            state.textContent = parked ? `Wagon ${wagon} parked` : `Wagon ${wagon} to bay ${wagon}`;
+            check.hidden = !parked;
+            description.push(
+              `Wagon ${wagon} at ${coordinates(position.wagons[wagon])}.`,
+              `Bay ${wagon} at ${coordinates(index)}${parked ? ", occupied by its wagon" : ""}.`
+            );
+          }
+
+          const interiorWalls = [];
+          for (let row = 1; row < rows - 1; row++) {
+            for (let column = 1; column < columns - 1; column++) {
+              const index = row * columns + column;
+              if (this.level.tiles[index] === "#") interiorWalls.push(coordinates(index));
+            }
+          }
+          description.push("Walls surround the yard.");
+          if (interiorWalls.length) {
+            description.push(`Interior walls at ${interiorWalls.join(" and ")}.`);
+          }
+          this.board.setAttribute("aria-label", description.join(" "));
+
+          const complete = this.complete;
+          this.moveCount.value = String(history.length);
+          this.undoButton.disabled = history.length === 0;
+          this.nextButton.hidden = !complete || this.levelIndex === levels.length - 1;
+          this.status.dataset.complete = String(complete);
+          for (const button of this.directionButtons) button.disabled = complete;
+
+          if (complete) {
+            const completion = this.level.bays.size === 1
+              ? "Level 1 complete. Wagon A is parked."
+              : "Level 2 complete. Both wagons are parked.";
+            if (this.status.textContent !== completion) this.status.textContent = completion;
+          } else {
+            this.setMessage(message);
+          }
+        }
+      }
+
+      customElements.define("yard-six", YardSix);
+    })();
+  </script>
+</body>
+</html>

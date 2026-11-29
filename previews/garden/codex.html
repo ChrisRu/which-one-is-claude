@@ -1,0 +1,1056 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#f5f0e5">
+<title>Fern Court Garden Planner</title>
+<style>
+:root {
+  color-scheme: light;
+  --paper: #f5f0e5;
+  --card: #fffdf7;
+  --ink: #29392d;
+  --muted: #5e6858;
+  --line: #ded7c6;
+  --green: #35553d;
+  --green-dark: #284631;
+  --green-light: #e8efdf;
+  --rust: #884b34;
+  --serif: Georgia, "Times New Roman", serif;
+  --sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  color: var(--ink);
+  font: 14px/1.45 var(--sans);
+  background: radial-gradient(#8a744711 .6px, transparent .7px) 0 0 / 5px 5px, var(--paper);
+}
+button, select, input { font: inherit; }
+button, select { color: inherit; }
+button { cursor: pointer; }
+button:disabled { cursor: default; }
+button:focus-visible, select:focus-visible, input:focus-visible {
+  outline: 2px solid #376a42;
+  outline-offset: 3px;
+}
+h1, h2, h3, p { margin: 0; }
+.frame { width: min(100%, 1160px); margin-inline: auto; padding-inline: 28px; }
+.masthead { border-bottom: 1px solid var(--line); background: #fcf8ef; }
+.masthead .frame {
+  min-height: 65px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 14px;
+}
+.brand { display: flex; gap: 11px; align-items: center; }
+.brand-mark {
+  width: 38px;
+  height: 38px;
+  background: var(--green-dark);
+  border-radius: 10px;
+}
+.brand-name { display: block; font: 700 24px/1.02 var(--serif); letter-spacing: -.55px; }
+.brand-caption, .season {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: .13em;
+  text-transform: uppercase;
+}
+.brand-caption { display: block; margin-top: 4px; color: var(--muted); }
+.season { color: var(--green); display: flex; gap: 8px; align-items: center; white-space: nowrap; }
+.season::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #a66b45; }
+main.frame { padding-bottom: 28px; }
+.page-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  padding-block: 23px 20px;
+}
+h1 { font: 700 clamp(32px, 4.5vw, 46px)/1.05 var(--serif); letter-spacing: -.055em; }
+.month-picker {
+  display: flex;
+  flex: none;
+  align-items: stretch;
+  border: 1px solid #cfcbb9;
+  border-radius: 8px;
+  background: var(--card);
+  box-shadow: 0 1px 2px #493b2410;
+}
+.month-picker button { width: 37px; padding: 0; border: 0; background: none; display: grid; place-items: center; }
+.month-picker button:first-child { border-radius: 7px 0 0 7px; }
+.month-picker button:last-child { border-radius: 0 7px 7px 0; }
+.month-picker button:hover:not(:disabled) { background: var(--green-light); }
+.month-picker button:disabled { opacity: .33; }
+.chevron { display: block; width: 7px; height: 7px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(-45deg); }
+.previous .chevron { transform: rotate(135deg); }
+.month-field { display: flex; position: relative; border-inline: 1px solid var(--line); align-items: center; }
+.month-field select {
+  appearance: none;
+  width: 133px;
+  height: 38px;
+  padding: 0 21px 0 31px;
+  border: 0;
+  background: transparent;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.month-field .chevron { position: absolute; right: 11px; top: 14px; transform: rotate(45deg); pointer-events: none; width: 6px; height: 6px; }
+.calendar-icon {
+  width: 13px;
+  height: 13px;
+  border: 1.4px solid currentColor;
+  border-radius: 3px;
+  position: absolute;
+  left: 11px;
+  pointer-events: none;
+  color: var(--green);
+}
+.calendar-icon::before { content: ""; position: absolute; inset: 3px 0 auto; border-top: 1px solid currentColor; }
+.calendar-icon::after { content: ""; position: absolute; width: 5px; height: 3px; top: -3px; left: 2.5px; border-inline: 1px solid currentColor; }
+.workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(285px, 32.8%);
+  grid-template-areas: "plot catalog" "tasks catalog";
+  grid-template-rows: auto 1fr;
+  align-items: start;
+  gap: 16px;
+}
+.panel {
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--card);
+  box-shadow: 0 2px 5px #4d3c2310;
+}
+.plot { grid-area: plot; padding: 0 15px; }
+.catalog { grid-area: catalog; }
+.tasks { grid-area: tasks; }
+.panel-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 9px;
+  min-height: 54px;
+}
+.panel-heading h2, .tab { font: 700 23px/1.1 var(--serif); letter-spacing: -.035em; }
+.badge { padding: 4px 9px; border-radius: 20px; background: var(--green-light); color: var(--green-dark); font-size: 11px; font-weight: 650; white-space: nowrap; }
+.plot-map {
+  position: relative;
+  padding: 22px 13px 12px;
+  border: 1px solid #dcd2ba;
+  border-radius: 8px;
+  background: radial-gradient(#9e89552f .65px, transparent .8px) 1px 2px / 6px 6px, #eee7d3;
+}
+.plot-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 11px; }
+.compass {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  position: absolute;
+  right: 13px;
+  top: 5px;
+  color: #556147;
+  font-size: 9px;
+  font-weight: 800;
+}
+.compass::before { content: ""; background: var(--green); width: 7px; height: 9px; clip-path: polygon(50% 0, 100% 100%, 50% 72%, 0 100%); }
+.bed { min-width: 0; padding: 0; border: 0; border-radius: 5px; background: none; text-align: left; }
+.bed-name {
+  display: block;
+  padding: 0 1px 4px;
+  color: #3e4a36;
+  font-size: 11px;
+  font-weight: 750;
+}
+.soil {
+  display: block;
+  position: relative;
+  height: 67px;
+  overflow: hidden;
+  isolation: isolate;
+  border: 3px solid #99805f;
+  border-radius: 6px;
+  box-shadow: inset 0 0 0 1px #fbebc4, 0 2px 2px #4b341226;
+  background: #e3ca9e;
+}
+.soil::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  box-shadow: inset 0 0 0 1px #fff2ce85, inset 0 0 7px #72502a42;
+}
+.soil canvas { width: 100%; height: 100%; display: block; }
+.bed:hover .soil, .bed[aria-pressed="true"] .soil {
+  outline: 2px solid #496b40;
+  outline-offset: 2px;
+}
+.plot-map.choosing .bed.empty .soil { outline: 2px dashed #638052; outline-offset: 2px; }
+.plot-map.choosing .bed.empty:hover .soil, .plot-map.choosing .bed.empty:focus-visible .soil { outline-style: solid; }
+.bed-crop {
+  position: absolute;
+  bottom: 4px;
+  left: 4px;
+  max-width: calc(100% - 8px);
+  padding: 2px 6px;
+  border-radius: 3px;
+  color: #273b28;
+  background: #fff9e9f2;
+  font-size: 10px;
+  line-height: 1.25;
+  font-weight: 750;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bed.future .soil canvas { opacity: .53; }
+.bed.future .bed-crop { border: 1px dashed #737a61; }
+.empty .bed-crop {
+  left: 50%;
+  bottom: auto;
+  top: 50%;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  transform: translate(-50%, -50%);
+  background: #f6e9ccf5;
+  border: 1px dashed #a38c65;
+  color: #5a513d;
+  padding: 3px 6px;
+}
+.empty .bed-crop b { font-size: 13px; line-height: 1; font-weight: 500; }
+.path {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 23px;
+  color: #686752;
+  font-size: 8px;
+  font-weight: 750;
+  letter-spacing: .16em;
+  text-transform: uppercase;
+}
+.path::before, .path::after { content: ""; width: 34px; border-top: 1px solid #bcb193; }
+.plot-footer {
+  min-height: 46px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-block: 7px;
+  font-size: 11px;
+}
+.legend { display: flex; align-items: center; gap: 10px; color: var(--muted); white-space: nowrap; }
+.legend span { display: flex; align-items: center; gap: 4px; }
+.legend i { display: block; width: 9px; height: 9px; border-radius: 2px; background: #698451; }
+.legend span:last-child i { border: 1px dashed #8e7b55; background: #eee1c5; }
+.plot-feedback { display: flex; gap: 7px; align-items: center; justify-content: flex-end; text-align: right; color: var(--green-dark); }
+.text-button {
+  border: 0;
+  padding: 2px 0;
+  background: none;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  font-weight: 700;
+}
+.text-button:hover { color: var(--rust); }
+.tabs { display: grid; grid-template-columns: 1.15fr 1fr; padding: 0 14px; border-bottom: 1px solid var(--line); }
+.tab {
+  min-height: 54px;
+  padding: 8px 5px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: var(--muted);
+  font-size: 20px;
+}
+.tab[aria-pressed="true"] { border-bottom-color: var(--green); color: var(--ink); }
+.tab:hover { color: var(--green-dark); background: #f5f6eb; }
+.catalog-body { padding: 12px 14px 13px; }
+.palette-caption { padding: 0 2px 6px; color: var(--muted); font-size: 12px; }
+.crop-list { display: grid; gap: 0; }
+.crop-button {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 9px;
+  min-height: 47px;
+  padding: 4px 4px;
+  text-align: left;
+  border: 0;
+  border-bottom: 1px solid #ebe6d9;
+  border-radius: 4px;
+  background: none;
+}
+.crop-button:last-child { border-bottom-color: transparent; }
+.crop-button:hover { background: #f4f5ec; }
+.crop-button[aria-pressed="true"] { background: var(--green-light); box-shadow: inset 0 0 0 1px #91a984; }
+.crop-icon { display: grid; width: 34px; height: 34px; place-items: center; border-radius: 8px; background: var(--tint); }
+.crop-icon canvas { width: 34px; height: 34px; }
+.crop-name { display: block; font-size: 13px; font-weight: 750; line-height: 1.2; }
+.crop-window { display: block; margin-top: 2px; color: var(--muted); font-size: 11px; }
+.crop-action {
+  display: grid;
+  place-items: center;
+  width: 23px;
+  height: 23px;
+  margin-right: 2px;
+  border-radius: 50%;
+  background: var(--green-light);
+  color: var(--green-dark);
+  font-size: 16px;
+  line-height: 1;
+}
+.crop-button.later .crop-action { background: #efeae0; color: #6a6458; }
+.palette-hint {
+  margin-top: 8px;
+  padding: 8px 9px;
+  border-radius: 5px;
+  background: #f3f0e6;
+  color: var(--muted);
+  font-size: 11px;
+}
+.palette-notice { color: var(--rust); }
+.tasks .panel-heading { padding: 0 15px; }
+.task-count { display: block; margin-top: 1px; color: var(--muted); font-size: 11px; white-space: nowrap; }
+.task-list { margin: 0 15px 5px; }
+.task-row {
+  display: grid;
+  grid-template-columns: 35px minmax(0, 1fr) 23px;
+  align-items: center;
+  gap: 9px;
+  min-height: 46px;
+  padding-block: 5px;
+  border-top: 1px solid #ebe6d9;
+}
+.date-tile {
+  display: grid;
+  place-content: center;
+  min-height: 34px;
+  text-align: center;
+  border-radius: 5px;
+  background: #f5ecde;
+  color: var(--rust);
+}
+.date-tile b { font: 700 17px/.95 var(--serif); }
+.date-tile small { margin-top: 3px; font: 750 8px/1 var(--sans); letter-spacing: .09em; text-transform: uppercase; }
+.task-name { color: var(--ink); font-size: 12px; font-weight: 700; display: block; }
+.task-row.done .task-name { text-decoration: line-through; color: var(--muted); }
+.bed-link {
+  display: block;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font-size: 11px;
+  text-align: left;
+}
+.bed-link:hover { color: var(--green-dark); text-decoration: underline; }
+.task-check {
+  display: grid;
+  appearance: none;
+  place-content: center;
+  width: 17px;
+  height: 17px;
+  margin: 0;
+  border: 1px solid #9eaa91;
+  border-radius: 4px;
+  background: #fffdf7;
+  cursor: pointer;
+}
+.task-check:checked { background: var(--green); border-color: var(--green); }
+.task-check:checked::after {
+  content: "";
+  display: block;
+  width: 7px;
+  height: 4px;
+  margin-top: -2px;
+  border: solid #fffdf7;
+  border-width: 0 0 1.5px 1.5px;
+  transform: rotate(-45deg);
+}
+.no-tasks { margin: 0 15px; padding: 12px 0 16px; border-top: 1px solid #ebe6d9; color: var(--muted); font-size: 12px; }
+.inspector { padding: 5px 1px 2px; }
+.inspector h2 { font: 700 26px/1.1 var(--serif); letter-spacing: -.03em; }
+.inspector p { margin-top: 7px; color: var(--muted); font-size: 13px; }
+.inspect-crop { display: flex; gap: 9px; align-items: center; margin-top: 13px; }
+.inspect-crop strong { display: block; font-size: 13px; }
+.inspect-crop small { color: var(--muted); font-size: 11px; }
+.inspector .crop-notes { margin-top: 12px; }
+.bed-actions { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 14px; }
+.action {
+  min-height: 33px;
+  padding: 5px 10px;
+  border: 1px solid #c8d2bc;
+  border-radius: 6px;
+  background: var(--green-light);
+  color: var(--green-dark);
+  font-size: 12px;
+  font-weight: 700;
+}
+.action:hover { background: #dce8d1; }
+.action.clear { background: #fbf2e8; border-color: #e2d1bc; color: var(--rust); }
+.action.clear:hover { background: #f2e5d4; }
+.bed-schedule { margin-top: 17px; }
+.bed-schedule h3 { margin-bottom: 7px; font: 700 18px/1.15 var(--serif); }
+@media (max-width: 730px) {
+  .frame { padding-inline: 17px; }
+  .workspace { grid-template-columns: minmax(0, 1fr); grid-template-areas: "plot" "catalog" "tasks"; grid-template-rows: auto; }
+  .catalog, .plot { scroll-margin-top: 10px; }
+  .crop-list { grid-template-columns: repeat(2, minmax(0,1fr)); column-gap: 8px; }
+}
+@media (max-width: 430px) {
+  .frame { padding-inline: 12px; }
+  .masthead .frame { min-height: 58px; }
+  .brand-name { font-size: 22px; }
+  .brand-caption { font-size: 8px; }
+  .brand-mark { width: 33px; height: 33px; }
+  .season { font-size: 9px; }
+  .page-heading { align-items: flex-start; flex-wrap: wrap; gap: 10px; padding-block: 16px; }
+  .month-picker button { width: 30px; }
+  .month-field select { width: 124px; height: 34px; }
+  .month-field .chevron { top: 12px; }
+  .plot { padding: 0 9px; }
+  .plot-map { padding-inline: 8px; }
+  .plot-row { gap: 7px; }
+  .plot-footer { flex-wrap: wrap; gap: 4px 9px; }
+  .plot-feedback { text-align: left; justify-content: flex-start; }
+  .crop-button { gap: 5px; grid-template-columns: 29px minmax(0,1fr) auto; }
+  .crop-icon, .crop-icon canvas { width: 28px; height: 28px; }
+  .crop-action { width: 18px; height: 18px; margin-right: 0; font-size: 13px; }
+}
+</style>
+</head>
+<body>
+<header class="masthead">
+  <div class="frame">
+    <div class="brand">
+      <canvas class="brand-mark" id="brand-mark" width="76" height="76" aria-hidden="true"></canvas>
+      <div><span class="brand-name">Fern Court</span><span class="brand-caption">Community allotment</span></div>
+    </div>
+    <span class="season">2026 season</span>
+  </div>
+</header>
+
+<main class="frame">
+  <div class="page-heading">
+    <h1>Garden planner</h1>
+    <div class="month-picker">
+      <button class="previous" id="previous" data-action="previous" aria-label="Previous month"><span class="chevron" aria-hidden="true"></span></button>
+      <div class="month-field">
+        <span class="calendar-icon" aria-hidden="true"></span>
+        <select id="month" aria-label="Planning month"></select>
+        <span class="chevron" aria-hidden="true"></span>
+      </div>
+      <button id="next" data-action="next" aria-label="Next month"><span class="chevron" aria-hidden="true"></span></button>
+    </div>
+  </div>
+
+  <div class="workspace">
+    <section class="panel plot" id="plot" aria-labelledby="plot-title">
+      <div class="panel-heading">
+        <h2 id="plot-title">Plot plan</h2>
+        <span class="badge" id="bed-count"></span>
+      </div>
+      <div class="plot-map" id="plot-map"></div>
+      <div class="plot-footer">
+        <div class="legend" aria-label="Plot legend"><span><i aria-hidden="true"></i>Planted</span><span><i aria-hidden="true"></i>Empty</span></div>
+        <div class="plot-feedback">
+          <span id="plot-status" role="status" aria-atomic="true"></span>
+          <span id="plot-action"></span>
+        </div>
+      </div>
+    </section>
+
+    <aside class="panel catalog" id="catalog" aria-label="Crops and bed notes">
+      <div class="tabs" aria-label="Garden notebook views" role="group">
+        <button class="tab" id="palette-tab" data-action="show-palette" aria-controls="catalog-body">Crop palette</button>
+        <button class="tab" id="notes-tab" data-action="show-notes" aria-controls="catalog-body">Bed notes</button>
+      </div>
+      <div class="catalog-body" id="catalog-body"></div>
+    </aside>
+
+    <section class="panel tasks" aria-labelledby="tasks-title">
+      <div class="panel-heading">
+        <h2 id="tasks-title">Upcoming tasks</h2>
+        <span class="task-count" id="task-count"></span>
+      </div>
+      <div id="tasks-body"></div>
+    </section>
+  </div>
+</main>
+
+<script>
+"use strict";
+
+const year = 2026;
+const months = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+const bedNames = ["Willow", "Robin", "Hazel", "Clover", "Finch", "Bracken"];
+const crops = {
+  peas: {
+    name: "Peas", window: [2, 5], tint: "#e9efdb", sow: "Sow peas",
+    notes: "Sow along a twiggy support or a low net. Keep the soil moist while the pods fill and pick regularly once they’re ready.",
+    care: [[10, "Check pea seedlings"], [28, "Tie peas to their supports"], [57, "Check for the first pea pods"]]
+  },
+  radishes: {
+    name: "Radishes", window: [2, 8], tint: "#f5e6e8", sow: "Sow radishes",
+    notes: "Sow shallowly in short rows and thin to about 3 cm apart. Water evenly for crisp roots and pull them before they turn woody.",
+    care: [[14, "Thin radish seedlings"], [29, "Check radishes for harvest"]]
+  },
+  kale: {
+    name: "Kale", window: [3, 6], tint: "#e1eee3", sow: "Sow kale",
+    notes: "Give each mature plant about 45 cm of space. Check young plants for slugs and pick outer leaves first so the centre keeps growing.",
+    care: [[12, "Check kale for slugs"], [28, "Give kale seedlings more space"], [53, "Check kale for its first picking"]]
+  },
+  carrots: {
+    name: "Carrots", window: [2, 6], tint: "#faecd8", sow: "Sow carrots",
+    notes: "Sow directly into fine, stone-free soil. Keep the row damp until the seedlings appear and thin gently to leave space for the roots.",
+    care: [[21, "Thin carrot seedlings"], [73, "Lift a test carrot"]]
+  },
+  lettuce: {
+    name: "Lettuce", window: [2, 7], tint: "#eaf0d9", sow: "Sow lettuce",
+    notes: "Sow a short row at a time for a steady harvest. Water during dry spells and give summer sowings some afternoon shade.",
+    care: [[12, "Thin lettuce seedlings"], [35, "Check lettuce for picking"]]
+  },
+  beetroot: {
+    name: "Beetroot", window: [3, 6], tint: "#efe2e9", sow: "Sow beetroot",
+    notes: "One seed cluster can produce several seedlings. Thin them to about 10 cm apart and lift the roots while they are still tender.",
+    care: [[19, "Thin beetroot seedlings"], [65, "Check beetroot for harvest"]]
+  },
+  tomatoes: {
+    name: "Tomatoes", window: [4, 5], tint: "#f9e5dc", sow: "Plant out tomatoes",
+    notes: "Plant hardened-off starts in a sunny bed after the last frost. Stake tall varieties at planting and water at the base.",
+    care: [[10, "Check the tomato ties"], [28, "Check tomatoes for first flowers"], [72, "Look for ripe tomatoes"]]
+  },
+  garlic: {
+    name: "Garlic", window: [9, 10], tint: "#f1eadc", sow: "Plant garlic cloves",
+    notes: "Plant cloves point-up in free-draining soil, about 15 cm apart. Keep the bed weeded and lift the bulbs when the leaves begin to yellow.",
+    care: [[21, "Check for lifted garlic cloves"], [135, "Weed around the garlic"], [255, "Check garlic for harvest"]]
+  }
+};
+
+let month = 4;
+let layout = [
+  { id: 1, crop: "peas", date: new Date(Date.UTC(year, 3, 12)), established: true },
+  { id: 2, crop: "radishes", date: new Date(Date.UTC(year, 3, 23)), established: true },
+  null,
+  { id: 3, crop: "kale", date: new Date(Date.UTC(year, 4, 2)), established: true },
+  null,
+  null
+];
+let nextId = 4;
+let selectedBed = null;
+let tab = "palette";
+let mode = null;
+let undo = null;
+let feedback = "";
+let paletteNotice = "";
+const completed = new Set();
+
+const byId = id => document.getElementById(id);
+const monthSelect = byId("month");
+monthSelect.innerHTML = months.map((name, index) => `<option value="${index}">${name}</option>`).join("");
+const shortMonth = index => months[index].slice(0, 3);
+const bedTitle = index => `${bedNames[index]} Bed`;
+const dateLabel = date => `${shortMonth(date.getUTCMonth())} ${date.getUTCDate()}${date.getUTCFullYear() === year ? "" : `, ${date.getUTCFullYear()}`}`;
+const windowLabel = crop => `${shortMonth(crop.window[0])}–${shortMonth(crop.window[1])}`;
+const inWindow = crop => month >= crop.window[0] && month <= crop.window[1];
+
+function careFor(planting, bed) {
+  const crop = crops[planting.crop];
+  const items = planting.established ? crop.care : [[0, crop.sow], ...crop.care];
+  return items.map(([days, title]) => {
+    const date = new Date(planting.date);
+    date.setUTCDate(date.getUTCDate() + days);
+    return { id: `${planting.id}-${days}`, title, date, bed };
+  });
+}
+
+function taskMarkup(task, showBed) {
+  const done = completed.has(task.id);
+  const monthLabel = shortMonth(task.date.getUTCMonth());
+  return `<div class="task-row${done ? " done" : ""}">
+    <time class="date-tile" datetime="${task.date.toISOString().slice(0, 10)}" aria-label="${dateLabel(task.date)}">
+      <b>${task.date.getUTCDate()}</b><small>${monthLabel}</small>
+    </time>
+    <div>
+      <span class="task-name">${task.title}</span>
+      ${showBed ? `<button class="bed-link" data-action="inspect" data-value="${task.bed}" data-focus="link-${task.id}">${bedTitle(task.bed)}</button>` : ""}
+    </div>
+    <input class="task-check" type="checkbox" data-task="${task.id}" data-focus="${showBed ? "task" : "care"}-${task.id}" aria-label="${task.title}, ${bedTitle(task.bed)}, ${dateLabel(task.date)}" ${done ? "checked" : ""}>
+  </div>`;
+}
+
+function renderTasks() {
+  const tasks = layout.flatMap((planting, index) => planting ? careFor(planting, index) : [])
+    .filter(task => task.date.getUTCFullYear() === year && task.date.getUTCMonth() === month)
+    .sort((a, b) => a.date - b.date || a.bed - b.bed);
+  const remaining = tasks.filter(task => !completed.has(task.id)).length;
+  byId("task-count").textContent = tasks.length ? `${months[month]} · ${remaining} to do` : months[month];
+  byId("tasks-body").innerHTML = tasks.length
+    ? `<div class="task-list">${tasks.map(task => taskMarkup(task, true)).join("")}</div>`
+    : `<p class="no-tasks">No garden tasks scheduled for ${months[month]}.</p>`;
+}
+
+function renderPlot() {
+  const map = byId("plot-map");
+  const firstOfMonth = new Date(Date.UTC(year, month + 1, 1));
+  const beds = layout.map((planting, index) => {
+    const crop = planting ? crops[planting.crop] : null;
+    const future = planting && planting.date >= firstOfMonth;
+    const label = crop ? `${crop.name}${future ? ` · ${shortMonth(planting.date.getUTCMonth())}` : ""}` : '<b aria-hidden="true">+</b> Empty';
+    const description = crop ? `${crop.name}${future ? ` planned for ${months[planting.date.getUTCMonth()]}` : ""}` : "empty";
+    return `<button class="bed${crop ? "" : " empty"}${future ? " future" : ""}" data-action="bed" data-value="${index}" data-focus="bed-${index}"
+      aria-pressed="${selectedBed === index}" aria-label="${bedTitle(index)}, ${description}">
+      <span class="bed-name">${bedTitle(index)}</span>
+      <span class="soil"><canvas width="350" height="128" data-soil="${index}" aria-hidden="true"></canvas><span class="bed-crop">${label}</span></span>
+    </button>`;
+  });
+  map.classList.toggle("choosing", Boolean(mode));
+  map.innerHTML = `<span class="compass" aria-label="North">N</span>
+    <div class="plot-row">${beds.slice(0, 3).join("")}</div>
+    <div class="path">Central path</div>
+    <div class="plot-row">${beds.slice(3).join("")}</div>`;
+  map.querySelectorAll("[data-soil]").forEach(canvas => {
+    const index = Number(canvas.dataset.soil);
+    drawSoil(canvas, index, layout[index]?.crop);
+  });
+  const occupied = layout.filter(Boolean).length;
+  byId("bed-count").textContent = `${occupied} of ${layout.length} beds allocated`;
+
+  let hint = "Select a bed to inspect it.";
+  if (mode?.kind === "plant") hint = `Choose an empty bed for ${crops[mode.crop].name.toLowerCase()}.`;
+  if (mode?.kind === "move") hint = `Choose an empty bed for the crop in ${bedTitle(mode.from)}.`;
+  if (selectedBed !== null && !mode) hint = `${bedTitle(selectedBed)} selected.`;
+  const status = byId("plot-status");
+  if (status.textContent !== (feedback || hint)) status.textContent = feedback || hint;
+  byId("plot-action").innerHTML = mode
+    ? '<button class="text-button" data-action="cancel" data-focus="cancel">Cancel</button>'
+    : undo ? '<button class="text-button" data-action="undo" data-focus="undo">Undo</button>' : "";
+}
+
+function cropIcon(key) {
+  return `<span class="crop-icon" style="--tint:${crops[key].tint}"><canvas width="72" height="72" data-crop-icon="${key}" aria-hidden="true"></canvas></span>`;
+}
+
+function renderCatalog() {
+  byId("palette-tab").setAttribute("aria-pressed", tab === "palette");
+  byId("notes-tab").setAttribute("aria-pressed", tab === "notes");
+  const body = byId("catalog-body");
+
+  if (tab === "palette") {
+    const buttons = Object.entries(crops).map(([key, crop]) => {
+      const available = inWindow(crop);
+      return `<button class="crop-button${available ? "" : " later"}" data-action="crop" data-value="${key}" data-focus="crop-${key}"
+        aria-pressed="${mode?.kind === "plant" && mode.crop === key}"
+        aria-label="${crop.name}, ${windowLabel(crop)}${available ? ", in planting window" : ", outside planting window"}">
+        ${cropIcon(key)}
+        <span><span class="crop-name">${crop.name}</span><span class="crop-window">${windowLabel(crop)}</span></span>
+        <span class="crop-action" aria-hidden="true">${available ? "+" : "–"}</span>
+      </button>`;
+    });
+    body.innerHTML = `<p class="palette-caption">Outdoor planting windows</p><div class="crop-list">${buttons.join("")}</div>
+      <p class="palette-hint${paletteNotice ? " palette-notice" : ""}">${paletteNotice || "Choose a crop, then select an empty bed."}</p>`;
+  } else if (selectedBed === null) {
+    body.innerHTML = '<div class="inspector"><h2>Bed notes</h2><p>Select a bed on the plot plan to see its crop and care schedule.</p></div>';
+  } else {
+    const planting = layout[selectedBed];
+    if (!planting) {
+      body.innerHTML = `<div class="inspector"><h2>${bedTitle(selectedBed)}</h2><p>This bed is empty and ready to plant.</p>
+        <div class="bed-actions"><button class="action" data-action="show-palette" data-focus="choose-crop">Choose a crop</button></div></div>`;
+    } else {
+      const crop = crops[planting.crop];
+      const verb = planting.established ? "Planted" : "Planned for";
+      body.innerHTML = `<div class="inspector">
+        <h2>${bedTitle(selectedBed)}</h2>
+        <div class="inspect-crop">${cropIcon(planting.crop)}<div><strong>${crop.name}</strong><small>${verb} ${dateLabel(planting.date)} · ${windowLabel(crop)} window</small></div></div>
+        <p class="crop-notes">${crop.notes}</p>
+        <div class="bed-actions">
+          <button class="action" data-action="move" data-focus="move">Move crop</button>
+          <button class="action clear" data-action="clear" data-focus="clear">Clear bed</button>
+        </div>
+        <div class="bed-schedule"><h3>Care schedule</h3>${careFor(planting, selectedBed).map(task => taskMarkup(task, false)).join("")}</div>
+      </div>`;
+    }
+  }
+  body.querySelectorAll("[data-crop-icon]").forEach(canvas => {
+    drawCrop(canvas.getContext("2d"), canvas.dataset.cropIcon, 36, 36, 61, .04);
+  });
+}
+
+function render(focusKey) {
+  const focus = focusKey || document.activeElement?.dataset.focus;
+  monthSelect.value = month;
+  byId("previous").disabled = month === 0;
+  byId("next").disabled = month === 11;
+  renderPlot();
+  renderCatalog();
+  renderTasks();
+  if (focus) document.querySelector(`[data-focus="${focus}"]`)?.focus({ preventScroll: true });
+}
+
+function showOnSmallScreens(id) {
+  if (matchMedia("(max-width: 730px)").matches) byId(id).scrollIntoView({ block: "start" });
+}
+
+function changeMonth(value) {
+  month = value;
+  feedback = "";
+  paletteNotice = "";
+  mode = null;
+  render();
+}
+
+function inspect(index) {
+  selectedBed = index;
+  tab = "notes";
+  mode = null;
+  feedback = "";
+  paletteNotice = "";
+  render();
+  showOnSmallScreens("catalog");
+}
+
+function rememberLayout() {
+  undo = { layout: layout.slice(), selectedBed };
+}
+
+function chooseBed(index) {
+  if (!mode) {
+    inspect(index);
+    return;
+  }
+  if (layout[index]) {
+    feedback = `${bedTitle(index)} is occupied. Choose an empty bed.`;
+    render();
+    return;
+  }
+
+  rememberLayout();
+  if (mode.kind === "plant") {
+    layout[index] = { id: nextId++, crop: mode.crop, date: new Date(Date.UTC(year, month, 1)), established: false };
+    feedback = `${crops[mode.crop].name} added to ${bedTitle(index)}.`;
+  } else {
+    const planting = layout[mode.from];
+    layout[index] = planting;
+    layout[mode.from] = null;
+    feedback = `${crops[planting.crop].name} moved to ${bedTitle(index)}.`;
+  }
+  mode = null;
+  selectedBed = index;
+  tab = "notes";
+  render(`bed-${index}`);
+}
+
+monthSelect.addEventListener("change", event => changeMonth(Number(event.target.value)));
+document.addEventListener("change", event => {
+  const id = event.target.dataset.task;
+  if (!id) return;
+  if (event.target.checked) completed.add(id);
+  else completed.delete(id);
+  render();
+});
+
+document.addEventListener("click", event => {
+  const button = event.target.closest("button[data-action]");
+  if (!button) return;
+  const { action, value } = button.dataset;
+  switch (action) {
+    case "previous":
+    case "next": {
+      changeMonth(month + (action === "previous" ? -1 : 1));
+      if (button.disabled) monthSelect.focus();
+      break;
+    }
+    case "show-palette":
+      tab = "palette";
+      paletteNotice = "";
+      render();
+      if (button.dataset.focus === "choose-crop") byId("palette-tab").focus();
+      break;
+    case "show-notes":
+      tab = "notes";
+      render();
+      break;
+    case "bed":
+      chooseBed(Number(value));
+      break;
+    case "inspect":
+      inspect(Number(value));
+      break;
+    case "crop": {
+      const crop = crops[value];
+      if (!inWindow(crop)) {
+        mode = null;
+        paletteNotice = `${crop.name} can be planted ${months[crop.window[0]]} through ${months[crop.window[1]]}.`;
+        feedback = paletteNotice;
+        render();
+        break;
+      }
+      const emptyBed = layout.indexOf(null);
+      if (emptyBed === -1) {
+        paletteNotice = "All beds are occupied. Clear a bed to make room.";
+        feedback = paletteNotice;
+        mode = null;
+        render();
+        break;
+      }
+      paletteNotice = "";
+      feedback = "";
+      mode = mode?.kind === "plant" && mode.crop === value ? null : { kind: "plant", crop: value };
+      render(mode && event.detail === 0 ? `bed-${emptyBed}` : undefined);
+      if (mode) showOnSmallScreens("plot");
+      break;
+    }
+    case "move": {
+      const emptyBed = layout.indexOf(null);
+      if (emptyBed === -1) {
+        feedback = "No empty bed to move into. Clear a bed to make room.";
+        render();
+        showOnSmallScreens("plot");
+        break;
+      }
+      mode = { kind: "move", from: selectedBed };
+      feedback = "";
+      render(event.detail === 0 ? `bed-${emptyBed}` : undefined);
+      showOnSmallScreens("plot");
+      break;
+    }
+    case "clear": {
+      rememberLayout();
+      layout[selectedBed] = null;
+      mode = null;
+      feedback = `${bedTitle(selectedBed)} cleared.`;
+      render("choose-crop");
+      showOnSmallScreens("plot");
+      break;
+    }
+    case "cancel":
+      cancelMode();
+      break;
+    case "undo":
+      if (!undo) break;
+      layout = undo.layout;
+      selectedBed = undo.selectedBed;
+      undo = null;
+      feedback = "Previous layout restored.";
+      render(`bed-${selectedBed ?? 0}`);
+      break;
+  }
+});
+
+function cancelMode() {
+  if (!mode) return;
+  const key = mode.kind === "move" ? "move" : `crop-${mode.crop}`;
+  mode = null;
+  feedback = "Selection cancelled.";
+  render(key);
+}
+
+document.addEventListener("keydown", event => {
+  if (event.key === "Escape" && mode) {
+    event.preventDefault();
+    cancelMode();
+  }
+});
+
+function leaf(ctx, x, y, width, height, angle, color, vein) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(angle);
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.bezierCurveTo(-width * .65, -height * .25, -width * .5, -height * .75, 0, -height);
+  ctx.bezierCurveTo(width * .5, -height * .75, width * .65, -height * .25, 0, 0);
+  ctx.fill();
+  if (vein) {
+    ctx.strokeStyle = vein;
+    ctx.lineWidth = .65;
+    ctx.beginPath();
+    ctx.moveTo(0, -1);
+    ctx.quadraticCurveTo(1, -height * .49, 0, -height * .82);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function oval(ctx, x, y, rx, ry, color) {
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+function stroke(ctx, color, width, path) {
+  ctx.strokeStyle = color;
+  ctx.lineWidth = width;
+  ctx.beginPath();
+  path(ctx);
+  ctx.stroke();
+}
+
+function rosette(ctx, type) {
+  const kale = type === "kale";
+  const shades = kale ? ["#315c49", "#417258", "#54836a", "#659476"] : ["#577d38", "#73974d", "#8aac58", "#a5bc64"];
+  for (let i = 0; i < 8; i++) {
+    const angle = i * Math.PI / 4;
+    ctx.save();
+    ctx.rotate(angle);
+    ctx.fillStyle = shades[i % shades.length];
+    ctx.beginPath();
+    ctx.moveTo(0, 2);
+    ctx.quadraticCurveTo(-8, -3, -6, -7);
+    if (kale) {
+      ctx.quadraticCurveTo(-9, -10, -5, -11);
+      ctx.quadraticCurveTo(-6, -15, -2, -14);
+      ctx.quadraticCurveTo(0, -19, 2, -14);
+      ctx.quadraticCurveTo(7, -15, 6, -11);
+      ctx.quadraticCurveTo(9, -9, 5, -6);
+    } else {
+      ctx.bezierCurveTo(-11, -19, 10, -19, 7, -7);
+    }
+    ctx.quadraticCurveTo(7, -2, 0, 2);
+    ctx.fill();
+    stroke(ctx, kale ? "#a8bc87" : "#cfda93", .65, p => {
+      p.moveTo(0, 0); p.quadraticCurveTo(1, -7, 0, -13);
+      p.moveTo(0, -6); p.lineTo(-3.5, -9);
+    });
+    ctx.restore();
+  }
+  oval(ctx, 0, 0, 3, 2.7, kale ? "#a7bc81" : "#c0cc78");
+}
+
+function drawCrop(ctx, key, x, y, size, angle) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(angle);
+  ctx.scale(size / 36, size / 36);
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+
+  if (key === "kale" || key === "lettuce") {
+    rosette(ctx, key);
+  } else if (key === "peas") {
+    stroke(ctx, "#608347", 1.15, p => {
+      p.moveTo(5, -7); p.quadraticCurveTo(14, -17, 13, -9); p.quadraticCurveTo(11, -6, 10, -9);
+    });
+    leaf(ctx, 5, -6, 8, 11, -1, "#72934a", "#b6c681");
+    ctx.rotate(.97);
+    ctx.fillStyle = "#497645";
+    ctx.beginPath();
+    ctx.moveTo(-4, -15); ctx.bezierCurveTo(9, -11, 11, 7, 1, 15);
+    ctx.bezierCurveTo(-6, 14, 0, 8, -3, 0); ctx.quadraticCurveTo(-6, -10, -4, -15); ctx.fill();
+    for (let i = 0; i < 4; i++) oval(ctx, 1.5 + Math.sin(i * 1.3), -8 + i * 5, 2.6, 2.5, i % 2 ? "#a9c668" : "#c3d77c");
+    stroke(ctx, "#315f38", .8, p => { p.moveTo(-4, -14); p.quadraticCurveTo(0, -4, -1, 10); });
+  } else if (key === "carrots") {
+    ctx.rotate(.47);
+    leaf(ctx, 0, -5, 7, 13, -.59, "#5d8648", "#a4b975");
+    leaf(ctx, 0, -5, 7, 14, .10, "#76994e", "#c1ca86");
+    leaf(ctx, 0, -5, 7, 11, .72, "#4b7748", "#a4b975");
+    ctx.fillStyle = "#c86a33";
+    ctx.beginPath();
+    ctx.moveTo(-5.5, -5); ctx.quadraticCurveTo(0, -8, 5, -5);
+    ctx.bezierCurveTo(5, 0, 2, 9, -1.5, 15); ctx.quadraticCurveTo(-4.5, 8, -5.5, -5); ctx.fill();
+    stroke(ctx, "#edaa63", 1, p => { p.moveTo(-3, -1); p.lineTo(.4, -.6); p.moveTo(-1, 4); p.lineTo(2.5, 4.4); p.moveTo(-2.5, 8); p.lineTo(-.6, 8.3); });
+  } else if (key === "radishes" || key === "beetroot") {
+    const beet = key === "beetroot";
+    leaf(ctx, 0, 1, 9, 16, -.64, "#64834c", "#b9c785");
+    leaf(ctx, 0, 1, 8, 19, .13, "#4e784a", beet ? "#b88a8c" : "#b9c785");
+    leaf(ctx, 0, 1, 9, 14, .86, "#789851", "#cbd39b");
+    stroke(ctx, beet ? "#823e63" : "#a85a60", .85, p => { p.moveTo(0, 12); p.quadraticCurveTo(0, 15, -4, 17); });
+    oval(ctx, 0, 6, beet ? 8 : 6.7, 7.5, beet ? "#844361" : "#b84762");
+    oval(ctx, -2.5, 3.2, 2.4, 1.6, beet ? "#b56587" : "#df7686");
+    if (!beet) {
+      ctx.fillStyle = "#f3d2b7";
+      ctx.beginPath();
+      ctx.moveTo(-4, 11.7); ctx.quadraticCurveTo(0, 12.7, 3.6, 11.5); ctx.quadraticCurveTo(0, 16.2, -4, 11.7); ctx.fill();
+    }
+  } else if (key === "tomatoes") {
+    stroke(ctx, "#5b7e42", 1.6, p => { p.moveTo(-7, -6); p.quadraticCurveTo(1, -14, 10, -10); p.lineTo(7, 1); });
+    oval(ctx, 7.5, 6, 7.4, 6.7, "#bf503b");
+    oval(ctx, -5.5, 2, 9, 8.3, "#d05d43");
+    oval(ctx, -8.3, 3, 3, 2, "#ed9471");
+    leaf(ctx, -5, -3, 4, 7, -.9, "#507745");
+    leaf(ctx, -5, -3, 4, 7, .66, "#658748");
+    leaf(ctx, 7, 1, 4, 6, -.6, "#64894c");
+    leaf(ctx, 7, 1, 4, 6, 1.02, "#507745");
+  } else if (key === "garlic") {
+    leaf(ctx, 0, -2, 5, 15, .36, "#71915a", "#b9c693");
+    leaf(ctx, 0, -2, 4, 12, -.49, "#8da46d");
+    ctx.fillStyle = "#f8ead1";
+    ctx.strokeStyle = "#ac987d";
+    ctx.lineWidth = .8;
+    ctx.beginPath();
+    ctx.moveTo(-2, -7); ctx.bezierCurveTo(-5, -3, -13, 0, -10, 8);
+    ctx.quadraticCurveTo(-6, 15, 0, 12); ctx.quadraticCurveTo(7, 15, 10, 8);
+    ctx.bezierCurveTo(13, 1, 4, -4, 2, -7); ctx.closePath(); ctx.fill(); ctx.stroke();
+    stroke(ctx, "#bdab91", .7, p => { p.moveTo(-1, -5); p.quadraticCurveTo(-7, 4, -4, 12); p.moveTo(2, -4); p.quadraticCurveTo(7, 5, 4, 12); });
+  }
+  ctx.restore();
+}
+
+function drawSoil(canvas, index, crop) {
+  const ctx = canvas.getContext("2d");
+  const { width, height } = canvas;
+  let seed = 631 + index * 83;
+  const random = () => {
+    seed = (Math.imul(1664525, seed) + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+  ctx.fillStyle = crop ? "#d5ad7b" : "#e7d0a6";
+  ctx.fillRect(0, 0, width, height);
+  for (let i = 0; i < 105; i++) {
+    const x = random() * width;
+    const y = random() * height;
+    const length = 2 + random() * 8;
+    stroke(ctx, i % 3 ? "#78552e39" : "#fff3ca8f", 1 + random(), p => {
+      p.moveTo(x, y); p.quadraticCurveTo(x + length * .4, y - 2, x + length, y - 1);
+    });
+  }
+  if (!crop) {
+    for (let x = -90; x < width; x += 19) {
+      stroke(ctx, "#ab8b5c38", 1.2, p => { p.moveTo(x, height); p.lineTo(x + 95, 0); });
+    }
+    return;
+  }
+  for (let row = 0; row < 2; row++) {
+    const y = 34 + row * 59;
+    stroke(ctx, "#976d4654", 7, p => { p.moveTo(13, y + 14); p.quadraticCurveTo(173, y + 7, 337, y + 13); });
+    for (let column = 0; column < 5; column++) {
+      const x = 31 + column * 68 + (row ? 10 : 0) + (random() - .5) * 14;
+      const plantY = y + (random() - .5) * 17;
+      if (crop === "peas") {
+        stroke(ctx, "#805d3f9c", 2.8, p => { p.moveTo(x - 12, plantY + 14); p.lineTo(x - 5, plantY - 24); });
+      }
+      oval(ctx, x + 1, plantY + 11, 16, 6, "#62492636");
+      drawCrop(ctx, crop, x, plantY, 37 + random() * 13, (random() - .5) * .85);
+    }
+  }
+}
+
+function drawBrand() {
+  const ctx = byId("brand-mark").getContext("2d");
+  ctx.scale(2, 2);
+  stroke(ctx, "#f3ecd2", 1.15, p => { p.moveTo(11, 30); p.quadraticCurveTo(17, 23, 25, 8); });
+  for (let i = 0; i < 4; i++) {
+    const x = 14 + i * 2.65;
+    const y = 26 - i * 4.05;
+    leaf(ctx, x, y, 4.8 - i * .55, 9.5 - i * 1.3, -.67, "#f3ecd2");
+    leaf(ctx, x, y, 4.8 - i * .55, 9.2 - i * 1.2, 1.25, "#dce6bb");
+  }
+  leaf(ctx, 24, 11, 3.7, 6, .44, "#f3ecd2");
+}
+
+drawBrand();
+render();
+</script>
+</body>
+</html>

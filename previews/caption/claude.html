@@ -1,0 +1,905 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>After the Harbor — Caption Editor</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #f7f7f5; }
+  caption-editor { display: block; height: 100%; }
+</style>
+</head>
+<body>
+<caption-editor></caption-editor>
+<script>
+(function () {
+  "use strict";
+
+  const DUR = 90;
+  const SEED = [
+    [2, 7, "The harbor used to wake before the town."],
+    [10, 15, "By five, the first ferry was already gone."],
+    [19, 25, "Nobody called this part of the coast quiet."],
+    [31, 36, "The fog came down around the lighthouse."],
+    [44, 50, "We kept the radio on all winter."],
+    [64, 71, "Tonight, the tide is turning again."]
+  ];
+
+  function mulberry32(a) {
+    return function () {
+      a |= 0; a = (a + 0x6D2B79F5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  const PER = 6;
+  const WAVE = (function buildWave() {
+    const r = mulberry32(19061987);
+    const N = DUR * PER;
+    const raw = [];
+    for (let i = 0; i < N; i++) {
+      const t = (i + 0.5) / PER;
+      const speech = SEED.some(c => t >= c[0] - 0.15 && t <= c[1] + 0.1);
+      let v = 0.06 + 0.04 * Math.sin(t * 0.37 + 1) + 0.05 * r();
+      if (speech) {
+        const syl = Math.abs(Math.sin(t * Math.PI * 2.6 + r() * 0.9));
+        v = 0.22 + 0.62 * syl * (0.55 + 0.45 * r());
+      }
+      if (t > 54 && t < 59) v = Math.max(v, 0.28 + 0.16 * Math.sin((t - 54) / 5 * Math.PI) + 0.05 * r());
+      if (t > 76) v = Math.max(v, 0.07 + 0.13 * Math.abs(Math.sin(t * 0.9)) * r() + 0.04);
+      raw.push(v);
+    }
+    return raw.map((v, i) => {
+      const a = raw[i - 1] ?? v, b = raw[i + 1] ?? v;
+      return Math.min(0.95, (a + 2 * v + b) / 4);
+    });
+  })();
+
+  const r3 = x => Math.round(x * 1000) / 1000;
+  const ms = x => Math.round(x * 1000);
+  const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+  function fmt(t, short) {
+    let m0 = Math.round(Math.max(0, t) * 1000);
+    const h = Math.floor(m0 / 3600000); m0 -= h * 3600000;
+    const m = Math.floor(m0 / 60000); m0 -= m * 60000;
+    const s = Math.floor(m0 / 1000); m0 -= s * 1000;
+    const p = (n, l = 2) => String(n).padStart(l, "0");
+    return (short ? "" : p(h) + ":") + p(m) + ":" + p(s) + "." + p(m0, 3);
+  }
+
+  function parseTc(str) {
+    str = String(str).trim();
+    if (!str) return null;
+    const parts = str.split(":");
+    if (parts.length > 3) return null;
+    const last = parts.pop();
+    if (!/^\d+(\.\d{1,3})?$/.test(last)) return null;
+    const sec = parseFloat(last);
+    if (parts.length === 0) return r3(sec);
+    if (sec >= 60) return null;
+    if (!parts.every(p => /^\d+$/.test(p))) return null;
+    const nums = parts.map(Number);
+    if (nums.length === 1) return r3(nums[0] * 60 + sec);
+    if (nums[1] >= 60) return null;
+    return r3(nums[0] * 3600 + nums[1] * 60 + sec);
+  }
+
+  const CSS = `
+  :host { --bg:#f7f7f5; --panel:#fff; --ink:#161616; --line:#d5d5d1; --teal:#146a64; --red:#a33028; --mute:#66665f;
+    display:block; height:100%; background:var(--bg); color:var(--ink); font:13px Arial, Helvetica, sans-serif; }
+  * { box-sizing:border-box; border-radius:0; }
+  [hidden] { display:none !important; }
+  .mono, .tc, input.mono, pre { font-family:"SFMono-Regular", Menlo, Consolas, "Liberation Mono", "Courier New", monospace; }
+  .app { display:grid; grid-template-rows:auto auto minmax(0,1fr); height:100%; gap:8px; padding:8px; }
+
+  button { font:12px Arial, Helvetica, sans-serif; height:28px; padding:0 10px; background:#fff; color:var(--ink);
+    border:1px solid var(--line); cursor:pointer; white-space:nowrap; -webkit-appearance:none; appearance:none; }
+  button:hover:not(:disabled) { border-color:var(--ink); }
+  button:focus-visible, [tabindex]:focus-visible { outline:2px solid var(--teal); outline-offset:1px; }
+  button.primary { background:var(--ink); color:#fff; border-color:var(--ink); }
+  button:disabled { color:#a5a5a0; cursor:default; }
+  button.primary:disabled { background:#fff; color:#a5a5a0; border-color:var(--line); }
+
+  .bar { display:flex; align-items:center; gap:6px; background:#fff; border:1px solid var(--line); padding:5px 8px; flex-wrap:wrap; min-height:40px; }
+  .title { font-weight:bold; font-size:13px; margin-right:4px; }
+  .sub { font-size:11px; color:var(--mute); }
+  .sep { width:1px; height:20px; background:var(--line); margin:0 3px; }
+  .status { flex:1 1 180px; min-width:0; text-align:right; font-size:12px; color:var(--mute); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .status.err { color:var(--red); }
+
+  .tl { background:#fff; border:1px solid var(--line); padding-bottom:8px; }
+  .tlhead { display:flex; align-items:center; gap:6px; border-bottom:1px solid var(--line); padding:4px 8px; min-height:38px; }
+  .clock { font-size:14px; padding:0 8px; min-width:118px; }
+  .now { flex:1; display:flex; align-items:center; gap:10px; min-width:0; border-left:1px solid var(--line); padding-left:10px; height:28px; }
+  .lbl { font-size:11px; color:var(--mute); text-transform:uppercase; letter-spacing:.05em; white-space:nowrap; }
+  .nowtxt { flex:1; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-size:14px; }
+  .nowtxt.empty { color:#9a9a94; }
+  .nowcue { font-size:12px; color:var(--mute); white-space:nowrap; }
+
+  .track { position:relative; margin:0 14px; height:116px; cursor:pointer; touch-action:none; user-select:none; -webkit-user-select:none; }
+  .ruler { position:absolute; left:0; right:0; top:0; height:22px; border-bottom:1px solid var(--line); }
+  .tick { position:absolute; bottom:0; width:1px; height:4px; background:var(--line); }
+  .tick.mid { height:7px; background:#b3b3ad; }
+  .tick.major { height:10px; background:var(--ink); }
+  .tlab { position:absolute; top:2px; font-size:10px; color:var(--mute); transform:translateX(-50%); }
+  canvas.wave { position:absolute; left:0; top:22px; width:100%; height:62px; display:block; }
+  .lane { position:absolute; left:0; right:0; top:84px; height:32px; border-top:1px solid var(--line); border-bottom:1px solid var(--line); }
+  .cue { position:absolute; top:4px; bottom:4px; border:1px solid var(--ink); background:#fff; font-size:11px; line-height:20px;
+    padding:0 4px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .cue b { margin-right:4px; }
+  .cue.sel { background:var(--teal); border-color:var(--teal); color:#fff; }
+  .cue.live { border-bottom-width:3px; border-bottom-color:var(--ink); line-height:18px; }
+  .ph { position:absolute; top:0; bottom:0; width:0; border-left:1px solid var(--ink); pointer-events:none; }
+  .ph::before { content:""; position:absolute; top:0; left:-4px; width:7px; height:7px; background:var(--ink); }
+
+  .work { display:grid; grid-template-columns:minmax(0,3fr) minmax(0,2fr); gap:8px; min-height:0; }
+  .panel { background:#fff; border:1px solid var(--line); display:flex; flex-direction:column; min-height:0; min-width:0; }
+  .phead { display:flex; align-items:center; gap:8px; height:34px; padding:0 10px; border-bottom:1px solid var(--line); flex:none; }
+  .phead .h { font-size:11px; font-weight:bold; text-transform:uppercase; letter-spacing:.05em; }
+  .phead .info { font-size:12px; color:var(--mute); margin-left:auto; }
+  .scroll { position:relative; overflow:auto; flex:1; min-height:0; }
+  table { width:100%; border-collapse:collapse; table-layout:fixed; }
+  th { position:sticky; top:0; z-index:1; background:#fff; text-align:left; font-size:11px; font-weight:normal; color:var(--mute);
+    border-bottom:1px solid var(--line); padding:6px 8px; text-transform:uppercase; letter-spacing:.04em; }
+  td { padding:8px; border-bottom:1px solid var(--line); vertical-align:top; line-height:1.35; }
+  td.tc { font-size:12px; white-space:nowrap; }
+  .r { text-align:right; }
+  tr.row { cursor:pointer; }
+  tr.row:hover td { background:#f7f7f5; }
+  tr.row:focus-visible { outline:2px solid var(--teal); outline-offset:-2px; }
+  tr.sel td, tr.sel:hover td { background:var(--teal); color:#fff; }
+  .dot { display:inline-block; width:6px; height:6px; margin-right:6px; vertical-align:1px; background:transparent; }
+  tr.live .dot { background:var(--ink); }
+  tr.sel.live .dot { background:#fff; }
+  .emptyrow td { color:var(--mute); text-align:center; padding:24px 8px; }
+
+  .tabs { padding:0; gap:0; }
+  .tab { height:33px; border:0; border-bottom:2px solid transparent; background:#fff; font-size:11px; font-weight:bold; text-transform:uppercase;
+    letter-spacing:.05em; color:var(--mute); padding:0 12px; }
+  .tab:hover:not(:disabled) { color:var(--ink); }
+  .tab.on { color:var(--teal); border-bottom-color:var(--teal); }
+  .pane { display:flex; flex-direction:column; flex:1; min-height:0; }
+  .form { padding:12px; display:flex; flex-direction:column; gap:11px; overflow:auto; flex:1; min-height:0; }
+  .edtop { display:flex; align-items:baseline; gap:10px; }
+  .edtop strong { font-size:14px; }
+  .dirty { font-size:12px; color:var(--teal); }
+  .times { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .f { display:flex; flex-direction:column; gap:4px; min-width:0; }
+  .f > label { font-size:11px; color:var(--mute); text-transform:uppercase; letter-spacing:.04em; }
+  .inline { display:flex; gap:4px; }
+  .inline input { flex:1; min-width:0; }
+  .inline button { height:30px; padding:0 7px; font-size:11px; }
+  input, textarea { font-size:13px; border:1px solid var(--line); background:#fff; color:var(--ink); padding:6px 8px; height:30px;
+    -webkit-appearance:none; appearance:none; }
+  textarea { font:15px/1.4 Arial, Helvetica, sans-serif; height:auto; min-height:76px; resize:vertical; }
+  input:focus, textarea:focus { outline:1px solid var(--teal); border-color:var(--teal); }
+  input.bad, textarea.bad { border-color:var(--red); outline-color:var(--red); }
+  .meta, .count { font-size:12px; color:var(--mute); display:flex; gap:14px; flex-wrap:wrap; }
+  .meta .mono { color:var(--ink); }
+  .err { border:1px solid var(--red); color:var(--red); padding:8px 10px; font-size:12px; line-height:1.45; }
+  .err ul { margin:0; padding-left:16px; }
+  .err strong { display:block; margin-bottom:2px; }
+  .actions { display:flex; gap:6px; align-items:center; flex-wrap:wrap; }
+  .hint { font-size:11px; color:var(--mute); margin-left:auto; }
+  .empty { padding:24px 14px; color:var(--mute); font-size:13px; line-height:1.5; }
+  .vttbar { display:flex; gap:6px; align-items:center; padding:7px 10px; border-bottom:1px solid var(--line); font-size:12px; color:var(--mute); flex:none; }
+  .vttbar span { margin-right:auto; }
+  pre { margin:0; padding:10px 12px; flex:1; min-height:0; overflow:auto; font-size:12px; line-height:1.55; white-space:pre-wrap; word-break:break-word; }
+  pre .sel { color:var(--teal); font-weight:bold; }
+  pre .hd { color:var(--mute); }
+
+  @media (max-width: 760px) {
+    .app { height:auto; min-height:100%; }
+    .work { grid-template-columns:1fr; }
+    .scroll { max-height:340px; }
+    .form { overflow:visible; }
+    pre { max-height:360px; }
+    .hint { display:none; }
+  }
+  @media (max-width: 480px) {
+    .times { grid-template-columns:1fr; }
+    .now .lbl { display:none; }
+    .clock { min-width:0; }
+  }`;
+
+  const HTML = `
+  <div class="app">
+    <header class="bar" role="toolbar" aria-label="Caption tools">
+      <span class="title">After the Harbor</span><span class="sub">Captions · English</span>
+      <span class="sep"></span>
+      <button data-act="add" title="Add a cue at the playhead or the next free gap">Add cue</button>
+      <button data-act="split" title="Split the cue under the playhead">Split at playhead</button>
+      <button data-act="merge" title="Merge the selected cue with the next cue">Merge with next</button>
+      <button data-act="delete" title="Delete the selected cue">Delete</button>
+      <button data-act="undo" title="Undo (Ctrl+Z)">Undo</button>
+      <span class="sep"></span>
+      <button data-act="export" title="Show the WebVTT export">WebVTT preview</button>
+      <span class="status" id="status" role="status" aria-live="polite">6 cues loaded</span>
+    </header>
+
+    <section class="tl" aria-label="Waveform and caption timeline">
+      <div class="tlhead">
+        <button data-act="play" id="bPlay" title="Play / pause (Space)">Play</button>
+        <button data-act="prev" title="Previous cue start">&lsaquo; Cue</button>
+        <button data-act="next" title="Next cue start">Cue &rsaquo;</button>
+        <span class="clock mono" id="clock">00:00:00.000</span>
+        <div class="now">
+          <span class="lbl">At playhead</span>
+          <span class="nowtxt" id="nowTxt"></span>
+          <span class="nowcue mono" id="nowCue"></span>
+        </div>
+      </div>
+      <div class="track" id="track" tabindex="0" role="slider" aria-label="Playhead position" aria-valuemin="0" aria-valuemax="90" aria-valuenow="0">
+        <div class="ruler" id="ruler"></div>
+        <canvas class="wave" id="wave"></canvas>
+        <div class="lane" id="lane"></div>
+        <div class="ph" id="ph"></div>
+      </div>
+    </section>
+
+    <div class="work">
+      <section class="panel" aria-label="Caption table">
+        <div class="phead"><span class="h">Captions</span><span class="info" id="tblInfo"></span></div>
+        <div class="scroll" id="tblScroll">
+          <table>
+            <colgroup><col style="width:46px"><col style="width:82px"><col style="width:82px"><col style="width:46px"><col><col style="width:52px"></colgroup>
+            <thead><tr><th>#</th><th>In</th><th>Out</th><th>Dur</th><th>Text</th><th class="r">Chars</th></tr></thead>
+            <tbody id="tbody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="panel" aria-label="Selected cue">
+        <div class="phead tabs" role="tablist">
+          <button class="tab on" data-tab="cue" role="tab">Cue editor</button>
+          <button class="tab" data-tab="vtt" role="tab">WebVTT export</button>
+        </div>
+        <div class="pane" id="paneCue">
+          <div class="empty" id="edEmpty" hidden>No cue selected. Select a row in the table or a block on the timeline, or add a cue.</div>
+          <form class="form" id="edForm" novalidate autocomplete="off">
+            <div class="edtop"><strong id="edTitle">Cue 1 of 6</strong><span class="dirty" id="edDirty"></span></div>
+            <div class="times">
+              <div class="f">
+                <label for="fStart">Start</label>
+                <div class="inline"><input id="fStart" class="mono" spellcheck="false"><button type="button" data-act="setStart" title="Set start to playhead">Playhead</button></div>
+              </div>
+              <div class="f">
+                <label for="fEnd">End</label>
+                <div class="inline"><input id="fEnd" class="mono" spellcheck="false"><button type="button" data-act="setEnd" title="Set end to playhead">Playhead</button></div>
+              </div>
+            </div>
+            <div class="meta" id="edMeta"></div>
+            <div class="f">
+              <label for="fText">Text</label>
+              <textarea id="fText" rows="3" spellcheck="true"></textarea>
+            </div>
+            <div class="count" id="edCount"></div>
+            <div class="err" id="edErr" role="alert" hidden></div>
+            <div class="actions">
+              <button type="submit" class="primary" id="bSave">Save cue</button>
+              <button type="button" data-act="revert" id="bRevert">Revert</button>
+              <span class="hint">Ctrl+Enter saves · Esc reverts</span>
+            </div>
+          </form>
+        </div>
+        <div class="pane" id="paneVtt" hidden>
+          <div class="vttbar"><span id="vttInfo"></span>
+            <button data-act="copy">Copy</button>
+            <button data-act="download">Download .vtt</button>
+          </div>
+          <pre id="vtt" tabindex="0" aria-label="WebVTT output"></pre>
+        </div>
+      </section>
+    </div>
+  </div>`;
+
+  class CaptionEditor extends HTMLElement {
+    constructor() {
+      super();
+      this.attachShadow({ mode: "open" });
+      this.nextId = 1;
+      this.cues = SEED.map(([s, e, text]) => ({ id: this.nextId++, start: s, end: e, text }));
+      this.sel = this.cues[0].id;
+      this.t = 0;
+      this.playing = false;
+      this.hist = [];
+      this.dirty = false;
+      this.tab = "cue";
+      this.liveId = undefined;
+      this.statusTimer = 0;
+    }
+
+    connectedCallback() {
+      if (this._ready) return;
+      this._ready = true;
+      const root = this.shadowRoot;
+      root.innerHTML = `<style>${CSS}</style>${HTML}`;
+      const $ = id => root.getElementById(id);
+      this.el = {
+        status: $("status"), bPlay: $("bPlay"), clock: $("clock"), nowTxt: $("nowTxt"), nowCue: $("nowCue"),
+        track: $("track"), ruler: $("ruler"), wave: $("wave"), lane: $("lane"), ph: $("ph"),
+        tbody: $("tbody"), tblScroll: $("tblScroll"), tblInfo: $("tblInfo"),
+        paneCue: $("paneCue"), paneVtt: $("paneVtt"), edEmpty: $("edEmpty"), edForm: $("edForm"),
+        edTitle: $("edTitle"), edDirty: $("edDirty"), fStart: $("fStart"), fEnd: $("fEnd"), fText: $("fText"),
+        edMeta: $("edMeta"), edCount: $("edCount"), edErr: $("edErr"), bSave: $("bSave"),
+        vtt: $("vtt"), vttInfo: $("vttInfo")
+      };
+      this.btn = {};
+      root.querySelectorAll("[data-act]").forEach(b => (this.btn[b.dataset.act] = b));
+      this.bindEvents();
+      this.renderAll();
+      this.scrollRowIntoView();
+    }
+
+    disconnectedCallback() {
+      cancelAnimationFrame(this.raf);
+      if (this.ro) this.ro.disconnect();
+      document.removeEventListener("keydown", this.onKey);
+    }
+
+    /* ---------- data helpers ---------- */
+    sorted() { return this.cues.slice().sort((a, b) => a.start - b.start); }
+    sortInPlace() { this.cues.sort((a, b) => a.start - b.start); }
+    get selCue() { return this.cues.find(c => c.id === this.sel) || null; }
+    num(id) { return this.cues.findIndex(c => c.id === id) + 1; }
+    liveCue() { return this.cues.find(c => this.t >= c.start && this.t < c.end) || null; }
+    splittable() { return this.cues.find(c => this.t > c.start + 0.2 && this.t < c.end - 0.2) || null; }
+
+    snapshot(label) {
+      this.hist.push({ cues: this.cues.map(c => ({ ...c })), sel: this.sel, label });
+      if (this.hist.length > 200) this.hist.shift();
+    }
+
+    setStatus(msg, err) {
+      const s = this.el.status;
+      s.textContent = msg;
+      s.classList.toggle("err", !!err);
+      s.title = msg;
+      clearTimeout(this.statusTimer);
+      this.statusTimer = setTimeout(() => {
+        s.classList.remove("err");
+        s.textContent = `${this.cues.length} cue${this.cues.length === 1 ? "" : "s"} · ${this.hist.length} undo step${this.hist.length === 1 ? "" : "s"}`;
+      }, 6000);
+    }
+
+    /* ---------- events ---------- */
+    bindEvents() {
+      const root = this.shadowRoot, el = this.el;
+
+      root.addEventListener("click", e => {
+        const tab = e.target.closest("[data-tab]");
+        if (tab) { this.setTab(tab.dataset.tab); return; }
+        const b = e.target.closest("[data-act]");
+        if (b && !b.disabled) { this.act(b.dataset.act); return; }
+        const row = e.target.closest("tr[data-id]");
+        if (row) this.select(+row.dataset.id, { seek: true });
+      });
+
+      root.addEventListener("dblclick", e => {
+        const row = e.target.closest("tr[data-id]");
+        if (row) { this.setTab("cue"); el.fText.focus(); }
+      });
+
+      el.tbody.addEventListener("keydown", e => {
+        const row = e.target.closest("tr[data-id]");
+        if (row && (e.key === "Enter")) { e.preventDefault(); this.select(+row.dataset.id, { seek: true }); this.setTab("cue"); el.fText.focus(); }
+      });
+
+      const tr = el.track;
+      tr.addEventListener("pointerdown", e => {
+        if (e.button !== 0) return;
+        e.preventDefault();
+        tr.focus({ preventScroll: true });
+        try { tr.setPointerCapture(e.pointerId); } catch (_) {}
+        this.scrubbing = true;
+        const cue = e.target.closest(".cue");
+        if (cue) this.select(+cue.dataset.id, { seek: false });
+        this.scrubTo(e);
+      });
+      tr.addEventListener("pointermove", e => { if (this.scrubbing) this.scrubTo(e); });
+      const end = () => { this.scrubbing = false; };
+      tr.addEventListener("pointerup", end);
+      tr.addEventListener("pointercancel", end);
+
+      [el.fStart, el.fEnd, el.fText].forEach(f => f.addEventListener("input", () => { this.dirty = true; this.validateDraft(); }));
+      el.edForm.addEventListener("submit", e => { e.preventDefault(); this.save(); });
+
+      this.onKey = e => {
+        const tgt = e.composedPath()[0];
+        const typing = tgt && (tgt.tagName === "INPUT" || tgt.tagName === "TEXTAREA");
+        const mod = e.metaKey || e.ctrlKey;
+        const inside = e.composedPath().includes(this);
+        if (mod && e.key === "Enter" && inside) { e.preventDefault(); this.save(); return; }
+        if (typing) {
+          if (e.key === "Escape" && inside) { e.preventDefault(); this.act("revert"); }
+          return;
+        }
+        if (e.code === "Space" || e.key === " ") { e.preventDefault(); this.togglePlay(); }
+        else if (mod && (e.key === "z" || e.key === "Z") && !e.shiftKey) { e.preventDefault(); this.undo(); }
+        else if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+          e.preventDefault();
+          const d = (e.shiftKey ? 5 : 1) * (e.key === "ArrowLeft" ? -1 : 1);
+          this.setTime(this.t + d);
+        } else if (e.key === "ArrowUp" || e.key === "ArrowDown") {
+          const list = this.cues;
+          if (!list.length) return;
+          e.preventDefault();
+          let i = list.findIndex(c => c.id === this.sel);
+          i = i < 0 ? 0 : clamp(i + (e.key === "ArrowUp" ? -1 : 1), 0, list.length - 1);
+          this.select(list[i].id, { seek: true });
+        }
+      };
+      document.addEventListener("keydown", this.onKey);
+
+      this.ro = new ResizeObserver(() => { this.layoutRuler(); this.draw(); });
+      this.ro.observe(tr);
+    }
+
+    scrubTo(e) {
+      const r = this.el.track.getBoundingClientRect();
+      this.setTime(((e.clientX - r.left) / r.width) * DUR);
+    }
+
+    setTime(t) {
+      this.t = clamp(t, 0, DUR);
+      this.renderPlayhead();
+    }
+
+    setTab(tab) {
+      this.tab = tab;
+      this.shadowRoot.querySelectorAll(".tab").forEach(t => {
+        const on = t.dataset.tab === tab;
+        t.classList.toggle("on", on);
+        t.setAttribute("aria-selected", on);
+      });
+      this.el.paneCue.hidden = tab !== "cue";
+      this.el.paneVtt.hidden = tab !== "vtt";
+      if (tab === "vtt") this.renderVTT();
+    }
+
+    /* ---------- actions ---------- */
+    act(a) {
+      switch (a) {
+        case "play": this.togglePlay(); break;
+        case "prev": {
+          const p = this.sorted().filter(c => c.start < this.t - 0.05).pop();
+          this.setTime(p ? p.start : 0);
+          break;
+        }
+        case "next": {
+          const n = this.sorted().find(c => c.start > this.t + 0.01);
+          if (n) this.setTime(n.start); else this.setStatus("No later cue", false);
+          break;
+        }
+        case "add": this.addCue(); break;
+        case "split": this.split(); break;
+        case "merge": this.merge(); break;
+        case "delete": this.del(); break;
+        case "undo": this.undo(); break;
+        case "export": this.setTab("vtt"); this.setStatus("WebVTT preview generated from current cues"); break;
+        case "setStart":
+        case "setEnd": {
+          const f = a === "setStart" ? this.el.fStart : this.el.fEnd;
+          f.value = fmt(this.t);
+          this.dirty = true;
+          this.validateDraft();
+          break;
+        }
+        case "revert":
+          if (this.dirty) { this.renderEditor(); this.setStatus("Reverted unsaved edits"); }
+          break;
+        case "copy": this.copyVTT(); break;
+        case "download": this.downloadVTT(); break;
+      }
+    }
+
+    select(id, { seek } = {}) {
+      if (id !== this.sel && this.dirty) {
+        const n = this.num(this.sel);
+        if (n) this.setStatus(`Discarded unsaved edits to cue ${n}`);
+      }
+      const changed = id !== this.sel;
+      this.sel = id;
+      const c = this.selCue;
+      if (seek && c && !this.playing) this.t = c.start;
+      if (changed || seek) {
+        this.renderLane();
+        this.renderTable();
+        this.renderEditor();
+        if (this.tab === "vtt") this.renderVTT();
+        this.updateButtons();
+        this.scrollRowIntoView();
+      }
+      this.renderPlayhead(true);
+    }
+
+    validateDraft() {
+      const el = this.el, c = this.selCue;
+      if (!c) return { ok: false };
+      const s = parseTc(el.fStart.value), e = parseTc(el.fEnd.value);
+      const text = el.fText.value;
+      const errs = [];
+      let badS = false, badE = false;
+      if (s === null) { errs.push("Start is not a valid time. Use HH:MM:SS.mmm or seconds."); badS = true; }
+      if (e === null) { errs.push("End is not a valid time. Use HH:MM:SS.mmm or seconds."); badE = true; }
+      if (s !== null && e !== null) {
+        if (s < 0 || s > DUR) { errs.push(`Start must be within 00:00:00.000 – ${fmt(DUR)}.`); badS = true; }
+        if (e < 0 || e > DUR) { errs.push(`End must be within 00:00:00.000 – ${fmt(DUR)}.`); badE = true; }
+        if (ms(e) <= ms(s)) { errs.push(`End (${fmt(e)}) must be after start (${fmt(s)}).`); badE = true; }
+        else {
+          this.cues.forEach((o, i) => {
+            if (o.id === c.id) return;
+            if (ms(s) < ms(o.end) && ms(e) > ms(o.start)) {
+              errs.push(`Overlaps cue ${i + 1} (${fmt(o.start)} – ${fmt(o.end)}).`);
+              badS = badE = true;
+            }
+          });
+        }
+      }
+      const badT = !text.trim();
+      if (badT) errs.push("Caption text cannot be empty.");
+
+      el.fStart.classList.toggle("bad", badS);
+      el.fEnd.classList.toggle("bad", badE);
+      el.fText.classList.toggle("bad", badT);
+      el.fStart.setAttribute("aria-invalid", badS);
+      el.fEnd.setAttribute("aria-invalid", badE);
+
+      if (errs.length) {
+        el.edErr.hidden = false;
+        el.edErr.innerHTML = `<strong>Cannot save this cue</strong><ul>${errs.map(x => `<li>${esc(x)}</li>`).join("")}</ul>`;
+      } else {
+        el.edErr.hidden = true;
+        el.edErr.innerHTML = "";
+      }
+
+      const dur = s !== null && e !== null && e > s ? e - s : null;
+      el.edMeta.innerHTML = `<span>Duration <span class="mono">${dur !== null ? fmt(dur, true) : "—"}</span></span>` +
+        `<span>Playhead <span class="mono">${fmt(this.t)}</span></span>`;
+      const lines = text.split("\n");
+      const longest = Math.max(...lines.map(l => l.length));
+      const cps = dur ? (text.replace(/\n/g, "").length / dur).toFixed(1) : "—";
+      el.edCount.innerHTML = `<span><b>${text.length}</b> characters</span><span>${lines.length} line${lines.length === 1 ? "" : "s"} · longest ${longest}</span><span>${cps} chars/sec</span>`;
+
+      const ok = errs.length === 0;
+      el.bSave.disabled = !(ok && this.dirty);
+      el.edDirty.textContent = this.dirty ? "Unsaved changes" : "";
+      el.bSave.title = ok ? "Save cue (Ctrl+Enter)" : "Fix the errors to save";
+      return { ok, s, e, text, errs };
+    }
+
+    save() {
+      const c = this.selCue;
+      if (!c || this.tab !== "cue") return;
+      const v = this.validateDraft();
+      if (!v.ok) { this.setStatus(`Save blocked: ${v.errs[0]}`, true); return; }
+      if (!this.dirty) { this.setStatus("No changes to save"); return; }
+      this.snapshot(`Edit cue ${this.num(c.id)}`);
+      c.start = v.s; c.end = v.e; c.text = v.text.trim();
+      this.sortInPlace();
+      this.renderAll();
+      this.setStatus(`Saved cue ${this.num(c.id)} · ${fmt(c.start)} → ${fmt(c.end)}`);
+    }
+
+    gaps() {
+      const list = this.sorted();
+      const out = [];
+      let prev = 0;
+      list.forEach(c => { if (c.start > prev) out.push([prev, c.start]); prev = Math.max(prev, c.end); });
+      if (prev < DUR) out.push([prev, DUR]);
+      return out;
+    }
+
+    addCue() {
+      const t0 = Math.round(this.t * 10) / 10;
+      const g = this.gaps();
+      let s = null, e = null;
+      const here = g.find(([a, b]) => t0 >= a && t0 < b && b - Math.max(t0, a) >= 0.5);
+      if (here) { s = Math.max(t0, here[0]); e = Math.min(s + 2.5, here[1]); }
+      else {
+        const later = g.find(([a, b]) => a >= t0 && b - a >= 1) || g.find(([a, b]) => b - a >= 0.5);
+        if (later) { s = later[0]; e = Math.min(s + 2.5, later[1]); }
+      }
+      if (s === null) { this.setStatus("No free space on the timeline for a new cue", true); return; }
+      this.snapshot("Add cue");
+      const c = { id: this.nextId++, start: r3(s), end: r3(e), text: "New caption" };
+      this.cues.push(c);
+      this.sortInPlace();
+      this.sel = c.id;
+      if (!this.playing) this.t = c.start;
+      this.dirty = false;
+      this.setTab("cue");
+      this.renderAll();
+      this.scrollRowIntoView();
+      this.el.fText.focus();
+      this.el.fText.select();
+      this.setStatus(`Added cue ${this.num(c.id)} at ${fmt(c.start)} — type the caption and save`);
+    }
+
+    split() {
+      const c = this.splittable();
+      if (!c) { this.setStatus("Move the playhead inside a cue (at least 0.2 s from either edge) to split", true); return; }
+      const at = r3(this.t);
+      this.snapshot(`Split cue ${this.num(c.id)}`);
+      const words = c.text.split(/\s+/).filter(Boolean);
+      let a = c.text, b = "New caption";
+      if (words.length >= 2) {
+        const frac = (at - c.start) / (c.end - c.start);
+        const idx = clamp(Math.round(words.length * frac), 1, words.length - 1);
+        a = words.slice(0, idx).join(" ");
+        b = words.slice(idx).join(" ");
+      }
+      const n = { id: this.nextId++, start: at, end: c.end, text: b };
+      c.end = at; c.text = a;
+      this.cues.push(n);
+      this.sortInPlace();
+      const label = this.num(c.id);
+      this.sel = n.id;
+      this.dirty = false;
+      this.renderAll();
+      this.scrollRowIntoView();
+      this.setStatus(`Split cue ${label} at ${fmt(at)} into cues ${label} and ${label + 1}`);
+    }
+
+    merge() {
+      const list = this.cues;
+      const i = list.findIndex(c => c.id === this.sel);
+      if (i < 0) { this.setStatus("Select a cue to merge", true); return; }
+      const c = list[i], n = list[i + 1];
+      if (!n) { this.setStatus("The selected cue has no next cue to merge with", true); return; }
+      this.snapshot(`Merge cues ${i + 1} and ${i + 2}`);
+      c.end = Math.max(c.end, n.end);
+      c.text = (c.text.trim() + " " + n.text.trim()).trim();
+      this.cues = list.filter(x => x.id !== n.id);
+      this.dirty = false;
+      this.renderAll();
+      this.setStatus(`Merged cues ${i + 1} and ${i + 2} · ${fmt(c.start)} → ${fmt(c.end)}`);
+    }
+
+    del() {
+      const i = this.cues.findIndex(c => c.id === this.sel);
+      if (i < 0) return;
+      this.snapshot(`Delete cue ${i + 1}`);
+      this.cues.splice(i, 1);
+      const nxt = this.cues[i] || this.cues[i - 1] || null;
+      this.sel = nxt ? nxt.id : null;
+      this.dirty = false;
+      this.renderAll();
+      this.setStatus(`Deleted cue ${i + 1} · Undo to restore`);
+    }
+
+    undo() {
+      const h = this.hist.pop();
+      if (!h) { this.setStatus("Nothing to undo"); return; }
+      this.cues = h.cues;
+      this.sel = h.sel;
+      this.dirty = false;
+      this.renderAll();
+      this.scrollRowIntoView();
+      this.setStatus(`Undid: ${h.label}`);
+    }
+
+    togglePlay() {
+      if (this.playing) {
+        this.playing = false;
+        cancelAnimationFrame(this.raf);
+      } else {
+        if (this.t >= DUR - 0.01) this.t = 0;
+        this.playing = true;
+        this.last = performance.now();
+        const loop = now => {
+          this.t += (now - this.last) / 1000;
+          this.last = now;
+          if (this.t >= DUR) { this.t = DUR; this.playing = false; }
+          this.renderPlayhead();
+          if (this.playing) this.raf = requestAnimationFrame(loop);
+          else this.updatePlayBtn();
+        };
+        this.raf = requestAnimationFrame(loop);
+      }
+      this.updatePlayBtn();
+    }
+
+    updatePlayBtn() {
+      this.el.bPlay.textContent = this.playing ? "Pause" : "Play";
+      this.el.bPlay.classList.toggle("primary", this.playing);
+    }
+
+    /* ---------- VTT ---------- */
+    vttText() {
+      const vEsc = s => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+      let out = "WEBVTT - After the Harbor\n\n";
+      this.cues.forEach((c, i) => {
+        out += `${i + 1}\n${fmt(c.start)} --> ${fmt(c.end)}\n${vEsc(c.text.trim())}\n\n`;
+      });
+      return out.trimEnd() + "\n";
+    }
+
+    renderVTT() {
+      const vEsc = s => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+      let html = `<span class="hd">${esc("WEBVTT - After the Harbor")}</span>\n\n`;
+      this.cues.forEach((c, i) => {
+        const block = `${i + 1}\n${fmt(c.start)} --> ${fmt(c.end)}\n${vEsc(c.text.trim())}`;
+        html += c.id === this.sel ? `<span class="sel">${esc(block)}</span>\n\n` : `${esc(block)}\n\n`;
+      });
+      this.el.vtt.innerHTML = html.trimEnd() + "\n";
+      const bytes = new Blob([this.vttText()]).size;
+      this.el.vttInfo.textContent = `${this.cues.length} cues · ${bytes} bytes · reflects saved data`;
+    }
+
+    copyVTT() {
+      const txt = this.vttText();
+      const fallback = () => {
+        const sel = window.getSelection();
+        const range = document.createRange();
+        range.selectNodeContents(this.el.vtt);
+        sel.removeAllRanges(); sel.addRange(range);
+        this.setStatus("Clipboard unavailable here — text selected, press Ctrl+C");
+      };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(txt).then(() => this.setStatus("WebVTT copied to clipboard"), fallback);
+      } else fallback();
+    }
+
+    downloadVTT() {
+      try {
+        const url = URL.createObjectURL(new Blob([this.vttText()], { type: "text/vtt" }));
+        const a = document.createElement("a");
+        a.href = url; a.download = "after-the-harbor.en.vtt";
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 2000);
+        this.setStatus("Exported after-the-harbor.en.vtt");
+      } catch (_) {
+        this.setStatus("Download is blocked in this frame — use Copy instead", true);
+      }
+    }
+
+    /* ---------- rendering ---------- */
+    renderAll() {
+      this.renderLane();
+      this.renderTable();
+      this.renderEditor();
+      if (this.tab === "vtt") this.renderVTT();
+      this.liveId = undefined;
+      this.renderPlayhead(true);
+      this.updateButtons();
+      this.updatePlayBtn();
+    }
+
+    layoutRuler() {
+      const w = this.el.track.clientWidth || 900;
+      const step = w >= 700 ? 5 : w >= 380 ? 10 : 30;
+      let html = "";
+      for (let s = 0; s <= DUR; s++) {
+        const cls = s % 10 === 0 ? "major" : s % 5 === 0 ? "mid" : "";
+        const left = (s / DUR) * 100;
+        html += `<span class="tick ${cls}" style="left:${left}%"></span>`;
+        if (s % step === 0) html += `<span class="tlab mono" style="left:${left}%">${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}</span>`;
+      }
+      this.el.ruler.innerHTML = html;
+    }
+
+    renderLane() {
+      const live = this.liveCue();
+      this.el.lane.innerHTML = this.cues.map((c, i) => {
+        const cls = "cue" + (c.id === this.sel ? " sel" : "") + (live && live.id === c.id ? " live" : "");
+        return `<div class="${cls}" data-id="${c.id}" style="left:${(c.start / DUR) * 100}%;width:${((c.end - c.start) / DUR) * 100}%" title="${i + 1}: ${esc(fmt(c.start))} – ${esc(fmt(c.end))} ${esc(c.text)}"><b>${i + 1}</b>${esc(c.text)}</div>`;
+      }).join("");
+    }
+
+    renderTable() {
+      const live = this.liveCue();
+      if (!this.cues.length) {
+        this.el.tbody.innerHTML = `<tr class="emptyrow"><td colspan="6">No cues. Use Add cue to create one.</td></tr>`;
+      } else {
+        this.el.tbody.innerHTML = this.cues.map((c, i) => {
+          const cls = "row" + (c.id === this.sel ? " sel" : "") + (live && live.id === c.id ? " live" : "");
+          return `<tr class="${cls}" data-id="${c.id}" tabindex="0" aria-selected="${c.id === this.sel}">` +
+            `<td><span class="dot"></span>${i + 1}</td><td class="tc">${fmt(c.start, true)}</td><td class="tc">${fmt(c.end, true)}</td>` +
+            `<td class="tc">${(c.end - c.start).toFixed(1)}</td><td>${esc(c.text)}</td><td class="tc r">${c.text.length}</td></tr>`;
+        }).join("");
+      }
+      const total = this.cues.reduce((a, c) => a + (c.end - c.start), 0);
+      this.el.tblInfo.textContent = `${this.cues.length} cue${this.cues.length === 1 ? "" : "s"} · ${total.toFixed(1)} s of ${DUR} s captioned`;
+    }
+
+    scrollRowIntoView() {
+      const row = this.el.tbody.querySelector("tr.sel");
+      const sc = this.el.tblScroll;
+      if (!row) return;
+      const head = 30;
+      const top = row.offsetTop, bot = top + row.offsetHeight;
+      if (top < sc.scrollTop + head) sc.scrollTop = top - head;
+      else if (bot > sc.scrollTop + sc.clientHeight) sc.scrollTop = bot - sc.clientHeight;
+    }
+
+    renderEditor() {
+      const el = this.el, c = this.selCue;
+      this.dirty = false;
+      el.edForm.hidden = !c;
+      el.edEmpty.hidden = !!c;
+      if (!c) return;
+      el.edTitle.textContent = `Cue ${this.num(c.id)} of ${this.cues.length}`;
+      el.fStart.value = fmt(c.start);
+      el.fEnd.value = fmt(c.end);
+      el.fText.value = c.text;
+      this.validateDraft();
+    }
+
+    updateButtons() {
+      const b = this.btn;
+      const i = this.cues.findIndex(c => c.id === this.sel);
+      b.merge.disabled = i < 0 || i >= this.cues.length - 1;
+      b.delete.disabled = i < 0;
+      b.undo.disabled = !this.hist.length;
+      b.undo.textContent = this.hist.length ? `Undo (${this.hist.length})` : "Undo";
+      b.undo.title = this.hist.length ? `Undo: ${this.hist[this.hist.length - 1].label} (Ctrl+Z)` : "Nothing to undo";
+      b.split.disabled = !this.splittable();
+    }
+
+    renderPlayhead(force) {
+      const el = this.el;
+      el.ph.style.left = (this.t / DUR) * 100 + "%";
+      el.clock.textContent = fmt(this.t);
+      el.track.setAttribute("aria-valuenow", this.t.toFixed(1));
+      el.track.setAttribute("aria-valuetext", fmt(this.t));
+      const live = this.liveCue();
+      const id = live ? live.id : null;
+      if (force || id !== this.liveId) {
+        this.liveId = id;
+        el.nowTxt.textContent = live ? live.text : "No caption";
+        el.nowTxt.classList.toggle("empty", !live);
+        el.nowCue.textContent = live ? `Cue ${this.num(live.id)}` : "";
+        this.shadowRoot.querySelectorAll(".cue[data-id], tr[data-id]").forEach(n => n.classList.toggle("live", +n.dataset.id === id));
+      }
+      this.btn.split.disabled = !this.splittable();
+      if (!el.edForm.hidden) {
+        const pm = el.edMeta.querySelectorAll(".mono")[1];
+        if (pm) pm.textContent = fmt(this.t);
+      }
+      this.draw();
+    }
+
+    draw() {
+      const cv = this.el.wave;
+      const w = cv.clientWidth, h = cv.clientHeight;
+      if (!w || !h) return;
+      const dpr = window.devicePixelRatio || 1;
+      if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) {
+        cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
+      }
+      const ctx = cv.getContext("2d");
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, w, h);
+      const sc = this.selCue;
+      if (sc) {
+        ctx.fillStyle = "rgba(20,106,100,0.12)";
+        ctx.fillRect((sc.start / DUR) * w, 0, ((sc.end - sc.start) / DUR) * w, h);
+      }
+      ctx.fillStyle = "#d5d5d1";
+      ctx.fillRect(0, Math.floor(h / 2), w, 1);
+      const N = WAVE.length, bw = w / N, mid = h / 2;
+      const playedIdx = Math.floor((this.t / DUR) * N);
+      const barW = Math.max(1, bw - 0.6);
+      ctx.fillStyle = "#161616";
+      for (let i = 0; i < Math.min(playedIdx, N); i++) {
+        const a = WAVE[i] * (mid - 3);
+        ctx.fillRect(i * bw, mid - a, barW, a * 2);
+      }
+      ctx.fillStyle = "#a9a9a3";
+      for (let i = Math.max(0, playedIdx); i < N; i++) {
+        const a = WAVE[i] * (mid - 3);
+        ctx.fillRect(i * bw, mid - a, barW, a * 2);
+      }
+    }
+  }
+
+  customElements.define("caption-editor", CaptionEditor);
+})();
+</script>
+</body>
+</html>

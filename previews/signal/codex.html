@@ -1,0 +1,961 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Relay Room</title>
+  <style>
+    :root {
+      --bg: #101819;
+      --panel: #172123;
+      --border: #2b393b;
+      --text: #eef3ed;
+      --muted: #a5b6b4;
+      --mint: #89f0c9;
+      --amber: #f0c784;
+      --mono: ui-monospace, "SFMono-Regular", Consolas, monospace;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+
+    body {
+      margin: 0;
+      min-width: 280px;
+      min-height: 100vh;
+      color: var(--text);
+      background: radial-gradient(ellipse at 80% 0, #1a292a 0, transparent 46rem), var(--bg);
+    }
+
+    button { font: inherit; color: inherit; }
+    button:enabled { cursor: pointer; }
+    button:focus-visible { outline: 2px solid var(--mint); outline-offset: 3px; }
+    .wrap { width: min(1080px, calc(100% - 64px)); margin-inline: auto; }
+
+    .masthead {
+      border-bottom: 1px solid var(--border);
+      background: #111a1bf2;
+    }
+
+    .masthead .wrap {
+      min-height: 62px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      font-weight: 750;
+      font-size: 17px;
+      letter-spacing: -.025em;
+      white-space: nowrap;
+    }
+
+    .brand-mark {
+      position: relative;
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      background: var(--mint);
+      color: #142b24;
+    }
+
+    .brand-mark::before,
+    .brand-mark::after {
+      content: "";
+      position: absolute;
+      left: 50%;
+      transform: translateX(-50%);
+      border: 2px solid transparent;
+      border-top-color: currentColor;
+      border-radius: 50%;
+    }
+
+    .brand-mark::before { top: 8px; width: 17px; height: 15px; }
+    .brand-mark::after { top: 13px; width: 9px; height: 9px; }
+    .brand-mark span {
+      position: absolute;
+      left: 14px;
+      top: 18px;
+      width: 4px;
+      height: 6px;
+      border-radius: 4px;
+      background: currentColor;
+    }
+
+    .link-status {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 10px;
+      border: 1px solid #534739;
+      border-radius: 6px;
+      background: #29251e;
+      color: #f3ce94;
+      font: 600 10px/1.2 var(--mono);
+      letter-spacing: .065em;
+      text-transform: uppercase;
+      white-space: nowrap;
+    }
+
+    .link-status[data-linked="true"] {
+      background: #20362e;
+      border-color: #3a6959;
+      color: var(--mint);
+    }
+
+    .status-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: currentColor;
+      box-shadow: 0 0 9px currentColor;
+    }
+
+    main { padding-block: 28px 16px; }
+
+    .intro {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 24px;
+      margin-bottom: 23px;
+    }
+
+    h1, h2, p { margin: 0; }
+
+    h1 {
+      font-size: clamp(34px, 5.3vw, 54px);
+      line-height: 1.02;
+      letter-spacing: -.065em;
+      font-weight: 760;
+    }
+
+    h1 span { color: var(--mint); }
+    .intro p { margin-top: 9px; color: var(--muted); font-size: 14px; line-height: 1.5; }
+
+    .wave {
+      display: flex;
+      flex: 0 1 194px;
+      height: 55px;
+      margin-right: 5px;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      background: linear-gradient(transparent calc(50% - .5px), #344b47 50%, transparent calc(50% + 1px));
+      mask-image: linear-gradient(90deg, transparent, #000 16%, #000 84%, transparent);
+      color: #467365;
+    }
+
+    .wave i {
+      width: 2px;
+      height: var(--h);
+      border-radius: 3px;
+      background: currentColor;
+    }
+
+    .wave i:nth-child(n+8):nth-child(-n+16) { color: #78b7a0; }
+
+    .game {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 290px;
+      align-items: start;
+      gap: 16px;
+    }
+
+    .panel {
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: var(--panel);
+    }
+
+    h2 { font-size: 14px; line-height: 1.3; font-weight: 700; letter-spacing: -.012em; }
+
+    .board-head {
+      min-height: 55px;
+      padding: 12px 17px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .board-head h2 { font-size: 16px; }
+
+    .dimensions {
+      border: 1px solid #374748;
+      border-radius: 5px;
+      padding: 4px 7px;
+      color: #bacac7;
+      background: #1d292a;
+      font: 11px/1.2 var(--mono);
+    }
+
+    .stage {
+      display: grid;
+      place-items: center;
+      padding: 8px 14px 17px;
+      background:
+        radial-gradient(ellipse at center, #1a2526 0, transparent 73%),
+        radial-gradient(circle at 1px 1px, #2a3637 1px, transparent 1.15px) center / 13px 13px,
+        #141d1f;
+    }
+
+    .coordinate-frame {
+      display: grid;
+      width: min(100%, 342px);
+      grid-template-columns: 22px minmax(0, 1fr);
+      grid-template-rows: 22px auto;
+      --gap: 6px;
+    }
+
+    .file-labels, .rank-labels {
+      display: grid;
+      gap: var(--gap);
+      color: #9baead;
+      font: 10px/1 var(--mono);
+      user-select: none;
+    }
+
+    .file-labels {
+      grid-column: 2;
+      grid-row: 1;
+      grid-template-columns: repeat(var(--size), minmax(0, 1fr));
+    }
+
+    .rank-labels {
+      grid-column: 1;
+      grid-row: 2;
+      grid-template-rows: repeat(var(--size), minmax(0, 1fr));
+    }
+
+    .file-labels span, .rank-labels span { display: grid; place-items: center; }
+    .rank-labels span { padding-right: 4px; }
+
+    .board {
+      grid-column: 2;
+      grid-row: 2;
+      display: grid;
+      aspect-ratio: 1;
+      grid-template: repeat(var(--size), minmax(0, 1fr)) / repeat(var(--size), minmax(0, 1fr));
+      gap: var(--gap);
+    }
+
+    .tile {
+      position: relative;
+      display: block;
+      min-width: 0;
+      min-height: 0;
+      padding: 0;
+      border: 1px solid #364547;
+      border-radius: 7px;
+      background: linear-gradient(145deg, #263234, #202a2c);
+      color: #738685;
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .tile:focus-visible { z-index: 1; outline-offset: 1px; }
+    .tile:hover { border-color: #72908a; }
+    .tile[aria-disabled="true"] { cursor: default; }
+
+    .tile[data-powered="true"] {
+      color: var(--mint);
+      border-color: #477d6c;
+      background: linear-gradient(145deg, #28453d, #203530);
+    }
+
+    .trace {
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+      border-radius: 6px;
+      transform: rotate(calc(var(--turns, 0) * 90deg));
+      transition: transform 140ms ease-out;
+      pointer-events: none;
+    }
+
+    .arm, .hub {
+      position: absolute;
+      display: block;
+      background: currentColor;
+    }
+
+    .tile[data-powered="true"] .arm,
+    .tile[data-powered="true"] .hub {
+      box-shadow: 0 0 8px #89f0c962;
+    }
+
+    .arm.n, .arm.s { width: 5px; left: calc(50% - 2.5px); height: 50%; }
+    .arm.e, .arm.w { height: 5px; top: calc(50% - 2.5px); width: 50%; }
+    .arm.n { top: 0; }
+    .arm.e { right: 0; }
+    .arm.s { bottom: 0; }
+    .arm.w { left: 0; }
+
+    .hub {
+      width: 7px;
+      height: 7px;
+      left: 50%;
+      top: 50%;
+      transform: translate(-50%, -50%);
+      border-radius: 50%;
+    }
+
+    .tile[data-kind="junction"] .hub { width: 9px; height: 9px; }
+
+    .tile[data-kind="receiver"]:not([data-powered="true"]) {
+      background: linear-gradient(145deg, #393228, #2b2822);
+      border-color: #726044;
+      color: var(--amber);
+    }
+
+    .terminal {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      display: grid;
+      width: 27px;
+      height: 27px;
+      place-items: center;
+      transform: translate(-50%, -50%);
+      border: 1px solid currentColor;
+      border-radius: 50%;
+      background: #203631;
+      font: 700 10px/1 var(--mono);
+    }
+
+    .tile[data-kind="receiver"]:not([data-powered="true"]) .terminal { background: #342c23; }
+    .tile[data-hint="true"] { z-index: 1; outline: 2px dashed var(--amber); outline-offset: 1px; }
+    .tile[data-hint="true"]:focus-visible { outline-style: solid; }
+
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px 18px;
+      min-height: 43px;
+      padding: 9px 17px;
+      border-top: 1px solid var(--border);
+      color: var(--muted);
+      font-size: 11px;
+    }
+
+    .legend > span { display: inline-flex; align-items: center; gap: 6px; }
+    .legend-code {
+      border: 1px solid #659482;
+      border-radius: 4px;
+      padding: 2px 3px;
+      color: var(--mint);
+      font: 700 9px/1 var(--mono);
+    }
+
+    .legend-code.rx { border-color: #977848; color: var(--amber); }
+    .legend-line { height: 3px; width: 13px; border-radius: 2px; background: var(--mint); }
+
+    .sidebar { display: grid; gap: 12px; }
+    .sidebar .panel { padding: 13px; }
+    .level-list { display: grid; gap: 6px; margin-top: 9px; }
+
+    .level {
+      display: grid;
+      grid-template-columns: 30px minmax(0, 1fr) 15px;
+      align-items: center;
+      gap: 9px;
+      width: 100%;
+      min-height: 45px;
+      padding: 6px 8px;
+      text-align: left;
+      border: 1px solid #354446;
+      border-radius: 7px;
+      background: #202b2d;
+    }
+
+    .level:hover { border-color: #6d8e83; }
+    .level[aria-pressed="true"] { border-color: #568b77; background: #243831; }
+
+    .level-number {
+      display: grid;
+      height: 28px;
+      place-items: center;
+      border: 1px solid #3d4e50;
+      border-radius: 5px;
+      color: #b1c1bd;
+      font: 11px/1 var(--mono);
+    }
+
+    .level[aria-pressed="true"] .level-number {
+      color: var(--mint);
+      border-color: #527b6d;
+      background: #2d473d;
+    }
+
+    .level-title { display: block; font-size: 12px; font-weight: 700; }
+    .level-detail { display: block; margin-top: 1px; color: var(--muted); font-size: 10px; }
+    .level-marker { color: var(--mint); text-align: center; font-size: 12px; }
+
+    .move-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 8px;
+    }
+
+    .move-count {
+      color: var(--mint);
+      font: 600 24px/1 var(--mono);
+      letter-spacing: -.07em;
+    }
+
+    .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+
+    .action {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      min-height: 33px;
+      padding: 5px 8px;
+      border: 1px solid #3c4b4d;
+      border-radius: 6px;
+      background: #222e30;
+      font-size: 12px;
+      font-weight: 650;
+    }
+
+    .action > span { font-size: 15px; line-height: 1; }
+    .action:hover:enabled { border-color: #779b8d; background: #293a39; }
+    .action:disabled { color: #8d9e9b; background: #1c2627; cursor: default; }
+
+    .hint, .next { width: 100%; margin-top: 6px; }
+    .hint { border-color: #536557; background: #26342e; color: #dcf1dd; }
+    .hint .spark { color: var(--amber); }
+    .next { background: var(--mint); border-color: var(--mint); color: #152d25; }
+    .next:hover:enabled { background: #a7ffdf; color: #152d25; }
+
+    .feedback {
+      min-height: 16px;
+      margin-top: 7px;
+      color: var(--muted);
+      font-size: 11px;
+      line-height: 1.4;
+    }
+
+    .feedback[data-tone="hint"] { color: var(--amber); }
+    .feedback[data-tone="success"] { color: var(--mint); font-weight: 650; }
+    .rules p { margin-top: 6px; color: var(--muted); font-size: 12px; line-height: 1.45; }
+
+    .keys {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px 14px;
+      margin-top: 13px;
+      color: var(--muted);
+      font-size: 11px;
+    }
+
+    .keys > span { display: inline-flex; gap: 5px; align-items: center; }
+    kbd {
+      padding: 2px 4px;
+      border: 1px solid #3a4b4c;
+      border-bottom-width: 2px;
+      border-radius: 4px;
+      background: #1e292b;
+      color: #d0ddda;
+      white-space: nowrap;
+      font: 10px/1.15 var(--mono);
+    }
+
+    @media (max-width: 760px) {
+      .wrap { width: calc(100% - 36px); }
+      .game { grid-template-columns: minmax(0, 1fr) 228px; gap: 10px; }
+      .wave { flex-basis: 116px; gap: 3px; }
+    }
+
+    @media (max-width: 610px) {
+      .wrap { width: calc(100% - 28px); }
+      main { padding-top: 22px; }
+      .intro { margin-bottom: 16px; }
+      .wave { display: none; }
+      .game { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+      .sidebar { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .rules { grid-column: 1 / -1; }
+    }
+
+    @media (max-width: 365px) {
+      .sidebar { grid-template-columns: minmax(0, 1fr); }
+      .coordinate-frame { --gap: 4px; }
+      .legend { gap: 7px 12px; padding-inline: 12px; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .trace { transition: none; }
+    }
+  </style>
+</head>
+<body>
+  <header class="masthead">
+    <div class="wrap">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true"><span></span></span>
+        Relay Room
+      </div>
+      <div class="link-status" id="link-status">
+        <span class="status-dot" aria-hidden="true"></span>
+        <span id="link-label">Receiver offline</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div class="intro">
+      <div>
+        <h1>Route the <span>signal.</span></h1>
+        <p>Connect the transmitter to the receiver by rotating the relay tiles.</p>
+      </div>
+      <div class="wave" aria-hidden="true">
+        <i style="--h:4px"></i><i style="--h:7px"></i><i style="--h:11px"></i>
+        <i style="--h:7px"></i><i style="--h:16px"></i><i style="--h:26px"></i>
+        <i style="--h:13px"></i><i style="--h:33px"></i><i style="--h:45px"></i>
+        <i style="--h:23px"></i><i style="--h:12px"></i><i style="--h:36px"></i>
+        <i style="--h:53px"></i><i style="--h:32px"></i><i style="--h:19px"></i>
+        <i style="--h:11px"></i><i style="--h:24px"></i><i style="--h:17px"></i>
+        <i style="--h:8px"></i><i style="--h:13px"></i><i style="--h:6px"></i>
+        <i style="--h:4px"></i>
+      </div>
+    </div>
+
+    <div class="game">
+      <section class="panel" aria-labelledby="board-heading">
+        <div class="board-head">
+          <h2 id="board-heading">Relay board</h2>
+          <span class="dimensions" id="dimensions"></span>
+        </div>
+        <div class="stage">
+          <div class="coordinate-frame" id="coordinate-frame">
+            <div class="file-labels" id="file-labels" aria-hidden="true"></div>
+            <div class="rank-labels" id="rank-labels" aria-hidden="true"></div>
+            <div class="board" id="board" role="group" aria-label="Relay board" aria-describedby="rules-copy"></div>
+          </div>
+        </div>
+        <div class="legend" aria-label="Board legend">
+          <span><b class="legend-code" aria-hidden="true">TX</b> Transmitter</span>
+          <span><b class="legend-code rx" aria-hidden="true">RX</b> Receiver</span>
+          <span><i class="legend-line" aria-hidden="true"></i> Live signal</span>
+        </div>
+      </section>
+
+      <aside class="sidebar" aria-label="Game controls">
+        <section class="panel" aria-labelledby="levels-heading">
+          <h2 id="levels-heading">Levels</h2>
+          <div class="level-list">
+            <button class="level" type="button" data-level="0" aria-pressed="true">
+              <span class="level-number" aria-hidden="true">01</span>
+              <span><span class="level-title">Ridge Station</span><span class="level-detail">Introductory</span></span>
+              <span class="level-marker" aria-hidden="true"></span>
+            </button>
+            <button class="level" type="button" data-level="1" aria-pressed="false">
+              <span class="level-number" aria-hidden="true">02</span>
+              <span><span class="level-title">Switchyard</span><span class="level-detail">Advanced</span></span>
+              <span class="level-marker" aria-hidden="true"></span>
+            </button>
+          </div>
+        </section>
+
+        <section class="panel" aria-labelledby="moves-heading">
+          <div class="move-head">
+            <h2 id="moves-heading">Moves</h2>
+            <output class="move-count" id="move-count" aria-labelledby="moves-heading" aria-live="off">00</output>
+          </div>
+          <div class="actions">
+            <button class="action" id="undo" type="button" disabled><span aria-hidden="true">↶</span>Undo</button>
+            <button class="action" id="reset" type="button"><span aria-hidden="true">⟳</span>Reset</button>
+          </div>
+          <button class="action hint" id="hint" type="button"><span class="spark" aria-hidden="true">✦</span>Show hint</button>
+          <button class="action next" id="next" type="button" hidden>Next level <span aria-hidden="true">→</span></button>
+          <p class="feedback" id="feedback" role="status"></p>
+        </section>
+
+        <section class="panel rules" aria-labelledby="rules-heading">
+          <h2 id="rules-heading">How to play</h2>
+          <p id="rules-copy">Select a tile to turn it 90° clockwise. Signal passes through matching edges and splits at junctions. Light up RX to finish.</p>
+        </section>
+      </aside>
+    </div>
+
+    <div class="keys" aria-label="Keyboard shortcuts">
+      <span><kbd>↑ ↓ ← →</kbd> Move between tiles</span>
+      <span><kbd>Enter</kbd> or <kbd>Space</kbd> Rotate</span>
+    </div>
+  </main>
+
+  <script>
+    const directions = [
+      { key: 'N', name: 'north', dx: 0, dy: -1, bit: 1, opposite: 4 },
+      { key: 'E', name: 'east', dx: 1, dy: 0, bit: 2, opposite: 8 },
+      { key: 'S', name: 'south', dx: 0, dy: 1, bit: 4, opposite: 1 },
+      { key: 'W', name: 'west', dx: -1, dy: 0, bit: 8, opposite: 2 }
+    ];
+
+    const levels = [
+      {
+        name: 'Ridge Station',
+        size: 5,
+        layout: [
+          'ES EW SW ES SW',
+          'NW ES EW SW NS',
+          'EW NW ES NS NW',
+          'NE NE ES NE EW',
+          'NE EW NEW NW NE'
+        ],
+        route: [10, 11, 6, 7, 8, 13, 18, 19],
+        branches: { 11: 'S', 7: 'N', 13: 'E' },
+        scramble: [0, 0, 1, 1, 2, 1, 1, 0]
+      },
+      {
+        name: 'Switchyard',
+        size: 6,
+        layout: [
+          'ES EW NS ES EW SW',
+          'NE ES NS EW SW NS',
+          'NS EW NS NE SW NW',
+          'EW NE NS NE NS NS',
+          'NE NEW ES EW NE EW',
+          'NE NW NE NEW EW NW'
+        ],
+        route: [18, 19, 20, 14, 13, 7, 1, 2, 3, 9, 15, 16, 22, 28, 29],
+        branches: { 20: 'E', 13: 'W', 1: 'W', 9: 'E', 16: 'N', 28: 'S' },
+        scramble: [0, 0, 2, 2, 1, 1, 2, 1, 1, 3, 1, 2, 1, 2, 0]
+      }
+    ];
+
+    function maskFor(ports) {
+      return directions.reduce((mask, direction) => {
+        return ports.includes(direction.key) ? mask | direction.bit : mask;
+      }, 0);
+    }
+
+    function neighbor(index, direction, size) {
+      const x = index % size + direction.dx;
+      const y = Math.floor(index / size) + direction.dy;
+      return x < 0 || y < 0 || x >= size || y >= size ? -1 : y * size + x;
+    }
+
+    function rotate(mask, turns) {
+      const offset = turns % 4;
+      return ((mask << offset) | (mask >> (4 - offset))) & 15;
+    }
+
+    function initialize(level) {
+      const initial = level.layout.join(' ').split(' ').map(maskFor);
+      const required = new Map();
+
+      level.route.forEach((index, step) => {
+        let mask = 0;
+        for (const direction of directions) {
+          const adjacent = neighbor(index, direction, level.size);
+          if (adjacent === level.route[step - 1] || adjacent === level.route[step + 1]) {
+            mask |= direction.bit;
+          }
+        }
+        required.set(index, mask);
+        initial[index] = rotate(mask | maskFor(level.branches[index] || ''), level.scramble[step]);
+      });
+
+      return {
+        initial,
+        required,
+        source: level.route[0],
+        receiver: level.route[level.route.length - 1],
+        turns: initial.map(() => 0),
+        history: [],
+        focus: 0,
+        hinted: null
+      };
+    }
+
+    const states = levels.map(initialize);
+    const board = document.getElementById('board');
+    const frame = document.getElementById('coordinate-frame');
+    const fileLabels = document.getElementById('file-labels');
+    const rankLabels = document.getElementById('rank-labels');
+    const dimensions = document.getElementById('dimensions');
+    const moveCount = document.getElementById('move-count');
+    const linkStatus = document.getElementById('link-status');
+    const linkLabel = document.getElementById('link-label');
+    const feedback = document.getElementById('feedback');
+    const undoButton = document.getElementById('undo');
+    const resetButton = document.getElementById('reset');
+    const hintButton = document.getElementById('hint');
+    const nextButton = document.getElementById('next');
+    const levelButtons = [...document.querySelectorAll('.level')];
+    let activeLevel = 0;
+    let tiles = [];
+
+    function coordinates(index, size) {
+      return `${String.fromCharCode(65 + index % size)}${Math.floor(index / size) + 1}`;
+    }
+
+    function liveTiles(state, size) {
+      const masks = state.initial.map((mask, index) => rotate(mask, state.turns[index]));
+      const powered = new Set([state.source]);
+      const queue = [state.source];
+
+      for (let cursor = 0; cursor < queue.length; cursor++) {
+        const index = queue[cursor];
+        for (const direction of directions) {
+          if (!(masks[index] & direction.bit)) continue;
+          const adjacent = neighbor(index, direction, size);
+          if (adjacent < 0 || powered.has(adjacent)) continue;
+          if (!(masks[adjacent] & direction.opposite)) continue;
+          powered.add(adjacent);
+          queue.push(adjacent);
+        }
+      }
+
+      return { masks, powered };
+    }
+
+    function tileKind(state, index) {
+      if (index === state.source) return 'transmitter';
+      if (index === state.receiver) return 'receiver';
+      const mask = state.initial[index];
+      if (directions.filter(direction => mask & direction.bit).length === 3) return 'junction';
+      return mask === 5 || mask === 10 ? 'straight' : 'elbow';
+    }
+
+    function setFeedback(message, tone = '') {
+      feedback.dataset.tone = tone;
+      feedback.textContent = message;
+    }
+
+    function isLinked(index) {
+      const state = states[index];
+      return liveTiles(state, levels[index].size).powered.has(state.receiver);
+    }
+
+    function completionMessage() {
+      if (states.every((_, index) => isLinked(index))) return 'Receiver online. Both levels complete.';
+      return 'Link established. Receiver online.';
+    }
+
+    function draw() {
+      const level = levels[activeLevel];
+      const state = states[activeLevel];
+      const { masks, powered } = liveTiles(state, level.size);
+      const linked = powered.has(state.receiver);
+      if (linked) state.hinted = null;
+
+      tiles.forEach((tile, index) => {
+        const kind = tile.dataset.kind;
+        const fixed = tile.hasAttribute('aria-disabled');
+        const ports = directions.filter(direction => masks[index] & direction.bit)
+          .map(direction => direction.name).join(', ');
+        tile.style.setProperty('--turns', state.turns[index]);
+        tile.dataset.powered = powered.has(index);
+        tile.dataset.hint = state.hinted === index;
+        tile.tabIndex = index === state.focus ? 0 : -1;
+        tile.setAttribute('aria-label', [
+          coordinates(index, level.size), kind, fixed ? 'fixed' : '',
+          `ports ${ports}`, powered.has(index) ? 'live signal' : 'no signal',
+          state.hinted === index ? 'hinted tile' : ''
+        ].filter(Boolean).join('. '));
+      });
+
+      moveCount.value = String(state.history.length).padStart(2, '0');
+      undoButton.disabled = state.history.length === 0;
+      linkStatus.dataset.linked = linked;
+      linkLabel.textContent = linked ? 'Receiver online' : 'Receiver offline';
+      nextButton.hidden = !linked || activeLevel === levels.length - 1;
+      hintButton.hidden = linked;
+
+      levelButtons.forEach((button, index) => {
+        const cleared = isLinked(index);
+        const selected = index === activeLevel;
+        button.setAttribute('aria-pressed', selected);
+        button.setAttribute('aria-label', `${levels[index].name}, ${index === 0 ? 'introductory' : 'advanced'}${cleared ? ', complete' : ''}`);
+        button.querySelector('.level-marker').textContent = cleared ? '✓' : selected ? '●' : '';
+      });
+      return linked;
+    }
+
+    function mount(message) {
+      const level = levels[activeLevel];
+      const state = states[activeLevel];
+      frame.style.setProperty('--size', level.size);
+      dimensions.textContent = `${level.size} × ${level.size}`;
+      board.setAttribute('aria-label', `${level.name} relay board, ${level.size} by ${level.size}`);
+
+      const axis = (valueFor) => Array.from({ length: level.size }, (_, index) => {
+        const label = document.createElement('span');
+        label.textContent = valueFor(index);
+        return label;
+      });
+
+      fileLabels.replaceChildren(...axis(index => String.fromCharCode(65 + index)));
+      rankLabels.replaceChildren(...axis(index => index + 1));
+
+      tiles = state.initial.map((mask, index) => {
+        const tile = document.createElement('button');
+        const kind = tileKind(state, index);
+        tile.className = 'tile';
+        tile.type = 'button';
+        tile.dataset.index = index;
+        tile.dataset.kind = kind;
+
+        const trace = document.createElement('span');
+        trace.className = 'trace';
+        trace.setAttribute('aria-hidden', 'true');
+        for (const direction of directions) {
+          if (!(mask & direction.bit)) continue;
+          const arm = document.createElement('i');
+          arm.className = `arm ${direction.key.toLowerCase()}`;
+          trace.append(arm);
+        }
+        const hub = document.createElement('i');
+        hub.className = 'hub';
+        trace.append(hub);
+        tile.append(trace);
+
+        if (kind === 'transmitter' || kind === 'receiver') {
+          tile.setAttribute('aria-disabled', 'true');
+          const terminal = document.createElement('span');
+          terminal.className = 'terminal';
+          terminal.setAttribute('aria-hidden', 'true');
+          terminal.textContent = kind === 'transmitter' ? 'TX' : 'RX';
+          tile.append(terminal);
+        }
+        return tile;
+      });
+
+      board.replaceChildren(...tiles);
+      if (draw()) {
+        setFeedback(completionMessage(), 'success');
+      } else if (state.hinted !== null) {
+        describeHint(state.hinted);
+      } else {
+        setFeedback(message || 'TX and RX are fixed in place.');
+      }
+    }
+
+    function turnsToAlign(state, index) {
+      const mask = state.initial[index];
+      const target = state.required.get(index);
+      for (let turns = 0; turns < 4; turns++) {
+        if ((rotate(mask, state.turns[index] + turns) & target) === target) return turns;
+      }
+      return 0;
+    }
+
+    function describeHint(index) {
+      const state = states[activeLevel];
+      const label = coordinates(index, levels[activeLevel].size);
+      const turns = turnsToAlign(state, index);
+      setFeedback(`Hint · ${label} needs ${turns} clockwise ${turns === 1 ? 'turn' : 'turns'}.`, 'hint');
+    }
+
+    function setTileFocus(index) {
+      const state = states[activeLevel];
+      tiles[state.focus].tabIndex = -1;
+      state.focus = index;
+      tiles[index].tabIndex = 0;
+    }
+
+    board.addEventListener('focusin', event => {
+      const tile = event.target.closest('.tile');
+      if (tile) setTileFocus(Number(tile.dataset.index));
+    });
+
+    board.addEventListener('keydown', event => {
+      const tile = event.target.closest('.tile');
+      if (!tile) return;
+      const arrows = ['ArrowUp', 'ArrowRight', 'ArrowDown', 'ArrowLeft'];
+      const directionIndex = arrows.indexOf(event.key);
+      if (directionIndex < 0) return;
+      event.preventDefault();
+      const adjacent = neighbor(Number(tile.dataset.index), directions[directionIndex], levels[activeLevel].size);
+      if (adjacent >= 0) tiles[adjacent].focus();
+    });
+
+    board.addEventListener('click', event => {
+      const tile = event.target.closest('.tile');
+      if (!tile || tile.hasAttribute('aria-disabled')) return;
+      const state = states[activeLevel];
+      const index = Number(tile.dataset.index);
+      setTileFocus(index);
+      state.history.push(index);
+      state.turns[index]++;
+
+      const alignedHint = state.hinted !== null && turnsToAlign(state, state.hinted) === 0;
+      if (alignedHint) state.hinted = null;
+
+      if (draw()) {
+        setFeedback(completionMessage(), 'success');
+      } else if (state.hinted !== null) {
+        describeHint(state.hinted);
+      } else if (alignedHint) {
+        setFeedback(`${coordinates(index, levels[activeLevel].size)} is aligned.`);
+      } else {
+        const moves = state.history.length;
+        setFeedback(`${coordinates(index, levels[activeLevel].size)} rotated · ${moves} ${moves === 1 ? 'move' : 'moves'}.`);
+      }
+    });
+
+    undoButton.addEventListener('click', () => {
+      const state = states[activeLevel];
+      if (!state.history.length) return;
+      const index = state.history.pop();
+      state.turns[index]--;
+      state.hinted = null;
+      if (draw()) {
+        setFeedback(completionMessage(), 'success');
+      } else {
+        const moves = state.history.length;
+        setFeedback(`Move undone · ${moves} ${moves === 1 ? 'move' : 'moves'}.`);
+      }
+      if (undoButton.disabled) resetButton.focus();
+    });
+
+    resetButton.addEventListener('click', () => {
+      states[activeLevel] = initialize(levels[activeLevel]);
+      mount(`${levels[activeLevel].name} reset.`);
+    });
+
+    hintButton.addEventListener('click', () => {
+      const level = levels[activeLevel];
+      const state = states[activeLevel];
+      const index = level.route.find(tile => turnsToAlign(state, tile) > 0);
+      if (index === undefined) return;
+      state.hinted = index;
+      draw();
+      describeHint(index);
+    });
+
+    levelButtons.forEach((button, index) => {
+      button.addEventListener('click', () => {
+        if (index === activeLevel) return;
+        activeLevel = index;
+        mount(`${levels[index].name} loaded.`);
+      });
+    });
+
+    nextButton.addEventListener('click', () => {
+      if (activeLevel >= levels.length - 1) return;
+      activeLevel++;
+      mount(`${levels[activeLevel].name} loaded.`);
+      tiles[states[activeLevel].focus].focus();
+    });
+
+    mount();
+  </script>
+</body>
+</html>

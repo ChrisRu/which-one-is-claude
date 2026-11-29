@@ -1,0 +1,585 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fern Court · Allotment Planner</title>
+<style>
+:root{
+  --paper:#fbf6ea;--paper2:#f4ecd8;--card:#fffdf6;--ink:#3a2e22;--ink2:#6d5d4b;--line:#ddd0b5;
+  --sage:#5f7f4f;--sage2:#e3ead3;--terra:#b65a34;--terra2:#f3dccd;--gold:#a9802a;--wood:#9c7650;--wood2:#7a5a3c;
+  --soil:#6e4f36;--sans:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{font:13px/1.4 "Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif;color:var(--ink);
+  background:#e4d9c0;background-image:radial-gradient(rgba(120,90,50,.08) 1px,transparent 1.5px);background-size:6px 6px}
+button,select,textarea,input{font:inherit;color:inherit}
+button{cursor:pointer}
+.app{height:100vh;display:grid;grid-template-rows:auto 1fr;min-height:0}
+
+/* Header */
+.top{display:flex;align-items:center;gap:14px;padding:9px 14px;background:var(--paper);border-bottom:2px solid var(--ink);flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:9px}
+.logo{width:36px;height:36px;border-radius:50%;background:var(--sage2);border:1.5px solid var(--sage);display:grid;place-items:center}
+.brand h1{margin:0;font-size:21px;font-style:italic;line-height:1;letter-spacing:.01em}
+.brand p{margin:3px 0 0;font:600 9.5px var(--sans);letter-spacing:.14em;text-transform:uppercase;color:var(--ink2)}
+.mnav{display:flex;align-items:center;gap:3px;margin-left:auto;min-width:0}
+.mnav>button{width:24px;height:28px;border:1px solid var(--line);background:var(--card);border-radius:4px;font-size:16px;line-height:1}
+.months{display:flex;gap:2px;overflow-x:auto}
+.months button{position:relative;width:35px;height:28px;border:1px solid transparent;background:transparent;border-radius:4px;font:600 11px var(--sans);color:var(--ink2)}
+.months button:hover{background:var(--paper2)}
+.months button.on{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+.months button.h::after{content:"";position:absolute;left:50%;bottom:2px;width:4px;height:4px;margin-left:-2px;border-radius:50%;background:var(--terra)}
+.months button.on.h::after{background:#f0b590}
+.tools{display:flex;align-items:center;gap:10px}
+#stat{font:11px var(--sans);color:var(--ink2);white-space:nowrap}
+.btn{border:1px solid var(--ink);background:var(--card);border-radius:4px;padding:5px 10px;font:600 11.5px var(--sans);box-shadow:0 2px 0 var(--ink)}
+.btn:hover{background:var(--paper2)}
+.btn:active{transform:translateY(1px);box-shadow:0 1px 0 var(--ink)}
+.btn:disabled{opacity:.4;cursor:default;transform:none}
+.btn.danger{border-color:var(--terra);color:var(--terra);box-shadow:0 2px 0 var(--terra)}
+.btn.primary{background:var(--sage);color:#fff;border-color:#43603a;box-shadow:0 2px 0 #43603a}
+
+/* Layout */
+main{display:grid;grid-template-columns:212px minmax(0,1fr) 290px;gap:12px;padding:12px;min-height:0}
+.panel{background:var(--paper);border:1px solid var(--line);border-radius:4px;box-shadow:0 2px 6px rgba(60,40,20,.13);display:flex;flex-direction:column;min-height:0;overflow:hidden}
+.ph{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 11px 6px;border-bottom:1px solid var(--line);font:700 10px var(--sans);letter-spacing:.13em;text-transform:uppercase;color:var(--ink2);background:var(--paper2);flex:none}
+.center{display:flex;flex-direction:column;gap:12px;min-height:0;min-width:0}
+.plotp{flex:1 1 auto;min-height:330px}
+.tasksp{flex:0 0 218px}
+
+/* Seeds */
+.seg{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;letter-spacing:.04em}
+.seg button{border:0;background:var(--card);padding:2px 7px;font:600 9.5px var(--sans);text-transform:uppercase;color:var(--ink2)}
+.seg button.on{background:var(--sage);color:#fff}
+.keyrow{display:flex;gap:10px;padding:6px 11px 0;font:10px var(--sans);color:var(--ink2)}
+.keyrow i{display:inline-block;width:10px;height:6px;border-radius:1px;margin-right:4px;vertical-align:1px}
+.plist{overflow:auto;padding:7px 8px 10px;display:flex;flex-direction:column;gap:6px;flex:1;min-height:0}
+.seed{display:grid;grid-template-columns:30px 1fr auto;grid-template-areas:"sw nm now" "bar bar bar" "win win win";gap:2px 8px;padding:7px 8px;border:1px solid var(--line);border-radius:4px;background:var(--card);cursor:grab;user-select:none;transition:background .15s,border-color .15s}
+.seed:hover{border-color:var(--c)}
+.seed:focus-visible,.cell:focus-visible{outline:2px solid var(--terra);outline-offset:1px}
+.seed.armed{border-color:var(--c);background:color-mix(in srgb,var(--c) 14%,var(--card));box-shadow:inset 3px 0 0 var(--c)}
+.sw{grid-area:sw;width:30px;height:30px;flex:none;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:12px;background:color-mix(in srgb,var(--c) 35%,var(--card));border:1.5px solid var(--c)}
+.nm{grid-area:nm;min-width:0}
+.nm b{display:block;font-size:13px;line-height:1.15}
+.nm small{color:var(--ink2);font-style:italic;font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
+.now{grid-area:now;align-self:start;font:700 8.5px var(--sans);text-transform:uppercase;letter-spacing:.05em;color:var(--sage);border:1px solid var(--sage);padding:1px 5px;border-radius:8px;font-style:normal;white-space:nowrap}
+.bar{grid-area:bar;display:grid;grid-template-columns:repeat(12,1fr);gap:1px;margin-top:4px}
+.bar i{height:6px;background:#ece3cf;border-radius:1px}
+.bar i.s,.keyrow .s{background:var(--sage)}
+.bar i.h,.keyrow .h{background:var(--terra)}
+.bar i.s.h{background:linear-gradient(90deg,var(--sage) 50%,var(--terra) 50%)}
+.bar i.cur{outline:1.5px solid var(--ink)}
+.win{grid-area:win;font:10px var(--sans);color:var(--ink2)}
+
+/* Plot */
+.modebar{display:flex;align-items:center;gap:8px;min-height:34px;padding:5px 11px;border-bottom:1px dashed var(--line);font-size:12.5px;flex:none}
+.modebar.active{background:color-mix(in srgb,var(--c,#5f7f4f) 14%,var(--paper))}
+.modebar .dot{width:12px;height:12px;border-radius:50%;background:var(--c);flex:none}
+.modebar .hint{color:var(--ink2);font-style:italic}
+.modebar .btn{margin-left:auto;padding:3px 9px}
+.modebar .warn{color:var(--terra);font:600 10.5px var(--sans)}
+.plotbox{flex:1;display:flex;flex-direction:column;padding:10px;min-height:0}
+.plot{flex:1;position:relative;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(3,minmax(96px,1fr));
+  grid-template-areas:"a a b" "c d b" "e f g";gap:14px;padding:16px 16px 18px;border-radius:3px;
+  background:#d9dcbf;background-image:radial-gradient(#bfc39f 1px,transparent 1.5px);background-size:9px 9px;border:1px solid #c6c9a7;min-height:0}
+.compass{position:absolute;top:1px;left:5px;font:700 9px var(--sans);color:#7d8162;letter-spacing:.1em}
+.gate{position:absolute;bottom:1px;left:50%;transform:translateX(-50%);font:700 9px var(--sans);color:#7d8162;letter-spacing:.14em;text-transform:uppercase}
+.bed{display:flex;flex-direction:column;border:3px solid var(--wood);border-radius:5px;background:var(--wood);box-shadow:0 2px 0 var(--wood2),0 4px 8px rgba(50,35,20,.22);min-height:0;min-width:0;transition:border-color .2s,background .2s}
+.bed>header{display:flex;align-items:center;gap:6px;padding:1px 4px 3px;color:#fbf6ea;cursor:pointer;font-size:12px;min-width:0}
+.bed>header b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bed>header:hover b{text-decoration:underline}
+.bed .no{width:16px;height:16px;flex:none;border-radius:50%;background:#fbf6ea;color:var(--wood2);display:grid;place-items:center;font:700 9.5px var(--sans)}
+.bed .cnt{margin-left:auto;font:600 9.5px var(--sans);opacity:.85;flex:none}
+.bed.on{border-color:var(--terra);background:var(--terra);box-shadow:0 2px 0 #8a4426,0 0 0 3px rgba(182,90,52,.25)}
+.bed.on .no{color:var(--terra)}
+.cells{display:grid;gap:4px;flex:1;padding:4px;border-radius:2px;min-height:0;
+  background:var(--soil) repeating-linear-gradient(0deg,rgba(0,0,0,.09) 0 2px,transparent 2px 7px)}
+.cell{position:relative;border-radius:3px;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;min-height:0;min-width:0;overflow:hidden;user-select:none;transition:background .2s,transform .1s}
+.cell:hover{transform:translateY(-1px)}
+.cell.empty{border:1px dashed rgba(251,246,234,.32)}
+.cell.empty .plus{color:transparent;font:300 18px var(--sans);transition:color .15s}
+.cell.empty:hover .plus{color:rgba(251,246,234,.75)}
+.placing .cell.empty,body.dragging .cell.empty{border-color:rgba(251,246,234,.8);background:rgba(251,246,234,.09)}
+.placing .cell.empty .plus,body.dragging .cell.empty .plus{color:rgba(251,246,234,.8)}
+.cell.over{background:rgba(251,246,234,.38)!important;border-style:solid!important}
+.cell .g{font-weight:700;font-size:14px;line-height:1}
+.cell .s{font:700 8px/1 var(--sans);text-transform:uppercase;letter-spacing:.05em;margin-top:3px;opacity:.78;white-space:nowrap}
+.cell[data-pid]{cursor:grab}
+.st-sow{background:color-mix(in srgb,var(--c) 22%,var(--paper));border:1.5px dashed var(--c)}
+.st-grow{background:color-mix(in srgb,var(--c) 42%,var(--paper));border:1.5px solid var(--c)}
+.st-harvest{background:color-mix(in srgb,var(--c) 55%,var(--paper));border:2px solid var(--ink)}
+.st-spent{background:#cdbfa3;border:1.5px dotted var(--ink2);color:var(--ink2)}
+.st-rest{background:rgba(251,246,234,.2);border:1.5px dotted rgba(251,246,234,.55);color:#f4ecd8}
+.badge{position:absolute;top:1px;right:3px;font-size:10px;color:var(--terra);line-height:1}
+.cell.sel{box-shadow:0 0 0 2px var(--paper),0 0 0 4px var(--terra);z-index:1}
+.cell.moving{animation:pulse 1s ease-in-out infinite}
+.cell.pop{animation:pop .45s ease-out}
+@keyframes pulse{50%{opacity:.45}}
+@keyframes pop{0%{transform:scale(.6)}60%{transform:scale(1.12)}100%{transform:scale(1)}}
+.shed{grid-area:g;border:2px dashed #a3a684;border-radius:5px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;color:#6f7356;font:600 9.5px var(--sans);text-transform:uppercase;letter-spacing:.08em;text-align:center;padding:4px;min-height:0}
+.hut{width:62%;max-width:90px;height:34%;min-height:22px;border:2px solid #7d8162;border-radius:2px;background:repeating-linear-gradient(45deg,#c9cbb0 0 4px,#d9dcbf 4px 8px);display:grid;place-items:center;color:#5a5e44}
+.butts{display:flex;gap:5px}.butts span{width:14px;height:14px;border-radius:50%;border:2px solid #6c8a9c;background:#cfdde2}
+.legend{display:flex;flex-wrap:wrap;gap:4px 12px;padding:7px 2px 0;font:10px var(--sans);color:var(--ink2);flex:none}
+.legend span{display:flex;align-items:center;gap:5px}
+.legend i{width:14px;height:11px;border-radius:2px;--c:#6f9a4a}
+.legend .e{background:var(--soil);border:1px dashed #ccc}
+
+/* Tasks */
+.tasks{flex:1;min-height:0;overflow:auto;display:grid;grid-template-columns:1fr 1fr;gap:0 16px;padding:4px 12px 10px;align-content:start}
+.tcol h4,.ibody h4{margin:8px 0 3px;font-size:13px;font-style:italic;display:flex;justify-content:space-between;align-items:baseline;border-bottom:1px solid var(--ink);padding-bottom:2px}
+.tcol h4 span,.ibody h4 span{font:600 10px var(--sans);font-style:normal;color:var(--ink2)}
+ul.tl{list-style:none;margin:0;padding:0}
+.task{display:flex;gap:7px;align-items:flex-start;padding:5px 0;border-bottom:1px dashed var(--line)}
+.task input{margin:2px 0 0;accent-color:var(--sage);flex:none;width:14px;height:14px;cursor:pointer}
+.task .tx{flex:1;min-width:0;font-size:12.5px;line-height:1.35}
+.task small{display:block;color:var(--ink2);font-size:11px;font-style:italic}
+.task.done .tx{text-decoration:line-through;color:#a09180}
+.task.done .kind{opacity:.5}
+.kind{display:inline-block;font:700 8.5px/1 var(--sans);letter-spacing:.07em;text-transform:uppercase;padding:2px 4px 2px;border-radius:2px;margin-right:4px;vertical-align:1px;color:#fff}
+.k-harvest{background:var(--terra)}.k-sow{background:var(--sage)}.k-tend{background:var(--gold)}.k-clear{background:#7d6b58}.k-plan{background:#5b7a8a}.k-season{background:#86658f}
+.bedlink{border:0;background:none;padding:0;color:var(--terra);font:inherit;font-size:11.5px;text-decoration:underline dotted;cursor:pointer}
+.none{color:var(--ink2);font-style:italic;padding:6px 0;list-style:none}
+
+/* Inspector */
+.ibody{flex:1;overflow:auto;padding:4px 13px 14px;min-height:0;border-left:3px double #e2a99a;margin-left:14px;padding-left:12px}
+.ihead{display:flex;align-items:flex-start;gap:9px;padding:9px 0 6px}
+.ihead h2{margin:0;font-size:19px;font-style:italic;line-height:1.1}
+.ihead small{font:11px var(--sans);color:var(--ink2)}
+.ihead .no{width:24px;height:24px;flex:none;border-radius:50%;background:var(--wood);color:#fff;display:grid;place-items:center;font:700 12px var(--sans);margin-top:2px}
+.ihead .x{margin-left:auto;border:1px solid var(--line);background:var(--card);border-radius:50%;width:24px;height:24px;line-height:1;font-size:14px;flex:none}
+dl.facts{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;margin:2px 0 6px;font-size:12px}
+dl.facts dt{font:700 9.5px var(--sans);text-transform:uppercase;letter-spacing:.08em;color:var(--ink2);padding-top:2px}
+dl.facts dd{margin:0}
+.sq{border:1px solid var(--c);border-radius:4px;background:color-mix(in srgb,var(--c) 10%,var(--card));padding:9px;margin:6px 0 4px}
+.sq.empty{--c:#9c7650}
+.sqh{display:flex;gap:9px;align-items:center}
+.sqh b{font-size:15px}.sqh i{color:var(--ink2);font-size:12px}
+.sqh small{display:block;font:11px var(--sans);color:var(--ink2)}
+.sq p{margin:7px 0;font-size:12px}
+.sq .row{display:flex;align-items:center;justify-content:space-between;gap:8px;font:11px var(--sans);color:var(--ink2);flex-wrap:wrap}
+.sq select{border:1px solid var(--line);border-radius:3px;background:var(--card);padding:2px 4px;font:600 11px var(--sans);margin-left:4px}
+.btns{display:flex;gap:8px;margin-top:9px}
+.chips{display:flex;flex-wrap:wrap;gap:5px;margin:4px 0}
+.chip{border:1px solid var(--c);background:color-mix(in srgb,var(--c) 18%,var(--card));border-radius:12px;padding:2px 9px;font-size:12px}
+.chip:hover{background:color-mix(in srgb,var(--c) 34%,var(--card))}
+.gi{display:flex;gap:8px;padding:6px 0;border-bottom:1px dashed var(--line);cursor:pointer;align-items:flex-start}
+.gi:hover b{text-decoration:underline}
+.gi .sw{width:26px;height:26px;font-size:11px}
+.gi div{flex:1;min-width:0;font-size:12px}
+.gi p{margin:2px 0 0;font-size:11.5px;color:var(--ink2);font-style:italic}
+.pill{font:700 8.5px var(--sans);text-transform:uppercase;letter-spacing:.05em;padding:1px 5px;border-radius:7px;border:1px solid currentColor;margin-left:3px;white-space:nowrap}
+.pill.p-sow{color:var(--sage)}.pill.p-grow{color:#3f6b38}.pill.p-harvest{color:var(--terra)}.pill.p-spent{color:#7d6b58}.pill.p-rest{color:#9a8b78}
+textarea.note{width:100%;min-height:84px;resize:vertical;border:1px solid var(--line);border-radius:3px;padding:2px 8px;font-size:13px;line-height:21px;font-style:italic;
+  background:var(--card) repeating-linear-gradient(transparent 0 20px,#e7dcc4 20px 21px);background-attachment:local}
+textarea.note:focus{outline:2px solid var(--sage2);border-color:var(--sage)}
+.saved{font:10px var(--sans);color:var(--sage);height:12px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:4px 0 6px}
+.stats div{background:var(--card);border:1px solid var(--line);border-radius:4px;padding:6px;text-align:center}
+.stats b{display:block;font-size:20px;line-height:1.1}
+.stats span{font:10px var(--sans);color:var(--ink2)}
+.bedlist{list-style:none;margin:0;padding:0}
+.bedlist li{display:flex;align-items:center;gap:7px;padding:4px 0;border-bottom:1px dashed var(--line);font-size:12.5px}
+.bedlist button{border:0;background:none;padding:0;text-align:left;cursor:pointer;flex:1}
+.bedlist button:hover{color:var(--terra);text-decoration:underline}
+.bedlist .meter{width:60px;height:6px;background:#ece3cf;border-radius:3px;overflow:hidden}
+.bedlist .meter i{display:block;height:100%;background:var(--sage)}
+.bedlist small{font:10px var(--sans);color:var(--ink2);width:28px;text-align:right}
+ol.howto{margin:4px 0;padding-left:18px;font-size:12px}
+ol.howto li{margin-bottom:4px}
+.ibody p.plain{margin:3px 0;font-size:12.5px}
+
+#toast{position:fixed;left:50%;bottom:18px;transform:translate(-50%,30px);opacity:0;pointer-events:none;background:var(--ink);color:var(--paper);padding:8px 14px;border-radius:4px;font:12.5px var(--sans);box-shadow:0 4px 14px rgba(0,0,0,.25);transition:.25s;max-width:90vw;z-index:20}
+#toast.show{opacity:1;transform:translate(-50%,0)}
+#toast.warn{background:var(--terra)}
+
+@media (max-width:900px){
+  .app{height:auto;min-height:100vh}
+  main{grid-template-columns:1fr 1fr}
+  .center{grid-column:1/-1;order:-1}
+  .plotp{min-height:440px}
+  .tasksp{flex:none}
+  .tasks{overflow:visible}
+  .seeds,.insp{max-height:560px}
+  .mnav{margin-left:0;width:100%;order:3}
+}
+@media (max-width:600px){
+  main{grid-template-columns:1fr;padding:8px}
+  .tasks{grid-template-columns:1fr}
+  .plot{grid-template-columns:1fr 1fr;grid-template-areas:"a a" "b c" "b d" "e f" "g g";grid-template-rows:repeat(5,minmax(100px,auto));gap:10px;padding:14px 10px}
+  .plotp{min-height:0}
+  .ibody{margin-left:4px}
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <div class="brand">
+      <div class="logo" aria-hidden="true">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#5f7f4f" stroke-width="1.6" stroke-linecap="round"><path d="M12 22V9"/><path d="M12 13c-4 0-6-3-6-7 4 0 6 3 6 7z" fill="#cfdcbc"/><path d="M12 10c3.5 0 5.5-2.5 5.5-6-3.5 0-5.5 2.5-5.5 6z" fill="#cfdcbc"/></svg>
+      </div>
+      <div><h1>Fern Court</h1><p>Allotment planner · season notebook</p></div>
+    </div>
+    <nav class="mnav" aria-label="Month">
+      <button data-act="prev" aria-label="Previous month">‹</button>
+      <div id="months" class="months"></div>
+      <button data-act="next" aria-label="Next month">›</button>
+    </nav>
+    <div class="tools"><span id="stat"></span><button id="undo" class="btn" data-act="undo">↶ Undo</button></div>
+  </header>
+  <main>
+    <aside class="panel seeds">
+      <div class="ph"><span>Seed box</span><span class="seg"><button data-filter="all">All</button><button data-filter="now">Sow now</button></span></div>
+      <div class="keyrow"><span><i class="s"></i>sow</span><span><i class="h"></i>harvest</span><span>▢ this month</span></div>
+      <div id="palette" class="plist"></div>
+    </aside>
+    <section class="center">
+      <div class="panel plotp">
+        <div class="ph"><span id="plotTitle">Plot plan</span><span>6 beds · 38 squares</span></div>
+        <div id="modebar" class="modebar"></div>
+        <div class="plotbox">
+          <div id="plot" class="plot"></div>
+          <div class="legend">
+            <span><i class="st-sow"></i>sown</span><span><i class="st-grow"></i>growing</span><span><i class="st-harvest" style="--c:#c8506a"></i>ready</span>
+            <span><i class="st-spent"></i>spent</span><span><i class="st-rest" style="background:#a88c73"></i>off-season</span><span><i class="e"></i>empty</span>
+          </div>
+        </div>
+      </div>
+      <div class="panel tasksp">
+        <div class="ph"><span>Jobs list</span><span id="taskCount"></span></div>
+        <div id="tasks" class="tasks"></div>
+      </div>
+    </section>
+    <aside class="panel insp">
+      <div class="ph"><span>Inspector</span><span id="inspTag"></span></div>
+      <div id="insp" class="ibody"></div>
+    </aside>
+  </main>
+</div>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(function(){
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const M=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const MF=['January','February','March','April','May','June','July','August','September','October','November','December'];
+
+const C={
+  peas:{name:'Peas',variety:'Hurst Green Shaft',g:'Pe',color:'#6f9a4a',sow:[2,3,4,5],grow:3,hl:2,
+    care:['Push in pea sticks and net against birds','Tie in tendrils; water well at flowering'],
+    sowTip:'Sow 5cm deep in a double drill.',harvestTip:'Pick pods every 2–3 days to keep them coming.',
+    note:'Fixes nitrogen — follow with brassicas next year.'},
+  radish:{name:'Radish',variety:'French Breakfast',g:'Ra',color:'#c8506a',sow:[2,3,4,5,6,7,8],grow:1,hl:1,care:[],
+    sowTip:'Sow thinly; repeat every fortnight for a steady supply.',harvestTip:'Pull while small — they turn woody in heat.',
+    note:'Quick catch crop between slower rows.'},
+  kale:{name:'Kale',variety:'Cavolo Nero',g:'Ka',color:'#3f6b55',sow:[3,4,5],grow:3,hl:5,
+    care:['Thin seedlings to 45cm and firm in','Keep nets on; check undersides for caterpillars'],
+    sowTip:'Sow in modules or a seed row, transplant at 10cm.',harvestTip:'Pick lower leaves; the plant keeps cropping into winter.',
+    note:'Very hardy; flavour sweetens after the first frost.'},
+  broad:{name:'Broad beans',variety:'Aquadulce',g:'Bb',color:'#a0a464',sow:[1,2,3],grow:4,hl:1,
+    care:['Stake and string the double row','Pinch out tops once first pods set','Watch for blackfly on the tips'],
+    sowTip:'Sow 5cm deep, 20cm apart in staggered rows.',harvestTip:'Pick when beans show plump through the pod.',
+    note:'Cut stems at ground level; leave roots for nitrogen.'},
+  carrot:{name:'Carrots',variety:'Nantes 2',g:'Ca',color:'#e08a3c',sow:[3,4,5,6],grow:3,hl:3,
+    care:['Thin to 5cm in the evening to dodge carrot fly','Hand-weed and keep the fleece barrier up'],
+    sowTip:'Sow very thinly in a 1cm drill; keep moist.',harvestTip:'Lift as needed; water the row first.',
+    note:'Avoid fresh manure — it makes roots fork.'},
+  beet:{name:'Beetroot',variety:'Boltardy',g:'Be',color:'#9a3456',sow:[3,4,5,6],grow:3,hl:2,
+    care:['Thin clusters to one seedling','Hoe between rows; water in dry spells'],
+    sowTip:'Soak seed clusters an hour before sowing.',harvestTip:'Twist off leaves; lift at golf- to tennis-ball size.',
+    note:'Young leaves are good in salads.'},
+  lettuce:{name:'Lettuce',variety:'Little Gem',g:'Le',color:'#9cc26a',sow:[2,3,4,5,6,7],grow:2,hl:2,
+    care:['Thin seedlings and slug-patrol at dusk'],
+    sowTip:'Sow a short row every three weeks.',harvestTip:'Cut whole heads or pick the outer leaves.',
+    note:'Bolts in heat — sow in part shade in high summer.'},
+  spinach:{name:'Spinach',variety:'Giant Winter',g:'Sp',color:'#2f7a3a',sow:[2,3,7,8],grow:2,hl:2,
+    care:['Water well — dry soil makes it bolt'],
+    sowTip:'Sow 2cm deep; thin to 15cm.',harvestTip:'Pick young leaves from the outside in.',
+    note:'Sow again in late summer for winter leaves.'},
+  onion:{name:'Onions',variety:'Sturon sets',g:'On',color:'#c49a5a',sow:[2,3],grow:4,hl:2,
+    care:['Re-firm any sets lifted by birds','Hoe weekly, keep weed-free','Stop watering as bulbs swell'],
+    sowTip:'Push sets in so only the tips show, 10cm apart.',harvestTip:'Lift when tops flop over; dry on racks.',
+    note:'Shallow roots — hoe gently around them.'},
+  garlic:{name:'Garlic',variety:'Germidour',g:'Ga',color:'#d2c49a',sow:[9,10],grow:8,hl:1,
+    care:['Check cloves have not been lifted by frost','Weed carefully — garlic hates competition','Mulch lightly with leaf mould','Top-dress with a little potash','Check leaves for rust','Remove any flower scapes','Stop watering once leaves yellow'],
+    sowTip:'Push cloves in 2.5cm deep, pointy end up, 15cm apart.',harvestTip:'Lift when a third of the leaves yellow; dry in the shed.',
+    note:'Needs a cold spell over winter to split into cloves.'},
+  courgette:{name:'Courgette',variety:'Defender',g:'Co',color:'#d8b33a',sow:[4,5],grow:2,hl:3,
+    care:['Water at the base and mulch with compost'],
+    sowTip:'Sow seed on its edge; protect from late frost.',harvestTip:'Cut at 15cm — check every other day!',
+    note:'One plant per square is plenty for most plots.'},
+  runner:{name:'Runner beans',variety:'Scarlet Emperor',g:'Rb',color:'#c0503a',sow:[4,5],grow:3,hl:2,
+    care:['Build the cane wigwam and tie in shoots','Mist flowers in hot weather to help pods set'],
+    sowTip:'Sow two seeds at the foot of each cane.',harvestTip:'Pick at 20cm, before the beans swell.',
+    note:'Shares the legume rotation with peas.'}
+};
+const CROPIDS=Object.keys(C);
+
+const BEDS=[
+  {id:'long',name:'Long Border',no:1,area:'a',cols:4,rows:2,sun:'Full sun, south-facing fence',soil:'Deep loam, well manured',rot:'Legumes',note:'Hazel poles stored behind the shed. Peas went in on the 14th of March.'},
+  {id:'sunny',name:'Sunny Square',no:2,area:'b',cols:2,rows:3,sun:'Full sun all day',soil:'Light and sandy — dries fast',rot:'Salads & quick crops',note:'Water first on hot evenings.'},
+  {id:'gate',name:'Gatepost Bed',no:3,area:'c',cols:3,rows:2,sun:'Morning sun, shaded after 2pm',soil:'Firm clay loam, limed in winter',rot:'Brassicas',note:'Pigeons perch on the gate — keep the nets on.'},
+  {id:'pond',name:'Pond Side',no:4,area:'d',cols:3,rows:2,sun:'Sunny, damp in spring',soil:'Heavy, moisture-retentive',rot:'Alliums',note:'Frogs from the pond help with slugs here.'},
+  {id:'rhubarb',name:'Old Rhubarb',no:5,area:'e',cols:3,rows:2,sun:'Dappled after 3pm',soil:'Rich; rhubarb crown off the north edge',rot:'Alliums & roots',note:'Do not dig along the north edge — rhubarb crown.'},
+  {id:'shed',name:'Shed Strip',no:6,area:'f',cols:3,rows:2,sun:'Afternoon sun',soil:'Newly dug, needs compost',rot:'Open — squash & beans',note:'Dug over in April by the Saturday work party.'}
+];
+const BED=Object.fromEntries(BEDS.map(b=>[b.id,b]));
+const TOTAL=BEDS.reduce((a,b)=>a+b.cols*b.rows,0);
+
+const GEN=[
+  ['Order seeds for the season','Check stored onions and garlic for rot'],
+  ['Chit early potatoes on the shed sill','Warm the soil under fleece'],
+  ['Top-dress beds with garden compost','Repair bed edges before sowing'],
+  ['Harden off seedlings in the cold frame','Hoe on dry mornings'],
+  ['Keep fleece handy — late frost risk until mid-May','Fill water butts and set up the watering rota','Fern Court work party: Saturday 10am'],
+  ['Evening watering rota starts','Net the soft fruit'],
+  ['Feed fruiting crops weekly','Share surplus at the gate table'],
+  ['Save seed from the best plants','Water deeply, less often'],
+  ['Sow green manure in emptied squares','Harvest supper: bring a dish'],
+  ['Clear spent crops to the compost bays','Plant garlic cloves'],
+  ['Mulch empty beds with leaf mould','Clean and oil tools'],
+  ["Plan next year's rotation",'Fern Court AGM and mince pies']
+];
+
+const STS={sow:'sown',grow:'growing',harvest:'ready',spent:'spent',rest:'off'};
+const STL={sow:'Sown this month',grow:'Growing',harvest:'Ready to harvest',spent:'Finished — clear it',rest:'Not in the ground this month'};
+const KORD={Harvest:0,Sow:1,Tend:2,Clear:3,Plan:4,Season:5};
+
+let uid=100;
+const S={month:4,plantings:[],sel:{bed:null,cell:null},mode:null,done:new Set(),notes:{},hist:[],filter:'all',flash:null};
+BEDS.forEach(b=>S.notes[b.id]=b.note);
+(function seed(){
+  const add=(bed,cells,crop,sow)=>cells.forEach(c=>S.plantings.push({id:++uid,bed,cell:c,crop,sow}));
+  add('long',[0,1,4,5],'peas',2);
+  add('long',[2,6],'broad',1);
+  add('sunny',[0,1,2],'radish',3);
+  add('sunny',[3,4],'lettuce',3);
+  add('gate',[0,1,3,4],'kale',3);
+  add('gate',[2],'spinach',2);
+  add('pond',[0,1,2,3],'garlic',9);
+  add('rhubarb',[0,1,2],'onion',2);
+  add('rhubarb',[3],'radish',4);
+})();
+S.done.add('4|gen|1');
+
+function at(bed,cell){return S.plantings.find(p=>p.bed===bed&&p.cell===cell)}
+function stage(p,m){const c=C[p.crop];const o=(m-p.sow+12)%12;
+  if(o===0)return{k:'sow',o};if(o<c.grow)return{k:'grow',o};if(o<c.grow+c.hl)return{k:'harvest',o};if(o===c.grow+c.hl)return{k:'spent',o};return{k:'rest',o};}
+function harvestMonths(c){const s=new Set();c.sow.forEach(m=>{for(let i=0;i<c.hl;i++)s.add((m+c.grow+i)%12)});return s}
+function plantHarvest(p){const c=C[p.crop],a=[];for(let i=0;i<c.hl;i++)a.push((p.sow+c.grow+i)%12);return rangeStr(a)}
+function rangeStr(a){a=[...new Set(a)].sort((x,y)=>x-y);if(!a.length)return '—';if(a.length===12)return 'all year';
+  const runs=[];for(const m of a){const r=runs[runs.length-1];if(r&&m===r[1]+1)r[1]=m;else runs.push([m,m]);}
+  if(runs.length>1&&runs[0][0]===0&&runs[runs.length-1][1]===11){const last=runs.pop();runs[0][0]=last[0];}
+  return runs.map(r=>r[0]===r[1]?M[r[0]]:M[r[0]]+'–'+M[r[1]]).join(', ');}
+
+function tasksFor(m,bedId){
+  const out=[],groups={};
+  S.plantings.forEach(p=>{if(bedId&&p.bed!==bedId)return;const k=p.bed+'|'+p.crop+'|'+p.sow;(groups[k]=groups[k]||[]).push(p)});
+  Object.values(groups).forEach(g=>{
+    const p=g[0],c=C[p.crop],st=stage(p,m),sq=g.length+' sq.',base=`${m}|${p.bed}|${p.crop}|${p.sow}`;
+    if(st.k==='sow')out.push({key:base+'|sow',kind:'Sow',text:`Sow ${c.name} (${sq})`,bed:p.bed,detail:c.sowTip});
+    else if(st.k==='grow'&&c.care.length)out.push({key:base+'|tend',kind:'Tend',text:`${c.name}: ${c.care[(st.o-1)%c.care.length]}`,bed:p.bed});
+    else if(st.k==='harvest')out.push({key:base+'|pick',kind:'Harvest',text:`Harvest ${c.name} (${sq})`,bed:p.bed,detail:c.harvestTip});
+    else if(st.k==='spent')out.push({key:base+'|clear',kind:'Clear',text:`Clear spent ${c.name} (${sq})`,bed:p.bed,detail:'Compost the tops and free the squares for a follow-on crop.'});
+  });
+  const sowable=CROPIDS.filter(id=>C[id].sow.includes(m)).map(id=>C[id].name);
+  BEDS.forEach(b=>{if(bedId&&b.id!==bedId)return;
+    const e=b.cols*b.rows-S.plantings.filter(p=>p.bed===b.id).length;
+    if(e>0&&sowable.length){const pick=[];for(let i=0;i<Math.min(3,sowable.length);i++)pick.push(sowable[(b.no+i)%sowable.length]);
+      out.push({key:`${m}|${b.id}|plan`,kind:'Plan',text:`${e} empty sq. — could sow ${pick.join(', ')}`,bed:b.id});}
+  });
+  if(!bedId)(GEN[m]||[]).forEach((t,i)=>out.push({key:`${m}|gen|${i}`,kind:'Season',text:t}));
+  return out.sort((a,b)=>KORD[a.kind]-KORD[b.kind]);
+}
+
+/* Rendering */
+function renderMonths(){
+  $('#months').innerHTML=M.map((mm,i)=>{const h=S.plantings.some(p=>stage(p,i).k==='harvest');
+    return `<button data-month="${i}" class="${i===S.month?'on':''} ${h?'h':''}" aria-pressed="${i===S.month}" title="${MF[i]}${h?' · harvest due':''}">${mm}</button>`}).join('');
+}
+function renderPalette(){
+  const m=S.month;
+  const list=CROPIDS.filter(id=>S.filter==='all'||C[id].sow.includes(m));
+  $('#palette').innerHTML=list.map(id=>{const c=C[id],hv=harvestMonths(c),now=c.sow.includes(m);
+    const armed=S.mode&&S.mode.type==='plant'&&S.mode.crop===id;
+    const bar=M.map((_,i)=>`<i class="${c.sow.includes(i)?'s':''} ${hv.has(i)?'h':''} ${i===m?'cur':''}"></i>`).join('');
+    return `<div class="seed ${armed?'armed':''}" role="button" tabindex="0" aria-pressed="${armed}" data-crop="${id}" draggable="true" style="--c:${c.color}" title="Click to plant ${esc(c.name)}, or drag onto an empty square">
+      <span class="sw">${c.g}</span><span class="nm"><b>${esc(c.name)}</b><small>${esc(c.variety)}</small></span>${now?'<em class="now">sow now</em>':'<span></span>'}
+      <span class="bar">${bar}</span><span class="win">Sow ${rangeStr(c.sow)} · Pick ${rangeStr([...hv])}</span></div>`}).join('')||
+    `<p class="none" style="padding:8px">Nothing to sow in ${MF[m]} — a month for planning.</p>`;
+}
+function renderPlot(){
+  const m=S.month;
+  let h='<span class="compass">N ↑</span><span class="gate">Gate · main path</span>';
+  h+=BEDS.map(b=>{const n=b.cols*b.rows,used=S.plantings.filter(p=>p.bed===b.id).length;let cells='';
+    for(let i=0;i<n;i++){const p=at(b.id,i),sel=S.sel.bed===b.id&&S.sel.cell===i,pop=S.flash===b.id+'-'+i?'pop':'';
+      if(!p){cells+=`<div class="cell empty ${sel?'sel':''} ${pop}" role="button" tabindex="0" data-bed="${b.id}" data-cell="${i}" aria-label="Empty square ${i+1}, ${esc(b.name)}"><span class="plus">+</span></div>`;continue;}
+      const c=C[p.crop],st=stage(p,m),moving=S.mode&&S.mode.type==='move'&&S.mode.pid===p.id;
+      cells+=`<div class="cell st-${st.k} ${sel?'sel':''} ${moving?'moving':''} ${pop}" role="button" tabindex="0" draggable="true" style="--c:${c.color}" data-bed="${b.id}" data-cell="${i}" data-pid="${p.id}" title="${esc(c.name)} — ${STL[st.k]} (sown ${M[p.sow]})" aria-label="${esc(c.name)}, ${STL[st.k]}, square ${i+1}, ${esc(b.name)}"><span class="g">${c.g}</span><span class="s">${STS[st.k]}</span>${st.k==='harvest'?'<span class="badge">✿</span>':''}</div>`;}
+    return `<section class="bed ${S.sel.bed===b.id?'on':''}" style="grid-area:${b.area}"><header data-inspect="${b.id}" title="Inspect ${esc(b.name)}"><span class="no">${b.no}</span><b>${esc(b.name)}</b><span class="cnt">${used}/${n}</span></header>
+      <div class="cells" style="grid-template-columns:repeat(${b.cols},minmax(0,1fr));grid-template-rows:repeat(${b.rows},minmax(0,1fr))">${cells}</div></section>`;}).join('');
+  h+=`<div class="shed"><div class="hut">Shed</div><div class="butts"><span></span><span></span></div><span>Water butts<br>& compost bays</span></div>`;
+  const pl=$('#plot');pl.innerHTML=h;pl.classList.toggle('placing',!!S.mode);
+  S.flash=null;
+}
+function renderMode(){
+  const mb=$('#modebar'),md=S.mode;
+  if(md&&md.type==='plant'){const c=C[md.crop],ok=c.sow.includes(S.month);
+    mb.className='modebar active';mb.style.setProperty('--c',c.color);
+    mb.innerHTML=`<span class="dot"></span><span>Planting <b>${esc(c.name)}</b> — click or drop on empty squares.</span>${ok?'':`<span class="warn">Out of season in ${M[S.month]}</span>`}<button class="btn" data-act="cancel">Done</button>`;
+  }else if(md&&md.type==='move'){const p=S.plantings.find(x=>x.id===md.pid),c=C[p.crop];
+    mb.className='modebar active';mb.style.setProperty('--c',c.color);
+    mb.innerHTML=`<span class="dot"></span><span>Moving <b>${esc(c.name)}</b> from ${esc(BED[p.bed].name)} — click an empty square.</span><button class="btn" data-act="cancel">Cancel</button>`;
+  }else{mb.className='modebar';mb.innerHTML=`<span class="hint">Pick a crop from the seed box to plant, click a square to move or clear it, or click a bed name to inspect it.</span>`;}
+}
+function taskLi(t,showBed){const d=S.done.has(t.key);
+  return `<li class="task ${d?'done':''}"><input type="checkbox" data-task="${esc(t.key)}" ${d?'checked':''} aria-label="Mark done: ${esc(t.text)}"><div class="tx"><span class="kind k-${t.kind.toLowerCase()}">${t.kind}</span>${esc(t.text)}${showBed&&t.bed?` · <button class="bedlink" data-inspect="${t.bed}">${esc(BED[t.bed].name)}</button>`:''}${t.detail?`<small>${esc(t.detail)}</small>`:''}</div></li>`;}
+function taskCol(title,m,list,showBed){const d=list.filter(x=>S.done.has(x.key)).length;
+  return `<div class="tcol"><h4>${title} · ${MF[m]} <span>${d}/${list.length} done</span></h4><ul class="tl">${list.map(t=>taskLi(t,showBed)).join('')||'<li class="none">Nothing pressing.</li>'}</ul></div>`;}
+function renderTasks(){
+  const m=S.month,n=(m+1)%12,a=tasksFor(m),b=tasksFor(n);
+  $('#tasks').innerHTML=taskCol('This month',m,a,true)+taskCol('Coming up',n,b,true);
+  $('#taskCount').textContent=`${a.filter(t=>!S.done.has(t.key)).length} open in ${M[m]}`;
+}
+function overview(){
+  const m=S.month,used=S.plantings.length;
+  const ready=[...new Set(S.plantings.filter(p=>stage(p,m).k==='harvest').map(p=>C[p.crop].name))];
+  const growing=S.plantings.filter(p=>['sow','grow'].includes(stage(p,m).k)).length;
+  const sowNow=CROPIDS.filter(id=>C[id].sow.includes(m));
+  return `<div class="ihead"><div><h2>Fern Court in ${MF[m]}</h2><small>Whole allotment at a glance</small></div></div>
+  <div class="stats"><div><b>${used}</b><span>planted</span></div><div><b>${TOTAL-used}</b><span>empty</span></div><div><b>${growing}</b><span>growing</span></div></div>
+  <h4>Ready to pick</h4><p class="plain">${ready.length?esc(ready.join(', ')):'Nothing ready this month.'}</p>
+  <h4>In the sowing window</h4><div class="chips">${sowNow.map(id=>`<button class="chip" data-crop="${id}" style="--c:${C[id].color}">${esc(C[id].name)}</button>`).join('')||'<span class="plain">Nothing — rest and plan.</span>'}</div>
+  <h4>Beds <span>click to inspect</span></h4><ul class="bedlist">${BEDS.map(b=>{const n=b.cols*b.rows,u=S.plantings.filter(p=>p.bed===b.id).length;
+    return `<li><button data-inspect="${b.id}">${b.no}. ${esc(b.name)}</button><span class="meter"><i style="width:${u/n*100}%"></i></span><small>${u}/${n}</small></li>`}).join('')}</ul>
+  <h4>How to use</h4><ol class="howto"><li>Pick a crop in the seed box (or drag it) and click empty squares to plant.</li><li>Click a planted square to move it, clear it or change its sowing month.</li><li>Change month to watch crops grow and ripen; the jobs list follows.</li></ol>`;
+}
+function renderInspector(){
+  const el=$('#insp'),b=S.sel.bed&&BED[S.sel.bed],m=S.month;
+  if(!b){el.innerHTML=overview();$('#inspTag').textContent='Overview';return;}
+  $('#inspTag').textContent='Bed '+b.no;
+  const n=b.cols*b.rows,ps=S.plantings.filter(p=>p.bed===b.id);
+  let sq='';
+  if(S.sel.cell!=null){const p=at(b.id,S.sel.cell),i=S.sel.cell;
+    if(p){const c=C[p.crop],st=stage(p,m),moving=S.mode&&S.mode.type==='move'&&S.mode.pid===p.id;
+      sq=`<div class="sq" style="--c:${c.color}"><div class="sqh"><span class="sw">${c.g}</span><div><b>${esc(c.name)}</b> <i>${esc(c.variety)}</i><small>Square ${i+1} · ${STL[st.k]}</small></div></div>
+        <p>${esc(c.note)}</p>
+        <div class="row"><label>Sown in<select data-sowsel="${p.id}">${M.map((mm,k)=>`<option value="${k}" ${k===p.sow?'selected':''}>${mm}</option>`).join('')}</select></label><span>Harvest ${plantHarvest(p)}</span></div>
+        <div class="btns"><button class="btn" data-act="move">${moving?'Choose a square…':'⇄ Move'}</button><button class="btn danger" data-act="clear">✕ Clear square</button></div></div>`;
+    }else{const now=CROPIDS.filter(id=>C[id].sow.includes(m));
+      sq=`<div class="sq empty"><div class="sqh"><span class="sw" style="--c:#9c7650">${i+1}</span><div><b>Empty square</b><small>Square ${i+1} of ${n}</small></div></div>
+        <p>${now.length?`Sow straight into this square for ${MF[m]}:`:`Nothing is in its sowing window in ${MF[m]}. Pick any crop from the seed box to plan ahead.`}</p>
+        <div class="chips">${now.map(id=>`<button class="chip" data-quick="${id}" style="--c:${C[id].color}">+ ${esc(C[id].name)}</button>`).join('')}</div></div>`;}
+  }
+  const groups={};ps.forEach(p=>{const k=p.crop+'|'+p.sow;(groups[k]=groups[k]||[]).push(p)});
+  const gl=Object.values(groups).map(g=>{const p=g[0],c=C[p.crop],st=stage(p,m);
+    return `<div class="gi" data-pick="${p.id}" style="--c:${c.color}"><span class="sw">${c.g}</span><div><b>${esc(c.name)}</b> · ${g.length} sq. · sown ${M[p.sow]}<span class="pill p-${st.k}">${STS[st.k]}</span><p>${esc(c.note)}</p></div></div>`}).join('')||'<p class="plain" style="font-style:italic;color:var(--ink2)">Nothing planted yet — the whole bed is free.</p>';
+  el.innerHTML=`<div class="ihead"><span class="no">${b.no}</span><div><h2>${esc(b.name)}</h2><small>${ps.length}/${n} squares planted · ${esc(b.rot)} rotation</small></div><button class="x" data-act="close" aria-label="Close inspector">×</button></div>
+    <dl class="facts"><dt>Sun</dt><dd>${esc(b.sun)}</dd><dt>Soil</dt><dd>${esc(b.soil)}</dd></dl>
+    ${sq}
+    <h4>Crops in this bed <span>${Object.keys(groups).length} sowings</span></h4>${gl}
+    ${taskCol('Jobs',m,tasksFor(m,b.id),false).replace('<div class="tcol">','<div>')}
+    ${taskCol('Next',(m+1)%12,tasksFor((m+1)%12,b.id),false).replace('<div class="tcol">','<div>')}
+    <h4>Bed notes <span>notebook</span></h4><textarea class="note" data-note="${b.id}" aria-label="Notes for ${esc(b.name)}">${esc(S.notes[b.id]||'')}</textarea><div class="saved" id="saved"></div>`;
+}
+function render(){
+  renderMonths();renderPalette();renderPlot();renderMode();renderTasks();renderInspector();
+  $('#stat').textContent=`${S.plantings.length} of ${TOTAL} squares planted`;
+  $('#undo').disabled=!S.hist.length;
+  $('#plotTitle').textContent=`Plot plan · ${MF[S.month]}`;
+  document.querySelectorAll('[data-filter]').forEach(b=>b.classList.toggle('on',b.dataset.filter===S.filter));
+}
+
+/* Actions */
+let tt;
+function toast(msg,kind){const t=$('#toast');t.textContent=msg;t.className='show '+(kind||'');clearTimeout(tt);tt=setTimeout(()=>t.className='',2800);}
+function snapshot(){S.hist.push(JSON.stringify(S.plantings));if(S.hist.length>50)S.hist.shift();}
+function plant(crop,bed,cell){
+  if(at(bed,cell)){toast('That square is taken — clear it first','warn');return}
+  snapshot();S.plantings.push({id:++uid,bed,cell,crop,sow:S.month});S.sel={bed,cell};S.flash=bed+'-'+cell;
+  const c=C[crop];
+  if(c.sow.includes(S.month))toast(`${c.name} sown in ${BED[bed].name}, square ${cell+1}`);
+  else toast(`${c.name} planted in ${BED[bed].name} — outside its sowing window (${rangeStr(c.sow)})`,'warn');
+  render();
+}
+function move(p,bed,cell){
+  if(at(bed,cell))return;snapshot();const from=BED[p.bed].name;p.bed=bed;p.cell=cell;S.sel={bed,cell};S.mode=null;S.flash=bed+'-'+cell;
+  toast(`Moved ${C[p.crop].name} from ${from} to ${BED[bed].name}`);render();
+}
+function clearP(p){snapshot();S.plantings=S.plantings.filter(x=>x!==p);if(S.mode&&S.mode.pid===p.id)S.mode=null;
+  toast(`Cleared ${C[p.crop].name} from ${BED[p.bed].name} — square is free (Undo to restore)`);render();}
+function undo(){if(!S.hist.length)return;S.plantings=JSON.parse(S.hist.pop());S.mode=null;toast('Last change undone');render();}
+function setMonth(m){S.month=(m+12)%12;if(S.mode&&S.mode.type==='move')S.mode=null;render();}
+function cellClick(bed,cell){
+  const p=at(bed,cell),md=S.mode;
+  if(md&&md.type==='plant'){if(p){toast('That square is taken — pick an empty one or clear it first','warn');S.sel={bed,cell};render();return}plant(md.crop,bed,cell);return}
+  if(md&&md.type==='move'){const mp=S.plantings.find(x=>x.id===md.pid);
+    if(!p){move(mp,bed,cell);return}
+    if(p.id===md.pid){S.mode=null;toast('Move cancelled');render();return}
+    toast('Pick an empty square to move into','warn');return}
+  S.sel={bed,cell};render();
+}
+
+document.addEventListener('click',e=>{
+  const t=e.target.closest('[data-month],[data-act],[data-filter],[data-quick],[data-crop],.cell,[data-inspect],[data-pick]');
+  if(!t)return;const d=t.dataset;
+  if(d.month!=null){setMonth(+d.month);return}
+  if(d.filter){S.filter=d.filter;render();return}
+  if(d.quick){if(S.sel.bed!=null&&S.sel.cell!=null)plant(d.quick,S.sel.bed,S.sel.cell);return}
+  if(d.crop){if(S.mode&&S.mode.type==='plant'&&S.mode.crop===d.crop){S.mode=null}else{S.mode={type:'plant',crop:d.crop};
+      const c=C[d.crop];if(!c.sow.includes(S.month))toast(`${c.name} is usually sown ${rangeStr(c.sow)} — you can still plan it in`,'warn');}
+    render();return}
+  if(t.classList.contains('cell')){cellClick(d.bed,+d.cell);return}
+  if(d.inspect){S.sel={bed:d.inspect,cell:null};render();return}
+  if(d.pick){const p=S.plantings.find(x=>x.id===+d.pick);if(p){S.sel={bed:p.bed,cell:p.cell};render();}return}
+  const a=d.act,sp=S.sel.bed!=null&&S.sel.cell!=null?at(S.sel.bed,S.sel.cell):null;
+  if(a==='prev')setMonth(S.month-1);
+  else if(a==='next')setMonth(S.month+1);
+  else if(a==='undo')undo();
+  else if(a==='cancel'){S.mode=null;render();}
+  else if(a==='close'){S.sel={bed:null,cell:null};S.mode=null;render();}
+  else if(a==='move'&&sp){S.mode={type:'move',pid:sp.id};render();}
+  else if(a==='clear'&&sp)clearP(sp);
+});
+document.addEventListener('change',e=>{
+  const t=e.target;
+  if(t.dataset.task){t.checked?S.done.add(t.dataset.task):S.done.delete(t.dataset.task);
+    if(t.checked)toast('Job ticked off ✓');renderTasks();renderInspector();return}
+  if(t.dataset.sowsel){const p=S.plantings.find(x=>x.id===+t.dataset.sowsel);if(!p)return;snapshot();p.sow=+t.value;
+    const c=C[p.crop];toast(`${c.name} now sown in ${MF[p.sow]} — harvest ${plantHarvest(p)}${c.sow.includes(p.sow)?'':' (outside usual window)'}`,c.sow.includes(p.sow)?'':'warn');render();}
+});
+let st;
+document.addEventListener('input',e=>{const t=e.target;if(t.dataset.note){S.notes[t.dataset.note]=t.value;const s=$('#saved');if(s){s.textContent='Saved to notebook';clearTimeout(st);st=setTimeout(()=>{if($('#saved'))$('#saved').textContent=''},1200);}}});
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'){if(S.mode)S.mode=null;else if(S.sel.cell!=null)S.sel.cell=null;else S.sel={bed:null,cell:null};render();return}
+  const t=e.target;
+  if((e.key==='Enter'||e.key===' ')&&t.getAttribute&&t.getAttribute('role')==='button'){e.preventDefault();t.click();}
+});
+
+/* Drag & drop */
+document.addEventListener('dragstart',e=>{
+  const s=e.target.closest&&e.target.closest('.seed'),c=e.target.closest&&e.target.closest('.cell[data-pid]');
+  if(s)e.dataTransfer.setData('text/plain','crop:'+s.dataset.crop);
+  else if(c)e.dataTransfer.setData('text/plain','move:'+c.dataset.pid);
+  else return;
+  e.dataTransfer.effectAllowed='copyMove';document.body.classList.add('dragging');
+});
+document.addEventListener('dragend',()=>{document.body.classList.remove('dragging');document.querySelectorAll('.over').forEach(x=>x.classList.remove('over'))});
+document.addEventListener('dragover',e=>{const c=e.target.closest&&e.target.closest('.cell.empty');if(c){e.preventDefault();c.classList.add('over')}});
+document.addEventListener('dragleave',e=>{const c=e.target.closest&&e.target.closest('.cell.empty');if(c&&!c.contains(e.relatedTarget))c.classList.remove('over')});
+document.addEventListener('drop',e=>{
+  const c=e.target.closest&&e.target.closest('.cell.empty');if(!c)return;e.preventDefault();
+  document.body.classList.remove('dragging');
+  const v=e.dataTransfer.getData('text/plain')||'',bed=c.dataset.bed,cell=+c.dataset.cell;
+  if(v.startsWith('crop:')){const id=v.slice(5);if(C[id])plant(id,bed,cell);}
+  else if(v.startsWith('move:')){const p=S.plantings.find(x=>x.id===+v.slice(5));if(p)move(p,bed,cell);}
+});
+
+render();
+})();
+</script>
+</body>
+</html>

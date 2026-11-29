@@ -1,0 +1,818 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nacre Island Grid Control</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #f3f6f9; }
+  nacre-grid { display: block; height: 100%; }
+</style>
+</head>
+<body>
+<nacre-grid></nacre-grid>
+
+<script>
+(() => {
+  /* ---------- Seeded randomness ---------- */
+  function hashStr(s) {
+    let h = 1779033703 ^ s.length;
+    for (let i = 0; i < s.length; i++) {
+      h = Math.imul(h ^ s.charCodeAt(i), 3432918353);
+      h = (h << 13) | (h >>> 19);
+    }
+    h = Math.imul(h ^ (h >>> 16), 2246822507);
+    h = Math.imul(h ^ (h >>> 13), 3266489909);
+    return (h ^= h >>> 16) >>> 0;
+  }
+  function mulberry32(a) {
+    return function () {
+      a |= 0; a = (a + 0x6D2B79F5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  const rngFor = s => mulberry32(hashStr(s));
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const hh = h => String(h % 24).padStart(2, '0') + ':00';
+  const f1 = v => (Math.abs(v) < 0.05 ? 0 : v).toFixed(1);
+
+  /* ---------- Island configuration ---------- */
+  const CFG = { wind: 70, solar: 60, cap: 120, pmax: 30, eta: 0.92, startSoc: 0.5, readyTarget: 0.4 };
+
+  const WEATHER = {
+    breezy: {
+      label: 'Breezy trade winds',
+      desc: 'Steady 9–13 m/s winds off the reef, scattered cloud. A fair day to learn on.',
+      wind: h => 10.5 + 1.5 * Math.sin(2 * Math.PI * (h - 4) / 24), wv: 1.7, cloud: [0.2, 0.45]
+    },
+    clear: {
+      label: 'Clear & calm',
+      desc: 'Bright sun, weak winds until an afternoon sea breeze. Evenings are tight.',
+      wind: h => 6.5 + 3 * Math.exp(-Math.pow((h - 15) / 3.5, 2)), wv: 1.1, cloud: [0.02, 0.12]
+    },
+    storm: {
+      label: 'Storm front',
+      desc: 'Gales peak near midday — turbines cut out above 25 m/s. Heavy overcast.',
+      wind: h => 11 + 15.5 * Math.exp(-Math.pow((h - 12) / 3.6, 2)), wv: 2.6, cloud: [0.75, 0.95]
+    },
+    doldrums: {
+      label: 'Overcast doldrums',
+      desc: 'Grey, windless and humid. The hardest day on Nacre — protect what you have.',
+      wind: h => 4.6 + 1.6 * Math.sin(2 * Math.PI * (h - 9) / 24), wv: 1.0, cloud: [0.55, 0.8]
+    }
+  };
+
+  const BASE = [38,35,33,32,32,35,42,52,58,56,54,55,57,55,54,55,58,64,70,72,68,60,50,43];
+  const DEMAND = {
+    offseason: { label: 'Off-season (−18%)', desc: 'Ferries idle, guesthouses half-empty.', mult: 0.82, extra: () => 0 },
+    typical:   { label: 'Typical weekday',   desc: 'Desalination plant, harbour and homes on normal rhythm.', mult: 1, extra: () => 0 },
+    festival:  { label: 'Heatwave + Pearl Festival', desc: 'Afternoon cooling load and a late-night harbour festival.', mult: 1.12,
+                 extra: h => (h >= 11 && h <= 17 ? 7 : 0) + (h >= 19 && h <= 22 ? 5 : 0) }
+  };
+
+  function windCurve(v) {
+    if (v < 3 || v >= 25) return 0;
+    if (v >= 12) return 1;
+    return (v ** 3 - 27) / (1728 - 27);
+  }
+
+  const GRADES = [
+    [95, 'A', 'Nacre Island never noticed a thing. Textbook dispatch.'],
+    [88, 'B', 'A few dim moments, but the island stayed largely lit.'],
+    [78, 'C', 'Noticeable load shedding. The harbour master has questions.'],
+    [65, 'D', 'Rolling blackouts across the island tonight.'],
+    [0,  'F', 'Nacre went dark. Time to rethink the reserve strategy.']
+  ];
+
+  const TEMPLATE = `
+  <style>
+    :host {
+      --navy: #13294b; --navy2: #2b4a78; --navy3: #8a9bb5;
+      --teal: #0e7c7b; --teal2: #5fbfbc; --teal3: #dcf1f0;
+      --bg: #f3f6f9; --line: #dde4ec; --muted: #5d6d82; --card: #ffffff;
+      display: block; height: 100%;
+      font-family: "Inter", "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+      color: var(--navy); font-size: 13px;
+    }
+    * { box-sizing: border-box; }
+    .app { height: 100%; display: grid; grid-template-rows: auto 1fr; background: var(--bg); }
+    header {
+      display: flex; align-items: center; gap: 12px; padding: 9px 16px;
+      background: var(--card); border-bottom: 1px solid var(--line);
+    }
+    .brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .brand h1 { font-size: 15px; margin: 0; letter-spacing: .01em; white-space: nowrap; }
+    .brand p { margin: 1px 0 0; color: var(--muted); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .brandtext { min-width: 0; }
+    .spacer { flex: 1; }
+    .clock { text-align: right; font-variant-numeric: tabular-nums; }
+    .clock b { font-size: 18px; display: block; line-height: 1.1; }
+    .clock span { font-size: 11px; color: var(--muted); }
+    .pill {
+      display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px;
+      font-size: 11px; font-weight: 600; white-space: nowrap; border: 1px solid transparent;
+    }
+    .pill::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+    .pill.ok { background: var(--teal3); color: var(--teal); }
+    .pill.bad { background: var(--navy); color: #fff; }
+    .pill.idle { background: #eef2f6; color: var(--navy2); }
+
+    .body { display: grid; grid-template-columns: minmax(0, 1fr) 292px; gap: 12px; padding: 12px; min-height: 0; }
+    .viz { display: flex; flex-direction: column; gap: 10px; min-height: 0; min-width: 0; }
+    .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; }
+    .metrics { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
+    .metric { padding: 8px 10px; min-width: 0; }
+    .metric .k { font-size: 10.5px; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .metric .v { font-size: 19px; font-weight: 700; font-variant-numeric: tabular-nums; margin-top: 2px; white-space: nowrap; }
+    .metric .v small { font-size: 11px; font-weight: 500; color: var(--muted); margin-left: 2px; }
+    .metric .s { font-size: 10.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .metric.alert { border-color: var(--navy); box-shadow: inset 3px 0 0 var(--navy); }
+    .metric.good .v { color: var(--teal); }
+
+    .chartCard { flex: 1 1 auto; min-height: 230px; display: flex; flex-direction: column; position: relative; }
+    .cardhead { display: flex; align-items: center; gap: 12px; padding: 8px 12px 4px; flex-wrap: wrap; }
+    .cardhead h2 { font-size: 12.5px; margin: 0; }
+    .legend { display: flex; gap: 12px; flex-wrap: wrap; font-size: 11px; color: var(--muted); }
+    .legend i { display: inline-block; width: 11px; height: 11px; border-radius: 2px; vertical-align: -2px; margin-right: 4px; }
+    .lg-wind { background: var(--navy2); } .lg-solar { background: var(--teal2); } .lg-batt { background: var(--teal); }
+    .lg-unmet { background: repeating-linear-gradient(45deg, var(--navy) 0 2px, #fff 2px 4px); border: 1px solid var(--navy); }
+    .lg-dem { height: 2px !important; background: var(--navy); vertical-align: 3px !important; width: 14px !important; }
+    .lg-fc { background: var(--navy3); opacity: .35; }
+    .chartBox { flex: 1; position: relative; min-height: 0; }
+    .chartBox svg { position: absolute; inset: 0; display: block; }
+    svg text { font-family: inherit; font-size: 10px; fill: var(--muted); }
+    svg .hit { fill: transparent; cursor: crosshair; }
+    svg .hit:hover { fill: rgba(19, 41, 75, .06); }
+    .tip {
+      position: absolute; pointer-events: none; background: var(--navy); color: #fff; border-radius: 8px;
+      padding: 8px 10px; font-size: 11.5px; min-width: 170px; box-shadow: 0 6px 20px rgba(19,41,75,.25);
+      opacity: 0; transition: opacity .12s; z-index: 3; font-variant-numeric: tabular-nums;
+    }
+    .tip.show { opacity: 1; }
+    .tip b { display: block; margin-bottom: 4px; font-size: 12px; }
+    .tip .r { display: flex; justify-content: space-between; gap: 12px; }
+    .tip .r span:first-child { color: #b8c6dc; }
+    .tip .flag { margin-top: 5px; padding-top: 5px; border-top: 1px solid rgba(255,255,255,.2); color: #9fe0dd; }
+
+    .banner {
+      position: absolute; inset: 40px 18% auto; background: rgba(255,255,255,.97); border: 1px solid var(--line);
+      border-top: 4px solid var(--teal); border-radius: 12px; padding: 16px 18px; z-index: 4;
+      box-shadow: 0 12px 32px rgba(19,41,75,.18); display: none;
+    }
+    .banner.show { display: block; animation: pop .25s ease-out; }
+    @keyframes pop { from { transform: translateY(8px); opacity: 0; } to { transform: none; opacity: 1; } }
+    .banner .top { display: flex; align-items: center; gap: 14px; }
+    .grade {
+      width: 54px; height: 54px; border-radius: 12px; background: var(--navy); color: #fff; font-size: 30px;
+      font-weight: 800; display: grid; place-items: center; flex: none;
+    }
+    .banner h3 { margin: 0 0 3px; font-size: 15px; }
+    .banner p { margin: 0; color: var(--muted); font-size: 12px; }
+    .banner .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 12px 0; }
+    .banner .stats div { background: var(--bg); border-radius: 8px; padding: 6px 8px; }
+    .banner .stats b { display: block; font-size: 16px; font-variant-numeric: tabular-nums; }
+    .banner .stats span { font-size: 10.5px; color: var(--muted); }
+    .banner .row { display: flex; gap: 8px; justify-content: flex-end; }
+
+    .logCard { flex: 0 0 188px; display: flex; flex-direction: column; min-height: 0; }
+    .logScroll { overflow: auto; flex: 1; min-height: 0; border-top: 1px solid var(--line); }
+    table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; font-size: 11.5px; }
+    th {
+      position: sticky; top: 0; background: #f7f9fb; text-align: right; font-weight: 600; color: var(--muted);
+      padding: 5px 8px; font-size: 10.5px; text-transform: uppercase; letter-spacing: .04em; border-bottom: 1px solid var(--line); z-index: 1;
+    }
+    th:first-child, td:first-child, th:last-child, td:last-child { text-align: left; }
+    td { padding: 4px 8px; text-align: right; border-bottom: 1px solid #eef2f6; white-space: nowrap; }
+    td:last-child { white-space: normal; color: var(--muted); min-width: 180px; }
+    tr.short td { background: #eef1f7; }
+    tr.short td:first-child { box-shadow: inset 3px 0 0 var(--navy); font-weight: 700; }
+    tr.short td:last-child { color: var(--navy); font-weight: 600; }
+    tr.latest td { animation: flash 1s ease-out; }
+    @keyframes flash { from { background: var(--teal3); } }
+    .dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 6px; background: var(--teal); vertical-align: 1px; }
+    tr.short .dot { background: var(--navy); border-radius: 1px; }
+    .chg { color: var(--teal); font-weight: 600; } .dis { color: var(--navy2); font-weight: 600; }
+    .empty { padding: 18px 12px; color: var(--muted); text-align: center; font-size: 12px; }
+
+    aside { overflow: auto; display: flex; flex-direction: column; gap: 10px; min-height: 0; }
+    .panel { padding: 11px 12px; }
+    .panel h2 { font-size: 11px; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); margin: 0 0 8px; }
+    label.f { display: block; font-size: 11.5px; font-weight: 600; margin: 8px 0 4px; }
+    label.f:first-of-type { margin-top: 0; }
+    select, input[type=text] {
+      width: 100%; font: inherit; color: var(--navy); background: #fff; border: 1px solid #c9d3df; border-radius: 7px;
+      padding: 6px 8px; outline: none;
+    }
+    select:focus, input:focus-visible, button:focus-visible { border-color: var(--teal); box-shadow: 0 0 0 3px rgba(14,124,123,.18); outline: none; }
+    .seedrow { display: flex; gap: 6px; }
+    .seedrow input { flex: 1; font-family: ui-monospace, Menlo, monospace; font-size: 12px; }
+    .hint { font-size: 11px; color: var(--muted); margin-top: 4px; line-height: 1.35; }
+    .sliderhead { display: flex; justify-content: space-between; align-items: baseline; }
+    .sliderhead output { font-weight: 700; font-size: 16px; color: var(--teal); font-variant-numeric: tabular-nums; }
+    input[type=range] { width: 100%; accent-color: var(--teal); margin: 4px 0 0; }
+    .ticks { display: flex; justify-content: space-between; font-size: 10px; color: var(--muted); }
+    .btns { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; margin-top: 10px; }
+    button {
+      font: inherit; font-weight: 600; border-radius: 7px; padding: 7px 8px; cursor: pointer;
+      border: 1px solid var(--navy); background: #fff; color: var(--navy); transition: background .12s, transform .05s;
+    }
+    button:hover:not(:disabled) { background: #eef2f8; }
+    button:active:not(:disabled) { transform: translateY(1px); }
+    button.primary { background: var(--teal); border-color: var(--teal); color: #fff; }
+    button.primary:hover:not(:disabled) { background: #0b6867; }
+    button.primary.on { background: var(--navy); border-color: var(--navy); }
+    button.icon { padding: 6px 9px; }
+    button:disabled { opacity: .4; cursor: not-allowed; }
+    .speed { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 11.5px; color: var(--muted); }
+    .speed select { width: auto; flex: 1; padding: 4px 6px; }
+
+    .gauge { position: relative; height: 22px; border-radius: 6px; background: #eef2f6; overflow: hidden; border: 1px solid var(--line); }
+    .gauge .fill { position: absolute; inset: 0 auto 0 0; background: linear-gradient(90deg, var(--teal), var(--teal2)); transition: width .35s; }
+    .gauge .res { position: absolute; inset: 0 auto 0 0; background: repeating-linear-gradient(45deg, rgba(19,41,75,.28) 0 2px, transparent 2px 6px); border-right: 2px solid var(--navy); transition: width .2s; }
+    .gauge .txt { position: absolute; inset: 0; display: grid; place-items: center; font-weight: 700; font-size: 11.5px; color: var(--navy); text-shadow: 0 0 3px #fff; font-variant-numeric: tabular-nums; }
+    .gaugelbl { display: flex; justify-content: space-between; font-size: 10.5px; color: var(--muted); margin-top: 4px; font-variant-numeric: tabular-nums; }
+
+    .outlook .row { display: flex; justify-content: space-between; padding: 3px 0; font-variant-numeric: tabular-nums; }
+    .outlook .row span:first-child { color: var(--muted); }
+    .outlook .row b { font-weight: 600; }
+    .outlook .sep { border-top: 1px dashed var(--line); margin: 4px 0; }
+    .verdict { margin-top: 8px; padding: 7px 9px; border-radius: 7px; font-weight: 600; font-size: 12px; }
+    .verdict.ok { background: var(--teal3); color: var(--teal); }
+    .verdict.warn { background: var(--navy); color: #fff; }
+    .verdict.idle { background: #eef2f6; color: var(--navy2); }
+
+    .toast {
+      position: fixed; left: 50%; bottom: 18px; transform: translate(-50%, 20px); background: var(--navy); color: #fff;
+      padding: 8px 14px; border-radius: 8px; font-size: 12px; opacity: 0; transition: all .25s; pointer-events: none; z-index: 10;
+    }
+    .toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+    @media (max-width: 820px) {
+      .app { height: auto; min-height: 100%; }
+      .body { grid-template-columns: 1fr; }
+      aside { overflow: visible; order: -1; display: grid; grid-template-columns: 1fr 1fr; }
+      .chartCard { flex: none; height: 360px; }
+      .logCard { flex: none; height: 300px; }
+      .metrics { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .brand p { display: none; }
+      .banner { inset: 36px 6% auto; }
+    }
+    @media (max-width: 560px) {
+      aside { grid-template-columns: 1fr; }
+      .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      header { flex-wrap: wrap; }
+    }
+  </style>
+
+  <div class="app">
+    <header>
+      <div class="brand">
+        <svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true">
+          <rect width="34" height="34" rx="9" fill="#13294b"/>
+          <path d="M8 23c3-6 6-9 9-9s6 3 9 9" fill="none" stroke="#5fbfbc" stroke-width="2.2" stroke-linecap="round"/>
+          <circle cx="17" cy="11" r="3.2" fill="#5fbfbc"/>
+          <path d="M7 26h20" stroke="#fff" stroke-width="1.6" stroke-linecap="round" opacity=".6"/>
+        </svg>
+        <div class="brandtext">
+          <h1>Nacre Island Grid Control</h1>
+          <p>Saltmere Ridge Wind 70 MW · Hollow Bay Solar 60 MW · Pearlhaven Battery 120 MWh / 30 MW</p>
+        </div>
+      </div>
+      <div class="spacer"></div>
+      <span class="pill idle" data-ref="status" role="status" aria-live="polite">Ready</span>
+      <div class="clock">
+        <b data-ref="clock">00:00</b>
+        <span data-ref="clockSub">Hour 0 of 24</span>
+      </div>
+    </header>
+
+    <div class="body">
+      <main class="viz">
+        <section class="metrics" data-ref="metrics" aria-label="Key metrics"></section>
+
+        <section class="card chartCard">
+          <div class="cardhead">
+            <h2>Supply, demand &amp; battery — 24 h</h2>
+            <div class="legend">
+              <span><i class="lg-wind"></i>Wind</span>
+              <span><i class="lg-solar"></i>Solar</span>
+              <span><i class="lg-batt"></i>Battery out</span>
+              <span><i class="lg-unmet"></i>Unmet</span>
+              <span><i class="lg-dem"></i>Demand</span>
+              <span><i class="lg-fc"></i>Forecast</span>
+            </div>
+          </div>
+          <div class="chartBox" data-ref="chartBox">
+            <svg data-ref="svg" role="img" aria-label="Hourly supply and demand chart"></svg>
+            <div class="tip" data-ref="tip"></div>
+          </div>
+          <div class="banner" data-ref="banner" role="dialog" aria-label="Day summary">
+            <div class="top">
+              <div class="grade" data-ref="grade">A</div>
+              <div><h3 data-ref="bTitle">Day complete</h3><p data-ref="bText"></p></div>
+            </div>
+            <div class="stats" data-ref="bStats"></div>
+            <div class="row">
+              <button data-ref="bClose">Review chart</button>
+              <button data-ref="bNew">New seed</button>
+              <button class="primary" data-ref="bReplay">Replay day</button>
+            </div>
+          </div>
+        </section>
+
+        <section class="card logCard">
+          <div class="cardhead"><h2>Hour-by-hour dispatch log</h2><span class="legend" data-ref="logCount">0 entries</span></div>
+          <div class="logScroll" data-ref="logScroll">
+            <table>
+              <thead><tr>
+                <th>Hour</th><th>Demand</th><th>Wind</th><th>Solar</th><th>Battery</th><th>SOC</th><th>Unmet</th><th>Dispatch note</th>
+              </tr></thead>
+              <tbody data-ref="logBody"></tbody>
+            </table>
+            <div class="empty" data-ref="logEmpty">No hours dispatched yet. Press <b>Step</b> or <b>Run</b> to begin at 00:00.</div>
+          </div>
+        </section>
+      </main>
+
+      <aside>
+        <section class="card panel">
+          <h2>Scenario</h2>
+          <label class="f" for="seed">Seed</label>
+          <div class="seedrow">
+            <input type="text" id="seed" data-ref="seed" maxlength="24" spellcheck="false" aria-label="Seed">
+            <button class="icon" data-ref="dice" title="Random seed" aria-label="Random seed">⟳</button>
+          </div>
+          <label class="f" for="weather">Weather preset</label>
+          <select id="weather" data-ref="weather"></select>
+          <div class="hint" data-ref="weatherDesc"></div>
+          <label class="f" for="demand">Demand setting</label>
+          <select id="demand" data-ref="demand"></select>
+          <div class="hint" data-ref="demandDesc"></div>
+        </section>
+
+        <section class="card panel">
+          <h2>Dispatch</h2>
+          <div class="sliderhead">
+            <label class="f" for="reserve" style="margin:0">Battery reserve floor</label>
+            <output data-ref="reserveOut">20%</output>
+          </div>
+          <input type="range" id="reserve" data-ref="reserve" min="0" max="60" step="5" value="20">
+          <div class="ticks"><span>0%</span><span>30%</span><span>60%</span></div>
+          <div class="hint">The battery won't discharge below this floor. Low floor = fewer outages now; high floor = more charge left for dawn (target ≥ 40%). Adjustable any hour.</div>
+          <div class="btns">
+            <button data-ref="step">Step +1h</button>
+            <button class="primary" data-ref="run">▶ Run</button>
+            <button data-ref="reset">Reset</button>
+          </div>
+          <div class="speed">
+            <span>Run speed</span>
+            <select data-ref="speed" aria-label="Run speed">
+              <option value="900">Slow · 0.9 s/h</option>
+              <option value="420" selected>Normal · 0.4 s/h</option>
+              <option value="130">Fast · 0.13 s/h</option>
+            </select>
+          </div>
+        </section>
+
+        <section class="card panel">
+          <h2>Pearlhaven Battery</h2>
+          <div class="gauge" aria-label="Battery state of charge">
+            <div class="fill" data-ref="gFill"></div>
+            <div class="res" data-ref="gRes"></div>
+            <div class="txt" data-ref="gTxt">50%</div>
+          </div>
+          <div class="gaugelbl"><span data-ref="gMwh">60.0 / 120 MWh</span><span data-ref="gAvail">Usable 36.0 MWh</span></div>
+        </section>
+
+        <section class="card panel outlook">
+          <h2 data-ref="olTitle">Next hour outlook</h2>
+          <div data-ref="olBody"></div>
+          <div class="verdict idle" data-ref="olVerdict">—</div>
+        </section>
+      </aside>
+    </div>
+  </div>
+  <div class="toast" data-ref="toast"></div>
+  `;
+
+  class NacreGrid extends HTMLElement {
+    constructor() {
+      super();
+      this.attachShadow({ mode: 'open' });
+      this.shadowRoot.innerHTML = TEMPLATE;
+      this.$ = {};
+      this.shadowRoot.querySelectorAll('[data-ref]').forEach(el => (this.$[el.dataset.ref] = el));
+      this.seed = 'NACRE-0417';
+      this.weather = 'breezy';
+      this.demand = 'typical';
+      this.reserve = 0.2;
+      this.timer = null;
+    }
+
+    connectedCallback() {
+      const $ = this.$;
+      $.weather.innerHTML = Object.entries(WEATHER).map(([k, w]) => `<option value="${k}">${w.label}</option>`).join('');
+      $.demand.innerHTML = Object.entries(DEMAND).map(([k, d]) => `<option value="${k}">${d.label}</option>`).join('');
+      $.weather.value = this.weather; $.demand.value = this.demand; $.seed.value = this.seed;
+
+      $.weather.addEventListener('change', () => { this.weather = $.weather.value; this.regenerate('Weather changed — day re-forecast and reset.'); });
+      $.demand.addEventListener('change', () => { this.demand = $.demand.value; this.regenerate('Demand setting changed — day reset.'); });
+      const applySeed = () => {
+        const v = ($.seed.value || '').trim().slice(0, 24) || 'NACRE';
+        $.seed.value = v;
+        if (v !== this.seed) { this.seed = v; this.regenerate(`Seed “${v}” loaded — day reset.`); }
+      };
+      $.seed.addEventListener('change', applySeed);
+      $.seed.addEventListener('keydown', e => { if (e.key === 'Enter') { applySeed(); $.seed.blur(); } });
+      $.dice.addEventListener('click', () => this.newSeed());
+      $.reserve.addEventListener('input', () => {
+        this.reserve = +$.reserve.value / 100;
+        this.updateSide(); this.drawChart();
+      });
+      $.step.addEventListener('click', () => { this.stop(); this.step(); });
+      $.run.addEventListener('click', () => (this.timer ? this.stop() : this.start()));
+      $.reset.addEventListener('click', () => { this.reset(); this.toast('Day reset to 00:00.'); });
+      $.speed.addEventListener('change', () => { if (this.timer) { this.stop(); this.start(); } });
+      $.bReplay.addEventListener('click', () => { this.reset(); this.toast('Replaying the same day.'); });
+      $.bNew.addEventListener('click', () => this.newSeed());
+      $.bClose.addEventListener('click', () => $.banner.classList.remove('show'));
+
+      $.svg.addEventListener('mousemove', e => {
+        const h = e.target.dataset && e.target.dataset.h;
+        if (h === undefined) { $.tip.classList.remove('show'); return; }
+        this.showTip(+h, e);
+      });
+      $.svg.addEventListener('mouseleave', () => $.tip.classList.remove('show'));
+
+      this.ro = new ResizeObserver(() => this.drawChart());
+      this.ro.observe($.chartBox);
+
+      this.regenerate();
+    }
+
+    disconnectedCallback() { this.stop(); this.ro && this.ro.disconnect(); }
+
+    /* ---------- Simulation ---------- */
+    generate() {
+      const W = WEATHER[this.weather], D = DEMAND[this.demand];
+      const rw = rngFor(this.seed + '|wx|' + this.weather);
+      const rd = rngFor(this.seed + '|ld|' + this.demand);
+      const fc = [];
+      let walk = 0;
+      let cloud = (W.cloud[0] + W.cloud[1]) / 2;
+      for (let h = 0; h < 24; h++) {
+        walk = walk * 0.65 + (rw() - 0.5) * 2 * W.wv;
+        const speed = Math.max(0, W.wind(h) + walk);
+        const wind = CFG.wind * windCurve(speed);
+        cloud = clamp(cloud * 0.55 + (W.cloud[0] + rw() * (W.cloud[1] - W.cloud[0])) * 0.45, 0, 1);
+        const sun = h >= 6 && h < 19 ? Math.sin(Math.PI * (h + 0.5 - 6) / 13) : 0;
+        const solar = CFG.solar * Math.max(0, sun) * (1 - 0.82 * cloud);
+        const demand = (BASE[h] * D.mult + D.extra(h)) * (1 + (rd() - 0.5) * 0.09);
+        fc.push({ speed, wind, solar, cloud, demand });
+      }
+      return fc;
+    }
+
+    regenerate(msg) {
+      this.fc = this.generate();
+      this.reset();
+      this.$.weatherDesc.textContent = WEATHER[this.weather].desc;
+      this.$.demandDesc.textContent = DEMAND[this.demand].desc;
+      if (msg) this.toast(msg);
+    }
+
+    newSeed() {
+      const words = ['NACRE', 'REEF', 'PEARL', 'TIDE', 'GULL', 'SALT', 'KELP', 'CORAL'];
+      const s = words[Math.floor(Math.random() * words.length)] + '-' + String(Math.floor(Math.random() * 9000) + 1000);
+      this.seed = s; this.$.seed.value = s;
+      this.regenerate(`New seed “${s}” — fresh weather and demand.`);
+    }
+
+    reset() {
+      this.stop();
+      this.hour = 0;
+      this.soc = CFG.startSoc * CFG.cap;
+      this.records = [];
+      this.$.banner.classList.remove('show');
+      this.renderAll();
+    }
+
+    start() {
+      if (this.hour >= 24) { this.reset(); }
+      const ms = +this.$.speed.value;
+      this.timer = setInterval(() => {
+        this.step();
+        if (this.hour >= 24) this.stop();
+      }, ms);
+      this.step();
+      this.updateButtons();
+    }
+
+    stop() {
+      if (this.timer) { clearInterval(this.timer); this.timer = null; }
+      this.updateButtons && this.$ && this.updateButtons();
+    }
+
+    step() {
+      if (this.hour >= 24) return;
+      const h = this.hour, f = this.fc[h], cap = CFG.cap;
+      const floor = this.reserve * cap;
+      const supply = f.wind + f.solar;
+      const net = supply - f.demand;
+      let charge = 0, dis = 0, curt = 0, unmet = 0;
+      const notes = [];
+      if (net >= 0) {
+        charge = Math.min(net, CFG.pmax, (cap - this.soc) / CFG.eta);
+        this.soc = Math.min(cap, this.soc + charge * CFG.eta);
+        curt = net - charge;
+        if (curt > 0.05) {
+          if (charge < 0.05) notes.push(`Battery full — curtailed ${f1(curt)} MW`);
+          else if (charge >= CFG.pmax - 1e-6) notes.push(`Charging at 30 MW limit, curtailed ${f1(curt)} MW`);
+          else notes.push(`Battery topped up, curtailed ${f1(curt)} MW`);
+        } else if (charge > 0.05) notes.push(`Surplus banked: +${f1(charge)} MW into battery`);
+        else notes.push('Renewables exactly matched load');
+      } else {
+        const deficit = -net;
+        const avail = Math.max(0, this.soc - floor);
+        dis = Math.min(deficit, CFG.pmax, avail);
+        this.soc -= dis;
+        unmet = deficit - dis;
+        if (unmet > 0.05) {
+          let why;
+          if (dis >= CFG.pmax - 1e-6) why = 'battery at 30 MW power limit';
+          else if (floor > 0.01 && this.soc <= floor + 1e-6) why = `battery held at ${Math.round(this.reserve * 100)}% reserve`;
+          else why = 'battery empty';
+          notes.push(`Load shed ${f1(unmet)} MW — ${why}`);
+        } else notes.push(`Battery covered ${f1(dis)} MW gap`);
+      }
+      if (f.speed >= 25) notes.push(`turbines in storm cut-out (${f.speed.toFixed(0)} m/s)`);
+      else if (f.wind < 1 && f.speed < 3) notes.push('becalmed');
+      this.records.push({ h, ...f, supply, charge, dis, curt, unmet, soc: this.soc, reserve: this.reserve, note: notes.join(' · ') });
+      this.hour++;
+      this.renderAll(true);
+      if (this.hour >= 24) this.finish();
+    }
+
+    totals() {
+      const r = this.records;
+      const t = { demand: 0, unmet: 0, curt: 0, renew: 0, peak: 0, okHours: 0, dis: 0 };
+      r.forEach(x => {
+        t.demand += x.demand; t.unmet += x.unmet; t.curt += x.curt; t.dis += x.dis;
+        t.renew += x.supply - x.curt; t.peak = Math.max(t.peak, x.unmet);
+        if (x.unmet < 0.05) t.okHours++;
+      });
+      t.served = t.demand ? (1 - t.unmet / t.demand) * 100 : 100;
+      return t;
+    }
+
+    finish() {
+      const t = this.totals();
+      const endSoc = this.soc / CFG.cap;
+      const readiness = Math.min(1, endSoc / CFG.readyTarget);
+      const score = t.served * 0.8 + readiness * 20;
+      const [, g, line] = GRADES.find(([min]) => score >= min);
+      const $ = this.$;
+      $.grade.textContent = g;
+      $.bTitle.textContent = `Day complete — score ${score.toFixed(1)}`;
+      $.bText.textContent = line;
+      $.bStats.innerHTML = `
+        <div><b>${t.served.toFixed(1)}%</b><span>Demand served (80% weight)</span></div>
+        <div><b>${Math.round(endSoc * 100)}%</b><span>Dawn charge · target 40% (20%)</span></div>
+        <div><b>${t.okHours}/24</b><span>Hours with lights fully on</span></div>`;
+      $.banner.classList.add('show');
+    }
+
+    /* ---------- Rendering ---------- */
+    renderAll(fromStep) {
+      this.updateHeader();
+      this.updateMetrics();
+      this.updateLog(fromStep);
+      this.updateSide();
+      this.updateButtons();
+      this.drawChart();
+    }
+
+    updateHeader() {
+      const $ = this.$, last = this.records[this.records.length - 1];
+      $.clock.textContent = this.hour >= 24 ? '24:00' : hh(this.hour);
+      $.clockSub.textContent = `Hour ${this.hour} of 24 · ${WEATHER[this.weather].label}`;
+      let cls = 'idle', txt = 'Ready — 00:00';
+      if (this.hour >= 24) { cls = 'idle'; txt = 'Day complete'; }
+      else if (last && last.unmet > 0.05) { cls = 'bad'; txt = `Load shedding ${f1(last.unmet)} MW`; }
+      else if (last) { cls = 'ok'; txt = this.timer ? 'Running · lights on' : 'Lights on'; }
+      $.status.className = 'pill ' + cls;
+      $.status.textContent = txt;
+    }
+
+    updateMetrics() {
+      const t = this.totals(), n = this.records.length;
+      const socPct = (this.soc / CFG.cap) * 100;
+      const cards = [
+        { k: 'Lights-on hours', v: `${t.okHours}<small>/ ${n}</small>`, s: n ? `${n - t.okHours} with shedding` : 'awaiting dispatch', alert: n - t.okHours > 0, good: n && t.okHours === n },
+        { k: 'Demand served', v: `${t.served.toFixed(1)}<small>%</small>`, s: `${f1(t.demand)} MWh requested`, good: n && t.served >= 99.95 },
+        { k: 'Unmet demand', v: `${f1(t.unmet)}<small>MWh</small>`, s: n ? `peak shortfall ${f1(t.peak)} MW` : '—', alert: t.unmet > 0.05 },
+        { k: 'Battery', v: `${socPct.toFixed(0)}<small>%</small>`, s: `${f1(this.soc)} MWh · floor ${Math.round(this.reserve * 100)}%`, alert: socPct < CFG.readyTarget * 100 && this.hour >= 18 },
+        { k: 'Renewables used', v: `${f1(t.renew)}<small>MWh</small>`, s: `battery gave ${f1(t.dis)} MWh` },
+        { k: 'Curtailed', v: `${f1(t.curt)}<small>MWh</small>`, s: 'spilled wind & solar' }
+      ];
+      this.$.metrics.innerHTML = cards.map(c =>
+        `<div class="card metric${c.alert ? ' alert' : ''}${c.good ? ' good' : ''}"><div class="k">${c.k}</div><div class="v">${c.v}</div><div class="s">${c.s}</div></div>`
+      ).join('');
+    }
+
+    updateLog(fromStep) {
+      const $ = this.$, r = this.records;
+      $.logEmpty.style.display = r.length ? 'none' : 'block';
+      $.logCount.textContent = `${r.length} ${r.length === 1 ? 'entry' : 'entries'}`;
+      $.logBody.innerHTML = r.map((x, i) => {
+        const batt = x.charge > 0.05 ? `<span class="chg">+${f1(x.charge)} chg</span>`
+          : x.dis > 0.05 ? `<span class="dis">−${f1(x.dis)} out</span>` : '—';
+        const cls = [x.unmet > 0.05 ? 'short' : '', fromStep && i === r.length - 1 ? 'latest' : ''].join(' ');
+        return `<tr class="${cls}">
+          <td><span class="dot"></span>${hh(x.h)}–${hh(x.h + 1)}</td>
+          <td>${f1(x.demand)}</td><td>${f1(x.wind)}</td><td>${f1(x.solar)}</td>
+          <td>${batt}</td><td>${Math.round(x.soc / CFG.cap * 100)}%</td>
+          <td>${x.unmet > 0.05 ? '<b>' + f1(x.unmet) + '</b>' : '0.0'}</td>
+          <td>${x.note}</td></tr>`;
+      }).join('');
+      if (fromStep) $.logScroll.scrollTop = $.logScroll.scrollHeight;
+    }
+
+    updateSide() {
+      const $ = this.$, cap = CFG.cap, floor = this.reserve * cap;
+      const pct = this.soc / cap * 100;
+      $.reserveOut.textContent = Math.round(this.reserve * 100) + '%';
+      $.gFill.style.width = pct + '%';
+      $.gRes.style.width = this.reserve * 100 + '%';
+      $.gTxt.textContent = `${pct.toFixed(0)}% charged`;
+      $.gMwh.textContent = `${f1(this.soc)} / ${cap} MWh`;
+      $.gAvail.textContent = `Usable above floor ${f1(Math.max(0, this.soc - floor))} MWh`;
+
+      if (this.hour >= 24) {
+        $.olTitle.textContent = 'Outlook';
+        $.olBody.innerHTML = `<div class="row"><span>Dawn charge</span><b>${pct.toFixed(0)}% (target 40%)</b></div>`;
+        $.olVerdict.className = 'verdict idle';
+        $.olVerdict.textContent = 'Day complete — reset or replay to try again.';
+        return;
+      }
+      const f = this.fc[this.hour];
+      const supply = f.wind + f.solar, gap = f.demand - supply;
+      const avail = Math.min(CFG.pmax, Math.max(0, this.soc - floor));
+      let six = 0;
+      for (let i = this.hour; i < Math.min(24, this.hour + 6); i++) six += this.fc[i].wind + this.fc[i].solar - this.fc[i].demand;
+      $.olTitle.textContent = `Next hour outlook · ${hh(this.hour)}`;
+      $.olBody.innerHTML = `
+        <div class="row"><span>Forecast demand</span><b>${f1(f.demand)} MW</b></div>
+        <div class="row"><span>Wind (${f.speed.toFixed(1)} m/s)</span><b>${f1(f.wind)} MW</b></div>
+        <div class="row"><span>Solar (${Math.round(f.cloud * 100)}% cloud)</span><b>${f1(f.solar)} MW</b></div>
+        <div class="sep"></div>
+        <div class="row"><span>${gap > 0 ? 'Gap to fill' : 'Surplus'}</span><b>${f1(Math.abs(gap))} MW</b></div>
+        <div class="row"><span>Battery can deliver</span><b>${f1(avail)} MW</b></div>
+        <div class="row"><span>Next 6 h net energy</span><b>${six >= 0 ? '+' : '−'}${f1(Math.abs(six))} MWh</b></div>`;
+      let cls, txt;
+      if (gap <= 0) { cls = 'ok'; txt = `Renewables cover load; ~${f1(Math.min(-gap, CFG.pmax, (cap - this.soc) / CFG.eta))} MW to battery.`; }
+      else if (gap <= avail + 1e-6) { cls = 'ok'; txt = `Battery will cover the ${f1(gap)} MW gap.`; }
+      else { cls = 'warn'; txt = `Expect ${f1(gap - avail)} MW load shed${avail < CFG.pmax - 1e-6 && this.soc > 0.5 && this.reserve > 0 ? ' — lower the floor to release more' : ''}.`; }
+      $.olVerdict.className = 'verdict ' + cls;
+      $.olVerdict.textContent = txt;
+    }
+
+    updateButtons() {
+      const $ = this.$, done = this.hour >= 24;
+      $.step.disabled = done;
+      $.run.textContent = this.timer ? '❚❚ Pause' : (done ? '↻ Rerun' : '▶ Run');
+      $.run.classList.toggle('on', !!this.timer);
+      if (this.records) this.updateHeader();
+    }
+
+    drawChart() {
+      const $ = this.$, box = $.chartBox;
+      const W = box.clientWidth, H = box.clientHeight;
+      if (!W || !H || !this.fc) return;
+      const m = { l: 40, r: 12, t: 12, b: 20 }, gap = 22;
+      const ih = H - m.t - m.b - gap;
+      const h1 = Math.round(ih * 0.7), h2 = ih - h1;
+      const y1B = m.t + h1, y2T = y1B + gap, y2B = y2T + h2;
+      const pw = W - m.l - m.r, slot = pw / 24, bw = Math.max(3, slot * 0.66);
+      let max = 0;
+      this.fc.forEach(f => (max = Math.max(max, f.demand, f.wind + f.solar)));
+      const yMax = Math.ceil(max * 1.08 / 20) * 20;
+      const y = v => y1B - (v / yMax) * h1;
+      const ys = p => y2B - p * h2;
+      const x = i => m.l + i * slot;
+      const C = { navy: '#13294b', navy2: '#2b4a78', navy3: '#8a9bb5', teal: '#0e7c7b', teal2: '#5fbfbc', line: '#e4e9f0' };
+      let s = `<defs><pattern id="hatch" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+        <rect width="5" height="5" fill="#fff"/><line x1="0" y1="0" x2="0" y2="5" stroke="${C.navy}" stroke-width="2.4"/></pattern></defs>`;
+
+      for (let v = 0; v <= yMax; v += 20) {
+        s += `<line x1="${m.l}" x2="${W - m.r}" y1="${y(v)}" y2="${y(v)}" stroke="${C.line}"/>`;
+        s += `<text x="${m.l - 6}" y="${y(v) + 3}" text-anchor="end">${v}</text>`;
+      }
+      s += `<text x="${m.l - 6}" y="${m.t - 2}" text-anchor="end" style="font-weight:600">MW</text>`;
+      if (this.hour < 24) s += `<rect x="${x(this.hour)}" y="${m.t}" width="${x(24) - x(this.hour)}" height="${y2B - m.t}" fill="#f6f8fb"/>`;
+
+      for (let i = 0; i < 24; i++) {
+        const r = this.records[i], f = this.fc[i], bx = x(i) + (slot - bw) / 2;
+        const seg = (from, val, fill, extra = '') => {
+          if (val <= 0.01) return '';
+          return `<rect x="${bx.toFixed(1)}" y="${y(from + val).toFixed(1)}" width="${bw.toFixed(1)}" height="${(y(from) - y(from + val)).toFixed(1)}" fill="${fill}" ${extra}/>`;
+        };
+        if (r) {
+          let b = 0;
+          s += seg(b, r.wind, C.navy2); b += r.wind;
+          s += seg(b, r.solar, C.teal2); b += r.solar;
+          if (r.dis > 0.01) { s += seg(b, r.dis, C.teal); b += r.dis; }
+          if (r.unmet > 0.01) s += seg(b, r.unmet, 'url(#hatch)', `stroke="${C.navy}" stroke-width="1"`);
+        } else {
+          s += seg(0, f.wind, C.navy3, 'opacity=".35"');
+          s += seg(f.wind, f.solar, C.teal2, 'opacity=".35"');
+        }
+        if (f.speed >= 25) s += `<text x="${x(i) + slot / 2}" y="${y1B - 3}" text-anchor="middle" style="fill:${C.navy};font-weight:700">✕</text>`;
+      }
+
+      let past = '', fut = '';
+      for (let i = 0; i < 24; i++) {
+        const d = y(this.fc[i].demand).toFixed(1);
+        const seg = `M${x(i).toFixed(1)},${d}L${x(i + 1).toFixed(1)},${d}`;
+        const nxt = i < 23 ? `L${x(i + 1).toFixed(1)},${y(this.fc[i + 1].demand).toFixed(1)}` : '';
+        if (i < this.hour) past += seg + (i + 1 < this.hour ? nxt : ''); else fut += seg + nxt;
+      }
+      s += `<path d="${fut}" fill="none" stroke="${C.navy}" stroke-width="1.6" stroke-dasharray="4 3" opacity=".6"/>`;
+      s += `<path d="${past}" fill="none" stroke="${C.navy}" stroke-width="2.2"/>`;
+
+      // SOC panel
+      s += `<text x="${m.l}" y="${y2T - 6}" style="font-weight:600;fill:${C.navy}">Battery state of charge</text>`;
+      [0, 0.5, 1].forEach(p => {
+        s += `<line x1="${m.l}" x2="${W - m.r}" y1="${ys(p)}" y2="${ys(p)}" stroke="${C.line}"/>`;
+        s += `<text x="${m.l - 6}" y="${ys(p) + 3}" text-anchor="end">${p * 100}%</text>`;
+      });
+      s += `<rect x="${m.l}" y="${ys(this.reserve)}" width="${pw}" height="${ys(0) - ys(this.reserve)}" fill="url(#hatch)" opacity=".18"/>`;
+      s += `<line x1="${m.l}" x2="${W - m.r}" y1="${ys(this.reserve)}" y2="${ys(this.reserve)}" stroke="${C.navy}" stroke-dasharray="5 3" stroke-width="1.2"/>`;
+      s += `<text x="${W - m.r - 4}" y="${ys(this.reserve) - 3}" text-anchor="end" style="fill:${C.navy};font-weight:600">reserve ${Math.round(this.reserve * 100)}%</text>`;
+      s += `<line x1="${x(20)}" x2="${x(24)}" y1="${ys(CFG.readyTarget)}" y2="${ys(CFG.readyTarget)}" stroke="${C.teal}" stroke-dasharray="1 3" stroke-width="1.5"/>`;
+      s += `<text x="${x(20) + 2}" y="${ys(CFG.readyTarget) - 3}" style="fill:${C.teal}">dawn target 40%</text>`;
+      const pts = [[x(0), ys(CFG.startSoc)]].concat(this.records.map((r, i) => [x(i + 1), ys(r.soc / CFG.cap)]));
+      const line = pts.map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ',' + p[1].toFixed(1)).join('');
+      if (pts.length > 1) s += `<path d="${line}L${pts[pts.length - 1][0].toFixed(1)},${ys(0)}L${x(0)},${ys(0)}Z" fill="${C.teal2}" opacity=".22"/>`;
+      s += `<path d="${line}" fill="none" stroke="${C.teal}" stroke-width="2.2"/>`;
+      const lp = pts[pts.length - 1];
+      s += `<circle cx="${lp[0]}" cy="${lp[1]}" r="3.5" fill="#fff" stroke="${C.teal}" stroke-width="2"/>`;
+
+      for (let i = 0; i <= 24; i += 3) s += `<text x="${x(i)}" y="${y2B + 14}" text-anchor="middle">${String(i).padStart(2, '0')}</text>`;
+
+      if (this.hour < 24) {
+        const nx = x(this.hour);
+        s += `<line x1="${nx}" x2="${nx}" y1="${m.t}" y2="${y2B}" stroke="${C.teal}" stroke-width="1.5"/>`;
+        s += `<rect x="${nx - 16}" y="${m.t - 1}" width="32" height="14" rx="3" fill="${C.teal}"/>`;
+        s += `<text x="${nx}" y="${m.t + 9}" text-anchor="middle" style="fill:#fff;font-weight:700">now</text>`;
+      }
+      for (let i = 0; i < 24; i++) s += `<rect class="hit" data-h="${i}" x="${x(i)}" y="${m.t}" width="${slot}" height="${y2B - m.t}"/>`;
+
+      $.svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+      $.svg.setAttribute('width', W);
+      $.svg.setAttribute('height', H);
+      $.svg.innerHTML = s;
+      this.geom = { x, slot, W };
+    }
+
+    showTip(h, e) {
+      const $ = this.$, r = this.records[h], f = this.fc[h];
+      const row = (a, b) => `<div class="r"><span>${a}</span><span>${b}</span></div>`;
+      let html = `<b>${hh(h)}–${hh(h + 1)} · ${r ? (r.unmet > 0.05 ? 'Load shed' : 'Lights on') : 'Forecast'}</b>`;
+      html += row('Demand', f1(f.demand) + ' MW');
+      html += row(`Wind · ${f.speed.toFixed(1)} m/s`, f1(f.wind) + ' MW');
+      html += row(`Solar · ${Math.round(f.cloud * 100)}% cloud`, f1(f.solar) + ' MW');
+      if (r) {
+        html += row('Battery', r.charge > 0.05 ? `+${f1(r.charge)} charge` : r.dis > 0.05 ? `−${f1(r.dis)} out` : 'idle');
+        html += row('Unmet', f1(r.unmet) + ' MW');
+        html += row('SOC after', Math.round(r.soc / CFG.cap * 100) + '%');
+        html += `<div class="flag">${r.note}</div>`;
+      } else if (f.speed >= 25) html += `<div class="flag">Storm cut-out expected</div>`;
+      $.tip.innerHTML = html;
+      const bx = $.chartBox.getBoundingClientRect();
+      const cx = this.geom.x(h) + this.geom.slot / 2;
+      const tw = $.tip.offsetWidth || 190;
+      let left = cx + 14;
+      if (left + tw > bx.width - 4) left = cx - tw - 14;
+      const top = clamp(e.clientY - bx.top - 40, 4, Math.max(4, bx.height - $.tip.offsetHeight - 4));
+      $.tip.style.left = Math.max(4, left) + 'px';
+      $.tip.style.top = top + 'px';
+      $.tip.classList.add('show');
+    }
+
+    toast(msg) {
+      const t = this.$.toast;
+      t.textContent = msg;
+      t.classList.add('show');
+      clearTimeout(this._tt);
+      this._tt = setTimeout(() => t.classList.remove('show'), 2200);
+    }
+  }
+
+  customElements.define('nacre-grid', NacreGrid);
+})();
+</script>
+</body>
+</html>

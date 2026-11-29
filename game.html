@@ -1,0 +1,390 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Which one is Claude?</title>
+<style>
+  :root { color-scheme: light; font: 16px/1.45 system-ui, sans-serif; color: #111; background: #fff; }
+  * { box-sizing: border-box; }
+  body { margin: 0; }
+  button { background: #fff; color: #111; border: 1px solid #111; border-radius: 0; font: inherit; font-weight: 650; cursor: pointer; padding: .55rem .9rem; min-height: 42px; }
+  button:hover:enabled { background: #eaeaea; }
+  button:disabled { background: #f5f5f5; color: #707070; border-color: #999; cursor: default; }
+  :focus-visible { outline: 2px solid #111; outline-offset: 3px; }
+  h1, h2, h3, p { margin: 0; }
+  [hidden] { display: none !important; }
+  .shell { margin: 0 auto; padding: 1.2rem clamp(1rem, 2.1vw, 2rem) 2rem; max-width: 112rem; }
+  .masthead { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: .4rem 1rem; border-bottom: 2px solid; padding-bottom: .75rem; }
+  .masthead h1 { font-size: clamp(1.45rem, 3vw, 2.35rem); line-height: 1.08; letter-spacing: -.045em; }
+  .counter, .preview-name, .score { font-variant-numeric: tabular-nums; }
+  .round-meta { display: flex; gap: .45rem 1rem; align-items: baseline; flex-wrap: wrap; padding: .85rem 0 .15rem; }
+  .round-meta h2 { font-size: 1.2rem; }
+  .tier { color: #444; font-size: .9rem; }
+  .task { margin-bottom: .85rem; }
+  .choices { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-bottom: 1rem; }
+  .feedback { border: 1px solid #111; padding: .65rem; margin-bottom: 1rem; animation: reveal .18s ease-out; }
+  .outcome { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .75rem; }
+  .verdict { background: #a01f25; color: #fff; border: 1px solid #111; padding: .35rem .7rem; font-size: clamp(2rem, 5vw, 3.4rem); line-height: 1; font-weight: 850; letter-spacing: -.06em; }
+  .outcome[data-right=true] .verdict { background: #126936; }
+  .outcome .commit { margin-left: auto; }
+  .feedback summary { padding: .45rem .2rem 0; }
+  .feedback .brief { margin: .45rem .2rem .1rem; }
+  @keyframes reveal { from { transform: translateY(4px); opacity: .45; } to { transform: translateY(0); opacity: 1; } }
+  @media (prefers-reduced-motion: reduce) { .feedback { animation: none; } }
+  .preview-grid { --preview-width: 1000; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; }
+  .preview { border: 1px solid #111; min-width: 0; background: white; }
+  .preview-bar { display: flex; gap: .5rem; align-items: center; justify-content: space-between; padding: .35rem .5rem .35rem .65rem; border-bottom: 1px solid #111; }
+  .preview-bar button { padding: .25rem .65rem; min-height: 34px; }
+  .preview-name { font-size: 1rem; }
+  .stage { width: 100%; position: relative; margin: 0 auto; overflow: hidden; background: white; aspect-ratio: var(--preview-width) / 760; }
+  .stage iframe { display: block; position: absolute; inset: 0; width: calc(var(--preview-width) * 1px); height: 760px; border: 0; transform: scale(var(--preview-scale, .5)); transform-origin: left top; }
+  .preview.is-expanded { position: fixed; z-index: 2; inset: 0; display: flex; flex-direction: column; }
+  .preview.is-expanded .stage { width: min(100%, calc((100dvh - 50px) * var(--preview-width) / 760), 1250px); }
+  body.has-expanded { overflow: hidden; }
+  .results { max-width: 62rem; }
+  .score { font-size: clamp(2.5rem, 10vw, 5rem); line-height: 1; font-weight: 800; letter-spacing: -.065em; margin-top: 1.25rem; }
+  .result-line { font-size: clamp(1.15rem, 3vw, 1.55rem); font-weight: 700; margin-top: .5rem; }
+  .baseline { margin: .4rem 0 1rem; }
+  .breakdown { display: flex; flex-wrap: wrap; gap: .55rem 1.2rem; margin-bottom: 1.4rem; }
+  .answer-key > h2 { font-size: 1.2rem; margin-bottom: .45rem; }
+  .answer-key { margin-bottom: 1rem; }
+  .answer { border-top: 1px solid #111; }
+  .answer:last-child { border-bottom: 1px solid #111; }
+  summary { cursor: pointer; padding: .65rem .2rem; }
+  .answer-body { padding: 0 .2rem .8rem; }
+  .answer-body p { margin-bottom: .55rem; }
+  .answer-body button { margin-top: .2rem; }
+  .brief { white-space: pre-wrap; max-width: 74ch; overflow-wrap: anywhere; }
+  .review-notes { margin-top: 1rem; max-width: 74ch; }
+  @media (max-width: 760px) {
+    .preview-grid { --preview-width: 440; grid-template-columns: 1fr; }
+    .preview-bar button { min-height: 42px; }
+    .preview.is-expanded .stage { width: min(100%, calc((100dvh - 58px) * var(--preview-width) / 760)); }
+    .outcome .commit { margin-left: 0; }
+  }
+</style>
+</head>
+<body>
+<main class="shell">
+  <header class="masthead">
+    <h1>Which one is Claude?</h1>
+    <p id="counter" class="counter"></p>
+  </header>
+  <section id="play" aria-labelledby="brief-title">
+    <div class="round-meta">
+      <h2 id="brief-title" tabindex="-1"></h2>
+      <p id="tier" class="tier"></p>
+    </div>
+    <p class="task" id="task"></p>
+    <div id="choices" class="choices" role="group" aria-label="Pick the page Claude built">
+      <button type="button" id="pick-a" aria-keyshortcuts="A" title="Shortcut: A">Claude built A</button>
+      <button type="button" id="pick-b" aria-keyshortcuts="B" title="Shortcut: B">Claude built B</button>
+    </div>
+    <div id="feedback" class="feedback" hidden>
+      <div class="outcome" id="outcome">
+        <h3 class="verdict" id="verdict" tabindex="-1"></h3>
+        <p id="identity"></p>
+        <button type="button" id="commit" class="commit" aria-keyshortcuts="Enter">Next round</button>
+      </div>
+      <details id="after-brief">
+        <summary>Show the shared brief</summary>
+        <p class="brief" id="answered-brief"></p>
+      </details>
+    </div>
+    <div class="choices" id="review-actions" hidden>
+      <button type="button" id="back">Back to results</button>
+    </div>
+    <div class="preview-grid">
+      <section class="preview" id="preview-a" aria-labelledby="label-a">
+        <header class="preview-bar">
+          <h3 class="preview-name" id="label-a">A</h3>
+          <button type="button" class="expand">Expand A</button>
+        </header>
+        <div class="stage"><iframe title="Preview A" sandbox="allow-scripts allow-forms"></iframe></div>
+      </section>
+      <section class="preview" id="preview-b" aria-labelledby="label-b">
+        <header class="preview-bar">
+          <h3 class="preview-name" id="label-b">B</h3>
+          <button type="button" class="expand">Expand B</button>
+        </header>
+        <div class="stage"><iframe title="Preview B" sandbox="allow-scripts allow-forms"></iframe></div>
+      </section>
+    </div>
+    <details class="review-notes" id="review-notes" hidden>
+      <summary>Original brief</summary>
+      <p id="review-brief" class="brief"></p>
+    </details>
+  </section>
+  <section class="review-notes" id="waiting" hidden aria-labelledby="waiting-title">
+    <h2 id="waiting-title" tabindex="-1">More rounds are on the way</h2>
+    <p class="task">Your guesses so far are saved.</p>
+    <button type="button" id="reload">Check for new rounds</button>
+  </section>
+  <section class="results" id="results" hidden aria-labelledby="score">
+    <h2 class="score" id="score" tabindex="-1"></h2>
+    <p id="result-line" class="result-line"></p>
+    <p class="baseline" id="baseline"></p>
+    <p class="tier" id="matchup"></p>
+    <div id="breakdown" class="breakdown"></div>
+    <section class="answer-key" aria-labelledby="answer-key">
+      <h2 id="answer-key">Answer key</h2>
+      <div id="answers"></div>
+    </section>
+    <button type="button" id="restart">Play again</button>
+  </section>
+</main>
+<script type="application/json" id="deck">__DECK_JSON__</script>
+<script>
+  'use strict';
+
+  const deck = JSON.parse(document.querySelector('#deck').textContent);
+  const rounds = deck.rounds;
+  const storageKey = 'which-one-is-claude:' + deck.id;
+  const byId = (id) => document.getElementById(id);
+  const previews = ['a', 'b'].map((side) => ({
+    side,
+    panel: byId('preview-' + side),
+    title: byId('label-' + side),
+    choice: byId('pick-' + side),
+  }));
+  for (const preview of previews) {
+    preview.stage = preview.panel.querySelector('.stage');
+    preview.frame = preview.panel.querySelector('iframe');
+    preview.expand = preview.panel.querySelector('.expand');
+  }
+
+  let state = loadState();
+  let expanded = null;
+
+  function freshState() {
+    const words = crypto.getRandomValues(new Uint32Array(rounds.length));
+    return {flips: [...words].map((word) => word % 2), picks: [], showingAnswer: false};
+  }
+
+  function loadState() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(storageKey));
+      if (Array.isArray(saved?.flips) && saved.flips.length > 0 && saved.flips.length <= rounds.length
+        && saved.flips.every((flip) => flip === 0 || flip === 1)
+        && Array.isArray(saved.picks) && saved.picks.length <= saved.flips.length
+        && saved.picks.every((pick) => pick === 0 || pick === 1)) {
+        const extraFlips = saved.flips.length === rounds.length ? [] : freshState().flips.slice(saved.flips.length);
+        return {flips: [...saved.flips, ...extraFlips], picks: saved.picks,
+          showingAnswer: saved.showingAnswer === true && saved.picks.length > 0};
+      }
+    } catch {}
+    return freshState();
+  }
+
+  function saveState() {
+    try {
+      localStorage.setItem(storageKey, JSON.stringify(state));
+    } catch {}
+  }
+
+  function previewHtml(page) {
+    const bytes = Uint8Array.from(atob(page), (character) => character.charCodeAt(0));
+    return new TextDecoder().decode(bytes);
+  }
+
+  function namePreviews(index, reveal) {
+    previews.forEach((preview, side) => {
+      const name = preview.side.toUpperCase();
+      const agent = side === state.flips[index] ? 'Claude Code' : 'Codex';
+      preview.title.textContent = reveal ? name + ' · ' + agent : name;
+    });
+  }
+
+  function showAnswer(index, focus) {
+    const claudeSide = state.flips[index];
+    const right = state.picks[index] === claudeSide;
+    byId('choices').hidden = true;
+    byId('feedback').hidden = false;
+    byId('outcome').dataset.right = right;
+    byId('verdict').textContent = right ? 'GOOD' : 'BAD';
+    byId('identity').textContent = (right ? 'Right. ' : 'Wrong. ') + 'Claude Code built ' + (claudeSide === 0 ? 'A.' : 'B.');
+    byId('answered-brief').textContent = rounds[index].brief;
+    namePreviews(index, true);
+    if (focus) byId('verdict').focus();
+  }
+
+  function choose(pick) {
+    if (state.showingAnswer || byId('play').hidden || byId('choices').hidden) return;
+    const index = state.picks.length;
+    state.picks.push(pick);
+    state.showingAnswer = true;
+    saveState();
+    showAnswer(index, true);
+  }
+
+  function roundPage(index, review = false, focus = true) {
+    const round = rounds[index];
+    const claudeSide = state.flips[index];
+    closePreview(false);
+    byId('results').hidden = true;
+    byId('waiting').hidden = true;
+    byId('feedback').hidden = true;
+    byId('after-brief').open = false;
+    if (round.pages.length === 0) {
+      byId('play').hidden = true;
+      byId('waiting').hidden = false;
+      byId('counter').textContent = 'Round ' + (index + 1) + ' / ' + rounds.length;
+      previews.forEach((preview) => preview.frame.removeAttribute('srcdoc'));
+      if (focus) byId('waiting-title').focus();
+      return;
+    }
+    byId('play').hidden = false;
+    byId('choices').hidden = review;
+    byId('review-actions').hidden = !review;
+    byId('review-notes').hidden = !review;
+    byId('review-notes').open = false;
+    byId('review-brief').textContent = review ? round.brief : '';
+    byId('counter').textContent = (review ? 'Review ' : 'Round ') + (index + 1) + ' / ' + rounds.length;
+    byId('brief-title').textContent = round.name;
+    byId('tier').textContent = round.tier;
+    byId('task').textContent = round.task;
+    byId('commit').textContent = index === rounds.length - 1 ? 'See results' : 'Next round';
+
+    previews.forEach((preview, side) => {
+      preview.frame.srcdoc = previewHtml(round.pages[side ^ claudeSide]);
+    });
+    namePreviews(index, review);
+    if (!review && state.showingAnswer) showAnswer(index, focus);
+    else if (focus) byId('brief-title').focus();
+  }
+
+  function scorePage(focus = true) {
+    closePreview(false);
+    byId('play').hidden = true;
+    byId('waiting').hidden = true;
+    byId('results').hidden = false;
+    byId('counter').textContent = 'Results';
+    previews.forEach((preview) => preview.frame.removeAttribute('srcdoc'));
+
+    const correct = state.picks.map((pick, index) => pick === state.flips[index]);
+    const points = correct.filter(Boolean).length;
+    const resultLines = [
+      [1, 'Perfect. You can smell a system prompt.'],
+      [.9, 'One escaped. Check its alibi.'],
+      [.75, 'Suspiciously good. I’d still check your DevTools history.'],
+      [.58, 'You’ve earned the right to talk shit about AI design.'],
+      [.33, 'A coin could’ve done your job.'],
+      [0, 'Your theory was the real hallucination.'],
+    ];
+    byId('score').textContent = points + ' / ' + rounds.length;
+    byId('result-line').textContent = resultLines.find(([minimum]) => points / rounds.length >= minimum)[1];
+    byId('baseline').textContent = 'Chance baseline: ' + (rounds.length / 2) + ' / ' + rounds.length;
+    byId('matchup').textContent = deck.matchup;
+    const tiers = new Map();
+    const rows = rounds.map((round, index) => {
+      const tier = tiers.get(round.tier) || {total: 0, right: 0};
+      tier.total++;
+      if (correct[index]) tier.right++;
+      tiers.set(round.tier, tier);
+      const answer = document.createElement('details');
+      answer.className = 'answer';
+      const summary = document.createElement('summary');
+      summary.textContent = (index + 1) + '. ' + round.name + ' · ' + (correct[index] ? 'Correct' : 'Incorrect');
+      const body = document.createElement('div');
+      body.className = 'answer-body';
+      const labels = ['A', 'B'];
+      const who = document.createElement('p');
+      who.textContent = 'You picked ' + labels[state.picks[index]] + '. ' + labels[state.flips[index]] + ' was Claude Code. '
+        + labels[1 - state.flips[index]] + ' was Codex.';
+      const brief = document.createElement('p');
+      brief.className = 'brief';
+      brief.textContent = round.brief;
+      const replay = document.createElement('button');
+      replay.type = 'button';
+      replay.textContent = 'Reopen pair';
+      replay.addEventListener('click', () => roundPage(index, true));
+      body.append(who, brief, replay);
+      answer.append(summary, body);
+      return answer;
+    });
+    byId('answers').replaceChildren(...rows);
+    const totals = [...tiers].map(([name, count]) => {
+      const stat = document.createElement('span');
+      stat.textContent = name + ': ' + count.right + ' / ' + count.total;
+      return stat;
+    });
+    byId('breakdown').replaceChildren(...totals);
+    if (focus) byId('score').focus();
+  }
+
+  function openPreview(preview) {
+    expanded = preview;
+    preview.panel.classList.add('is-expanded');
+    preview.expand.textContent = 'Close preview';
+    document.body.classList.add('has-expanded');
+    for (const other of previews) {
+      if (other !== preview) other.panel.inert = true;
+    }
+    byId('choices').inert = true;
+    byId('feedback').inert = true;
+    byId('review-actions').inert = true;
+    preview.expand.focus();
+  }
+
+  function closePreview(focus = true) {
+    if (!expanded) return;
+    expanded.panel.classList.remove('is-expanded');
+    expanded.expand.textContent = 'Expand ' + expanded.side.toUpperCase();
+    document.body.classList.remove('has-expanded');
+    for (const preview of previews) preview.panel.inert = false;
+    byId('choices').inert = false;
+    byId('feedback').inert = false;
+    byId('review-actions').inert = false;
+    if (focus) expanded.expand.focus();
+    expanded = null;
+  }
+
+  const resize = new ResizeObserver((entries) => {
+    for (const entry of entries) {
+      if (entry.contentRect.width) {
+        const width = Number(getComputedStyle(entry.target).getPropertyValue('--preview-width'));
+        entry.target.style.setProperty('--preview-scale', entry.contentRect.width / width);
+      }
+    }
+  });
+  previews.forEach((preview, index) => {
+    resize.observe(preview.stage);
+    preview.choice.addEventListener('click', () => choose(index));
+    preview.expand.addEventListener('click', () => expanded ? closePreview() : openPreview(preview));
+  });
+
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && expanded) closePreview();
+    if (expanded || byId('play').hidden ||
+        event.ctrlKey || event.metaKey || event.altKey || event.repeat || event.defaultPrevented) return;
+    const key = event.key.toLowerCase();
+    if (key === 'a' || key === 'b') {
+      choose(key === 'a' ? 0 : 1);
+    } else if (key === 'enter' && !byId('feedback').hidden && !event.target.closest('button, summary')) {
+      event.preventDefault();
+      byId('commit').click();
+    }
+  });
+  byId('commit').addEventListener('click', () => {
+    if (!state.showingAnswer) return;
+    state.showingAnswer = false;
+    saveState();
+    if (state.picks.length === rounds.length) scorePage();
+    else roundPage(state.picks.length);
+  });
+  byId('back').addEventListener('click', () => scorePage());
+  byId('reload').addEventListener('click', () => location.reload());
+  byId('restart').addEventListener('click', () => {
+    state = freshState();
+    saveState();
+    roundPage(0);
+  });
+
+  saveState();
+  if (state.showingAnswer) roundPage(state.picks.length - 1, false, false);
+  else if (state.picks.length === rounds.length) scorePage(false);
+  else roundPage(state.picks.length, false, false);
+</script>
+</body>
+</html>

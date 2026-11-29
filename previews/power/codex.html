@@ -1,0 +1,836 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<link rel="icon" href="data:,">
+<title>Nacre Island Grid Dispatch</title>
+<style>
+  html, body { margin: 0; min-height: 100%; background: #f2f6f6; }
+</style>
+</head>
+<body>
+<nacre-dispatch></nacre-dispatch>
+<script>
+class NacreDispatch extends HTMLElement {
+  static capacity = 14;
+  static initialCharge = 9.8;
+  static batteryLimit = 4;
+
+  static demandProfile = [
+    3.9, 3.6, 3.4, 3.3, 3.4, 3.8, 4.6, 5.5, 5.9, 5.4, 5.0, 4.9,
+    5.0, 5.1, 5.2, 5.4, 5.8, 6.4, 6.9, 7.0, 6.4, 5.6, 4.9, 4.3
+  ];
+
+  static weather = {
+    coastal: {
+      wind: [
+        3.3, 3.5, 3.7, 3.6, 3.4, 3.2, 3.5, 3.8, 4.0, 3.7, 3.4, 3.1,
+        2.9, 2.8, 3.0, 3.1, 3.0, 3.2, 3.7, 4.2, 4.4, 4.2, 4.4, 4.1
+      ],
+      solarPeak: 5.4,
+      seed: 1709
+    },
+    clear: {
+      wind: [
+        2.7, 2.9, 3.0, 3.2, 3.2, 3.0, 2.8, 2.6, 2.4, 2.2, 2.0, 1.9,
+        1.8, 1.8, 2.0, 2.2, 2.6, 2.9, 3.1, 3.3, 3.5, 3.8, 3.7, 3.6
+      ],
+      solarPeak: 6.7,
+      seed: 4087
+    },
+    squalls: {
+      wind: [
+        4.5, 5.7, 6.0, 4.7, 3.9, 3.5, 4.1, 5.2, 6.4, 5.7, 4.2, 3.3,
+        3.0, 4.0, 5.7, 6.1, 4.9, 3.0, 2.6, 4.5, 5.8, 6.3, 5.2, 4.1
+      ],
+      cloud: [
+        1, 1, 1, 1, 1, 1, .65, .49, .30, .35, .72, .88,
+        .95, .83, .46, .32, .56, .81, .88, 1, 1, 1, 1, 1
+      ],
+      solarPeak: 5.6,
+      seed: 9211
+    }
+  };
+
+  constructor() {
+    super();
+    this.attachShadow({ mode: 'open' });
+    this.shadowRoot.innerHTML = `
+      <style>
+        :host {
+          --ink: #172e43;
+          --muted: #4c6372;
+          --teal: #086b68;
+          --teal-dark: #075854;
+          --line: #dbe5e7;
+          --surface: #fff;
+          display: block;
+          min-height: 100vh;
+          color: var(--ink);
+          font: 14px/1.4 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        }
+        *, *::before, *::after { box-sizing: border-box; }
+        h1, h2, p { margin: 0; }
+        button, select, input { font: inherit; }
+        button, select, input[type="range"] { cursor: pointer; }
+        :is(button, select, input, canvas, .table-scroll):focus-visible {
+          outline: 2px solid var(--teal);
+          outline-offset: 3px;
+        }
+        .wrap { width: min(1220px, calc(100% - 64px)); margin-inline: auto; }
+        .masthead { background: var(--surface); border-bottom: 1px solid var(--line); }
+        .masthead .wrap {
+          min-height: 58px;
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 12px;
+        }
+        .brand { display: flex; align-items: center; gap: 10px; font-size: 15px; font-weight: 750; }
+        .brand-mark {
+          display: grid;
+          place-items: center;
+          width: 31px;
+          height: 31px;
+          border-radius: 8px;
+          background: var(--ink);
+        }
+        .brand-mark::before {
+          content: "";
+          width: 15px;
+          height: 18px;
+          background: #9ce4d4;
+          clip-path: polygon(56% 0, 9% 57%, 44% 57%, 32% 100%, 94% 38%, 57% 38%, 71% 0);
+        }
+        .status {
+          display: inline-flex;
+          align-items: center;
+          gap: 7px;
+          padding: 5px 10px;
+          border: 1px solid #d2e5e3;
+          border-radius: 99px;
+          color: #21605d;
+          background: #f1f8f7;
+          font-size: 11px;
+          font-weight: 700;
+        }
+        .status::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: #397d76; }
+        .status[data-mode="running"] { color: #fff; background: var(--teal); border-color: var(--teal); }
+        .status[data-mode="running"]::before { background: #bdeee3; }
+        main { padding-block: 24px 30px; }
+        .hero { display: flex; justify-content: space-between; align-items: center; gap: 18px; margin-bottom: 19px; }
+        h1 { font-size: clamp(28px, 4.2vw, 40px); letter-spacing: -.055em; line-height: 1.04; font-weight: 760; }
+        .hero p { margin-top: 7px; color: var(--muted); font-size: 13px; }
+        .clock { flex: 0 0 162px; }
+        .clock-top { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+        .clock-label { color: var(--muted); font-size: 11px; font-weight: 650; }
+        .clock-time { font-size: 22px; font-weight: 750; letter-spacing: -.05em; font-variant-numeric: tabular-nums; }
+        .track { height: 5px; border-radius: 6px; background: #dce8e9; overflow: hidden; }
+        .track span { display: block; height: 100%; width: 0; border-radius: inherit; background: #258b82; transition: width .2s ease; }
+        .clock-caption { margin-top: 4px; color: var(--muted); font-size: 11px; }
+        .metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 15px; }
+        .metric, .panel { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; }
+        .metric { min-width: 0; padding: 10px 14px; }
+        .metric-title { display: flex; gap: 7px; align-items: center; color: var(--muted); font-size: 11px; font-weight: 700; }
+        .metric-mark { width: 7px; height: 7px; flex: 0 0 7px; background: #338e84; border-radius: 2px; }
+        .metric:nth-child(2) .metric-mark { background: var(--ink); }
+        .metric:nth-child(4) .metric-mark { background: white; border: 1px solid #476477; }
+        .metric[data-alert="true"] .metric-mark { background: var(--ink); }
+        .metric-number { display: flex; gap: 4px; align-items: baseline; margin-top: 2px; }
+        .metric-number strong { font-size: 27px; line-height: 1.12; letter-spacing: -.05em; font-weight: 750; font-variant-numeric: tabular-nums; }
+        .metric-number small { color: var(--muted); font-size: 11px; font-weight: 650; }
+        .metric-description { margin-top: 3px; color: var(--muted); font-size: 11px; }
+        .battery-detail { display: flex; align-items: center; gap: 9px; }
+        .battery-meter { flex: 1; max-width: 65px; height: 4px; }
+        .board { display: grid; grid-template-columns: minmax(0, 2.15fr) minmax(255px, 1fr); gap: 15px; }
+        .panel { min-width: 0; }
+        .chart-panel { padding: 14px 16px 9px; }
+        .panel-head { display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 8px 12px; }
+        h2 { font-size: 18px; line-height: 1.23; font-weight: 740; letter-spacing: -.025em; }
+        .subhead { margin-top: 3px; color: var(--muted); font-size: 11px; }
+        .legend { display: flex; align-items: center; gap: 12px; margin-top: 5px; color: var(--muted); font-size: 11px; font-weight: 650; }
+        .legend span { display: inline-flex; align-items: center; gap: 5px; }
+        .swatch { display: inline-block; width: 12px; height: 8px; border-radius: 2px; }
+        .swatch.wind { background: #a8d8cf; border: 1px solid #51978c; }
+        .swatch.solar { background: #e0f1ec; border: 1px solid #8cbaaf; }
+        .swatch.demand { height: 2px; background: #253c55; }
+        .plot { margin-top: 8px; height: 220px; }
+        canvas { display: block; width: 100%; height: 100%; touch-action: pan-y; }
+        .chart-readout {
+          display: flex;
+          align-items: baseline;
+          flex-wrap: wrap;
+          gap: 3px 13px;
+          min-height: 30px;
+          margin-top: 3px;
+          padding-top: 7px;
+          border-top: 1px solid #e6eeee;
+          color: var(--muted);
+          font-size: 11px;
+          font-variant-numeric: tabular-nums;
+        }
+        .chart-readout strong { color: var(--ink); font-weight: 720; }
+        .chart-reading { white-space: nowrap; }
+        .chart-reading:first-child { display: inline-flex; gap: 5px; align-items: baseline; }
+        .controls { padding: 14px 15px 13px; display: flex; flex-direction: column; }
+        .controls .panel-head { align-items: center; }
+        .reset {
+          display: inline-flex;
+          align-items: center;
+          gap: 5px;
+          color: var(--teal-dark);
+          background: transparent;
+          border: 0;
+          border-radius: 5px;
+          padding: 3px 4px;
+          font-size: 11px;
+          font-weight: 720;
+        }
+        .reset:hover { background: #edf6f4; }
+        .reset-icon { font-size: 16px; line-height: 1; }
+        .settings { display: grid; gap: 10px; margin-top: 12px; }
+        .field label, .reserve label { display: block; margin-bottom: 4px; font-size: 11px; font-weight: 720; }
+        .select-wrap { position: relative; }
+        .select-wrap::after {
+          position: absolute;
+          right: 13px;
+          top: 12px;
+          width: 7px;
+          height: 7px;
+          content: "";
+          border-right: 1.5px solid #3e5d70;
+          border-bottom: 1.5px solid #3e5d70;
+          transform: rotate(45deg);
+          pointer-events: none;
+        }
+        select {
+          width: 100%;
+          height: 34px;
+          appearance: none;
+          border: 1px solid #d3dfe3;
+          border-radius: 7px;
+          background: #f9fbfb;
+          padding: 0 28px 0 10px;
+          color: var(--ink);
+          font-size: 12px;
+          font-weight: 620;
+        }
+        select:hover:enabled { border-color: #6d9d9a; }
+        .reserve { margin-top: 1px; }
+        .reserve-heading { display: flex; justify-content: space-between; align-items: baseline; }
+        .reserve output { color: var(--teal-dark); font-weight: 750; font-size: 12px; font-variant-numeric: tabular-nums; }
+        .reserve input { display: block; width: 100%; height: 19px; margin: 0; accent-color: var(--teal); }
+        .reserve p { margin-top: 2px; color: var(--muted); font-size: 11px; }
+        .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: auto; padding-top: 13px; }
+        .action {
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          gap: 7px;
+          min-height: 36px;
+          padding: 5px 6px;
+          border: 1px solid #cbdcde;
+          border-radius: 7px;
+          background: #fff;
+          color: var(--ink);
+          font-size: 12px;
+          font-weight: 730;
+          white-space: nowrap;
+        }
+        .action:hover:enabled { background: #edf6f4; border-color: #9ebfbb; }
+        .action.primary { color: #fff; background: var(--teal); border-color: var(--teal); }
+        .action.primary:hover:enabled { background: var(--teal-dark); }
+        :is(button, select, input):disabled { cursor: default; opacity: .58; }
+        .button-icon { display: inline-block; width: 10px; height: 10px; background: currentColor; }
+        .button-icon.step { clip-path: polygon(0 0, 64% 50%, 0 100%, 0 0, 81% 0, 100% 0, 100% 100%, 81% 100%, 81% 0); }
+        .button-icon.play { clip-path: polygon(10% 0, 95% 50%, 10% 100%); }
+        .button-icon.pause { clip-path: polygon(12% 0, 36% 0, 36% 100%, 12% 100%, 12% 0, 64% 0, 88% 0, 88% 100%, 64% 100%, 64% 0); }
+        .log { margin-top: 15px; overflow: hidden; }
+        .log .panel-head { padding: 12px 16px 10px; align-items: center; }
+        .log-note { color: var(--muted); font-size: 11px; }
+        .table-scroll { overflow-x: auto; }
+        .table-scroll:focus-visible { outline-offset: -2px; }
+        table { width: 100%; min-width: 610px; border-collapse: collapse; text-align: left; font-size: 12px; }
+        th, td { padding: 7px 12px; border-top: 1px solid #e5eeee; white-space: nowrap; }
+        th:first-child, td:first-child { padding-left: 16px; }
+        thead { color: #435e6e; background: #f5f9f9; }
+        thead th { font-size: 11px; font-weight: 720; }
+        tbody th { font-weight: 730; }
+        tbody td, tbody th { font-variant-numeric: tabular-nums; }
+        tbody tr:hover { background: #f6faf9; }
+        .row-status { display: inline-block; padding: 2px 7px; border-radius: 5px; font-size: 10px; font-weight: 720; }
+        .row-status.served { background: #e6f4f0; color: #175e56; }
+        .row-status.shortfall { background: #243c53; color: #fff; }
+        .row-status.forecast { background: #edf3f5; color: #405d6c; }
+        .sr-only {
+          position: absolute;
+          width: 1px;
+          height: 1px;
+          overflow: hidden;
+          clip-path: inset(50%);
+          white-space: nowrap;
+        }
+        @media (max-width: 760px) {
+          .wrap { width: calc(100% - 36px); }
+          .board { grid-template-columns: minmax(0, 1fr); }
+        }
+        @media (max-width: 520px) {
+          .wrap { width: calc(100% - 24px); }
+          main { padding-top: 19px; }
+          .hero { align-items: flex-start; gap: 12px; }
+          .hero p { max-width: 24ch; }
+          .clock { flex-basis: 110px; }
+          .clock-time { font-size: 19px; }
+          .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+          .metric { padding-inline: 10px; }
+          .chart-panel { padding-inline: 11px; }
+          .plot { height: 204px; }
+          .legend { gap: 8px; }
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .track span { transition: none; }
+        }
+      </style>
+
+      <header class="masthead">
+        <div class="wrap">
+          <div class="brand"><span class="brand-mark" aria-hidden="true"></span>Nacre Island</div>
+          <span class="status" id="status" role="status">Ready to dispatch</span>
+        </div>
+      </header>
+
+      <main class="wrap">
+        <div class="hero">
+          <div>
+            <h1>Island dispatch</h1>
+            <p>Keep the island powered for all 24 hours.</p>
+          </div>
+          <div class="clock">
+            <div class="clock-top">
+              <span class="clock-label">Shift clock</span>
+              <strong class="clock-time" id="clock">00:00</strong>
+            </div>
+            <div class="track" id="shift-progress" role="progressbar" aria-label="Hours dispatched" aria-valuemin="0" aria-valuemax="24" aria-valuenow="0"><span id="progress-fill"></span></div>
+            <p class="clock-caption" id="clock-caption">0 of 24 hours dispatched</p>
+          </div>
+        </div>
+
+        <section class="metrics" aria-label="Grid metrics">
+          <div class="metric">
+            <h2 class="metric-title"><span class="metric-mark" aria-hidden="true"></span>Renewable output</h2>
+            <div class="metric-number"><strong id="generation"></strong><small>MW</small></div>
+            <p class="metric-description" id="generation-detail"></p>
+          </div>
+          <div class="metric">
+            <h2 class="metric-title"><span class="metric-mark" aria-hidden="true"></span>Island demand</h2>
+            <div class="metric-number"><strong id="demand-now"></strong><small>MW</small></div>
+            <p class="metric-description" id="demand-detail"></p>
+          </div>
+          <div class="metric">
+            <h2 class="metric-title"><span class="metric-mark" aria-hidden="true"></span>Battery charge</h2>
+            <div class="metric-number"><strong id="battery"></strong><small>%</small></div>
+            <div class="metric-description battery-detail">
+              <span id="battery-detail"></span>
+              <div class="battery-meter track" aria-hidden="true"><span id="battery-fill"></span></div>
+            </div>
+          </div>
+          <div class="metric" id="loss-card">
+            <h2 class="metric-title"><span class="metric-mark" aria-hidden="true"></span>Unserved energy</h2>
+            <div class="metric-number"><strong id="unserved"></strong><small>MWh</small></div>
+            <p class="metric-description" id="unserved-detail"></p>
+          </div>
+        </section>
+
+        <div class="board">
+          <section class="panel chart-panel" aria-labelledby="chart-heading">
+            <div class="panel-head">
+              <div>
+                <h2 id="chart-heading">Supply &amp; demand</h2>
+                <p class="subhead">Hourly power in MW</p>
+              </div>
+              <div class="legend" aria-label="Chart legend">
+                <span><i class="swatch wind" aria-hidden="true"></i>Wind</span>
+                <span><i class="swatch solar" aria-hidden="true"></i>Solar</span>
+                <span><i class="swatch demand" aria-hidden="true"></i>Demand</span>
+              </div>
+            </div>
+            <div class="plot">
+              <canvas id="chart" role="img" tabindex="0" aria-describedby="chart-help">Wind, solar and demand by hour. Dispatched values are listed in the dispatch log.</canvas>
+            </div>
+            <span id="chart-help" class="sr-only">Use the left and right arrow keys to inspect the hourly values. Home and End jump to the start and end of the shift.</span>
+            <div class="chart-readout" id="chart-reading"></div>
+          </section>
+
+          <section class="panel controls" aria-labelledby="controls-heading">
+            <div class="panel-head">
+              <h2 id="controls-heading">Dispatch controls</h2>
+              <button class="reset" id="reset" type="button"><span class="reset-icon" aria-hidden="true">↺</span>Reset</button>
+            </div>
+            <div class="settings">
+              <div class="field">
+                <label for="weather">Weather preset</label>
+                <div class="select-wrap">
+                  <select id="weather">
+                    <option value="coastal">Coastal breeze</option>
+                    <option value="clear">Clear and calm</option>
+                    <option value="squalls">Passing squalls</option>
+                  </select>
+                </div>
+              </div>
+              <div class="field">
+                <label for="demand">Demand setting</label>
+                <div class="select-wrap">
+                  <select id="demand">
+                    <option value="1">Standard</option>
+                    <option value="0.86">Conservation (−14%)</option>
+                    <option value="1.16">High demand (+16%)</option>
+                  </select>
+                </div>
+              </div>
+              <div class="reserve">
+                <div class="reserve-heading">
+                  <label for="reserve">Battery reserve</label>
+                  <output id="reserve-value" for="reserve">20%</output>
+                </div>
+                <input id="reserve" type="range" min="0" max="80" step="5" value="20" aria-describedby="reserve-detail">
+                <p id="reserve-detail"></p>
+              </div>
+            </div>
+            <div class="actions">
+              <button class="action" id="step" type="button"><span class="button-icon step" aria-hidden="true"></span>Step hour</button>
+              <button class="action primary" id="run" type="button"><span class="button-icon play" id="run-icon" aria-hidden="true"></span><span id="run-label">Run shift</span></button>
+            </div>
+          </section>
+        </div>
+
+        <section class="panel log" aria-labelledby="log-heading">
+          <div class="panel-head">
+            <h2 id="log-heading">Dispatch log</h2>
+            <p class="log-note" id="log-note">First hour preview</p>
+          </div>
+          <div class="table-scroll" role="region" aria-label="Hourly dispatch results" tabindex="0">
+            <table aria-label="Hourly dispatch">
+              <thead>
+                <tr>
+                  <th scope="col">Hour</th>
+                  <th scope="col">Wind</th>
+                  <th scope="col">Solar</th>
+                  <th scope="col">Demand</th>
+                  <th scope="col">Battery flow</th>
+                  <th scope="col">Unmet</th>
+                  <th scope="col">Status</th>
+                </tr>
+              </thead>
+              <tbody id="log-rows"></tbody>
+            </table>
+          </div>
+        </section>
+        <p class="sr-only" role="status" id="announcement"></p>
+      </main>
+    `;
+
+    this.ui = Object.fromEntries(
+      [...this.shadowRoot.querySelectorAll('[id]')].map(element => [element.id, element])
+    );
+    this.history = [];
+    this.charge = NacreDispatch.initialCharge;
+    this.timer = null;
+    this.inspectHour = null;
+    this.forecast = [];
+    this.geometry = null;
+    this.resizeObserver = new ResizeObserver(() => this.drawChart());
+
+    for (const setting of [this.ui.weather, this.ui.demand]) {
+      setting.addEventListener('change', () => {
+        this.buildForecast();
+        this.inspectHour = this.history.length;
+        this.render();
+        this.announce(`Forecast updated from ${this.hourLabel(this.history.length)}.`);
+      });
+    }
+
+    this.ui.reserve.addEventListener('input', () => this.render());
+    this.ui.step.addEventListener('click', () => this.advance(true));
+    this.ui.run.addEventListener('click', () => this.toggleRun());
+    this.ui.reset.addEventListener('click', () => this.resetShift());
+
+    this.ui.chart.addEventListener('pointermove', event => {
+      if (event.pointerType !== 'touch') this.inspectPointer(event);
+    });
+    this.ui.chart.addEventListener('pointerdown', event => this.inspectPointer(event));
+    this.ui.chart.addEventListener('pointerleave', event => {
+      if (event.pointerType !== 'touch') this.clearInspection();
+    });
+    this.ui.chart.addEventListener('blur', () => this.clearInspection());
+    this.ui.chart.addEventListener('keydown', event => {
+      const hour = this.selectedHour;
+      const target = {
+        ArrowLeft: hour - 1,
+        ArrowRight: hour + 1,
+        Home: 0,
+        End: 23
+      }[event.key];
+      if (Number.isInteger(target)) {
+        event.preventDefault();
+        this.setInspection(target, true);
+      } else if (event.key === 'Escape') {
+        this.clearInspection();
+      }
+    });
+
+    this.buildForecast();
+  }
+
+  connectedCallback() {
+    this.resizeObserver.observe(this.ui.chart);
+    this.render();
+  }
+
+  disconnectedCallback() {
+    this.resizeObserver.disconnect();
+    this.stopRun();
+  }
+
+  get reserveEnergy() {
+    return NacreDispatch.capacity * Number(this.ui.reserve.value) / 100;
+  }
+
+  get selectedHour() {
+    return this.inspectHour ?? Math.max(0, this.history.length - 1);
+  }
+
+  hourLabel(hour) {
+    return String(hour).padStart(2, '0') + ':00';
+  }
+
+  format(value) {
+    return value.toFixed(1);
+  }
+
+  announce(message) {
+    this.ui.announcement.textContent = message;
+  }
+
+  buildForecast() {
+    const weather = NacreDispatch.weather[this.ui.weather.value];
+    const demandScale = Number(this.ui.demand.value);
+    let seed = weather.seed;
+    let demandSeed = 3119;
+    const roundPower = value => Math.round(value * 10) / 10;
+
+    this.forecast = NacreDispatch.demandProfile.map((base, hour) => {
+      seed = (Math.imul(1664525, seed) + 1013904223) >>> 0;
+      demandSeed = (Math.imul(1664525, demandSeed) + 1013904223) >>> 0;
+      const windVariation = (seed / 4294967296 - 0.5) * 0.32;
+      const demandVariation = (demandSeed / 4294967296 - 0.5) * 0.18;
+      const midpoint = hour + 0.5;
+      const sunAngle = Math.PI * (midpoint - 6.2) / 12.6;
+      const daylight = sunAngle > 0 && sunAngle < Math.PI ? Math.sin(sunAngle) : 0;
+      const wind = roundPower(weather.wind[hour] + windVariation);
+      const solar = roundPower(weather.solarPeak * Math.pow(daylight, 1.3) * (weather.cloud?.[hour] ?? 1));
+      const demand = roundPower((base + demandVariation) * demandScale);
+      return { hour, wind, solar, demand };
+    });
+  }
+
+  dispatch(profile) {
+    const { wind, solar, demand } = profile;
+    const generation = wind + solar;
+    const surplus = Math.max(0, generation - demand);
+    const deficit = Math.max(0, demand - generation);
+    const available = Math.max(0, this.charge - this.reserveEnergy);
+    // An interval lasts one hour, so average MW multiplied by one hour gives MWh.
+    const chargeIn = Math.min(surplus, NacreDispatch.batteryLimit, NacreDispatch.capacity - this.charge);
+    const discharge = Math.min(deficit, NacreDispatch.batteryLimit, available);
+    const endCharge = this.charge + chargeIn - discharge;
+    const unmet = Math.max(0, deficit - discharge);
+    return { ...profile, generation, chargeIn, discharge, endCharge, unmet: unmet > 1e-8 ? unmet : 0 };
+  }
+
+  advance(manual = false) {
+    const hour = this.history.length;
+    if (hour >= 24) return;
+
+    const result = this.dispatch(this.forecast[hour]);
+    this.history.push(result);
+    this.charge = result.endCharge;
+    this.inspectHour = null;
+
+    if (this.history.length === 24) {
+      this.stopRun();
+      const failedHours = this.history.filter(row => row.unmet > 0).length;
+      this.announce(failedHours === 0
+        ? 'Shift complete. The island stayed powered for all 24 hours.'
+        : `Shift complete. ${failedHours} of 24 hours had a shortfall.`);
+    } else if (manual) {
+      this.announce(result.unmet
+        ? `${this.hourLabel(hour)} dispatched. ${this.format(result.unmet)} megawatt-hours unserved.`
+        : `${this.hourLabel(hour)} dispatched. All demand served.`);
+    }
+
+    this.render();
+  }
+
+  stopRun() {
+    if (this.timer !== null) window.clearInterval(this.timer);
+    this.timer = null;
+  }
+
+  toggleRun() {
+    if (this.history.length >= 24) return;
+    if (this.timer !== null) {
+      this.stopRun();
+      this.render();
+      return;
+    }
+    this.timer = window.setInterval(() => this.advance(), 440);
+    this.advance();
+  }
+
+  resetShift() {
+    this.stopRun();
+    this.history = [];
+    this.charge = NacreDispatch.initialCharge;
+    this.inspectHour = null;
+    this.render();
+    this.announce('Shift reset to midnight. Battery charge restored to 70 percent.');
+  }
+
+  render() {
+    const ui = this.ui;
+    const hours = this.history.length;
+    const current = this.history.at(-1) ?? this.dispatch(this.forecast[0]);
+    const unserved = this.history.reduce((sum, row) => sum + row.unmet, 0);
+    const failedHours = this.history.filter(row => row.unmet > 0).length;
+    const running = this.timer !== null;
+    const complete = hours === 24;
+    const phase = hours ? 'dispatched' : 'forecast';
+
+    ui.status.textContent = complete ? 'Shift complete' : running ? 'Dispatch running' : hours ? 'Dispatch paused' : 'Ready to dispatch';
+    ui.status.dataset.mode = running ? 'running' : 'idle';
+    ui.clock.textContent = this.hourLabel(hours);
+    ui['shift-progress'].setAttribute('aria-valuenow', String(hours));
+    ui['progress-fill'].style.width = `${hours / 24 * 100}%`;
+    ui['clock-caption'].textContent = complete
+      ? `${24 - failedHours} of 24 hours fully served`
+      : `${hours} of 24 hours dispatched`;
+
+    ui.generation.textContent = this.format(current.generation);
+    ui['generation-detail'].textContent = `${this.format(current.wind)} wind · ${this.format(current.solar)} solar`;
+    ui['demand-now'].textContent = this.format(current.demand);
+    ui['demand-detail'].textContent = `${this.hourLabel(current.hour)} ${phase}`;
+    const chargePercent = this.charge / NacreDispatch.capacity * 100;
+    ui.battery.textContent = Math.round(chargePercent);
+    ui['battery-detail'].textContent = `${this.format(this.charge)} / ${NacreDispatch.capacity} MWh`;
+    ui['battery-fill'].style.width = `${chargePercent}%`;
+    ui.unserved.textContent = this.format(unserved);
+    ui['unserved-detail'].textContent = failedHours
+      ? `Shortfall in ${failedHours} ${failedHours === 1 ? 'hour' : 'hours'}`
+      : 'Across the shift';
+    ui['loss-card'].dataset.alert = String(failedHours > 0);
+
+    ui['reserve-value'].textContent = `${ui.reserve.value}%`;
+    ui['reserve-detail'].textContent = `Discharge stops at ${this.format(this.reserveEnergy)} MWh.`;
+    ui.reserve.setAttribute('aria-valuetext', `${ui.reserve.value} percent`);
+    for (const control of [ui.weather, ui.demand, ui.reserve]) control.disabled = complete;
+    ui.step.disabled = running || complete;
+    ui.run.disabled = complete;
+    ui['run-label'].textContent = complete ? 'Shift ended' : running ? 'Pause' : hours ? 'Resume' : 'Run shift';
+    ui['run-icon'].className = `button-icon ${running ? 'pause' : 'play'}`;
+
+    ui['log-note'].textContent = hours
+      ? `${hours} ${hours === 1 ? 'hour' : 'hours'} dispatched · Newest first`
+      : 'First hour preview';
+    const rows = hours ? this.history.slice().reverse() : [current];
+    ui['log-rows'].innerHTML = rows.map(row => {
+      const flow = row.discharge > 1e-8 ? `${this.format(row.discharge)} MW out`
+        : row.chargeIn > 1e-8 ? `${this.format(row.chargeIn)} MW in` : 'Idle';
+      const state = !hours ? 'forecast' : row.unmet > 0 ? 'shortfall' : 'served';
+      const label = { forecast: 'Forecast', shortfall: 'Shortfall', served: 'Fully served' }[state];
+      return `<tr>
+        <th scope="row">${this.hourLabel(row.hour)}</th>
+        <td>${this.format(row.wind)} MW</td>
+        <td>${this.format(row.solar)} MW</td>
+        <td>${this.format(row.demand)} MW</td>
+        <td>${flow}</td>
+        <td>${this.format(row.unmet)} MW</td>
+        <td><span class="row-status ${state}">${label}</span></td>
+      </tr>`;
+    }).join('');
+
+    this.drawChart();
+  }
+
+  inspectPointer(event) {
+    if (!this.geometry) return;
+    const bounds = this.ui.chart.getBoundingClientRect();
+    const { left, hourWidth } = this.geometry;
+    this.setInspection(Math.floor((event.clientX - bounds.left - left) / hourWidth));
+  }
+
+  setInspection(hour, speak = false) {
+    const target = Math.max(0, Math.min(23, hour));
+    if (this.inspectHour === target) return;
+    this.inspectHour = target;
+    this.drawChart();
+    if (speak) this.announce(this.ui.chart.getAttribute('aria-label'));
+  }
+
+  clearInspection() {
+    if (this.inspectHour === null) return;
+    this.inspectHour = null;
+    this.drawChart();
+  }
+
+  drawChart() {
+    const canvas = this.ui.chart;
+    const { width, height } = canvas.getBoundingClientRect();
+    if (width < 50 || height < 50) return;
+
+    const ratio = Math.min(window.devicePixelRatio || 1, 3);
+    const pixelWidth = Math.round(width * ratio);
+    const pixelHeight = Math.round(height * ratio);
+    if (canvas.width !== pixelWidth) canvas.width = pixelWidth;
+    if (canvas.height !== pixelHeight) canvas.height = pixelHeight;
+
+    const context = canvas.getContext('2d');
+    if (!context) return;
+    context.setTransform(pixelWidth / width, 0, 0, pixelHeight / height, 0, 0);
+    context.clearRect(0, 0, width, height);
+    context.font = '10px system-ui, sans-serif';
+    context.lineJoin = 'round';
+    context.lineCap = 'round';
+
+    const series = this.forecast.map((row, hour) => this.history[hour] ?? row);
+    const selected = series[this.selectedHour];
+    const recorded = selected.hour < this.history.length;
+    const selectedPhase = recorded ? 'Dispatched' : 'Forecast';
+
+    const left = 28;
+    const right = width - 15;
+    const top = 11;
+    const bottom = height - 23;
+    const hourWidth = (right - left) / 24;
+    this.geometry = { left, hourWidth };
+
+    const maxValue = Math.max(8, ...series.map(row => Math.max(row.wind + row.solar, row.demand)));
+    const ceiling = Math.ceil(maxValue / 2) * 2;
+    const x = hour => left + (hour + 0.5) * hourWidth;
+    const y = power => bottom - power / ceiling * (bottom - top);
+
+    context.fillStyle = '#f9fbfb';
+    context.fillRect(left, top, right - left, bottom - top);
+    context.fillStyle = '#edf6f4';
+    context.fillRect(left, top, this.history.length * hourWidth, bottom - top);
+
+    context.lineWidth = 1;
+    context.textBaseline = 'middle';
+    context.textAlign = 'right';
+    for (let value = 0; value <= ceiling; value += 2) {
+      const level = y(value);
+      context.strokeStyle = value === 0 ? '#c6d7d9' : '#dfe9e9';
+      context.beginPath();
+      context.moveTo(left, level);
+      context.lineTo(right, level);
+      context.stroke();
+      context.fillStyle = '#4c6372';
+      context.fillText(String(value), left - 8, level);
+    }
+
+    context.textBaseline = 'top';
+    context.textAlign = 'center';
+    const tickStep = width < 380 ? 6 : 4;
+    for (let hour = 0; hour <= 24; hour += tickStep) {
+      const tick = left + hour * hourWidth;
+      context.strokeStyle = '#e5eeee';
+      context.beginPath();
+      context.moveTo(tick, top);
+      context.lineTo(tick, bottom);
+      context.stroke();
+      context.fillStyle = '#4c6372';
+      context.fillText(String(hour).padStart(2, '0') + ':00', tick, bottom + 7);
+    }
+
+    const wind = row => row.wind;
+    const renewable = row => row.wind + row.solar;
+    const demand = row => row.demand;
+    const last = series.length - 1;
+    const trace = value => {
+      context.moveTo(left, y(value(series[0])));
+      series.forEach((row, hour) => context.lineTo(x(hour), y(value(row))));
+      context.lineTo(right, y(value(series[last])));
+    };
+    const fillBand = (upper, lower, color) => {
+      context.beginPath();
+      trace(upper);
+      context.lineTo(right, y(lower(series[last])));
+      for (let hour = last; hour >= 0; hour--) context.lineTo(x(hour), y(lower(series[hour])));
+      context.lineTo(left, y(lower(series[0])));
+      context.closePath();
+      context.fillStyle = color;
+      context.fill();
+    };
+    const strokeLine = (value, color, lineWidth) => {
+      context.beginPath();
+      trace(value);
+      context.strokeStyle = color;
+      context.lineWidth = lineWidth;
+      context.stroke();
+    };
+
+    fillBand(wind, () => 0, '#a8d8cf');
+    fillBand(renewable, wind, '#e0f1ec');
+    strokeLine(renewable, '#8cbaaf', 1);
+    strokeLine(wind, '#51978c', 1.2);
+
+    const selectedX = x(selected.hour);
+    context.beginPath();
+    context.setLineDash([3, 4]);
+    context.strokeStyle = '#487f7a';
+    context.lineWidth = 1;
+    context.moveTo(selectedX, top);
+    context.lineTo(selectedX, bottom);
+    context.stroke();
+    context.setLineDash([]);
+
+    strokeLine(demand, '#253c55', 2.25);
+    for (const row of this.history) {
+      if (row.unmet === 0 || row.hour === selected.hour) continue;
+      context.beginPath();
+      context.arc(x(row.hour), y(row.demand), 3, 0, Math.PI * 2);
+      context.fillStyle = '#fff';
+      context.fill();
+      context.lineWidth = 1.5;
+      context.strokeStyle = '#253c55';
+      context.stroke();
+    }
+
+    context.beginPath();
+    context.arc(selectedX, y(selected.demand), 4, 0, Math.PI * 2);
+    context.fillStyle = '#253c55';
+    context.fill();
+    context.lineWidth = 1.5;
+    context.strokeStyle = '#fff';
+    context.stroke();
+
+    const loss = recorded && selected.unmet > 0 ? this.format(selected.unmet) : null;
+    this.ui['chart-reading'].innerHTML = `
+      <span class="chart-reading"><strong>${this.hourLabel(selected.hour)}</strong>${selectedPhase}</span>
+      <span class="chart-reading">Wind <strong>${this.format(selected.wind)} MW</strong></span>
+      <span class="chart-reading">Solar <strong>${this.format(selected.solar)} MW</strong></span>
+      <span class="chart-reading">Demand <strong>${this.format(selected.demand)} MW</strong></span>
+      ${loss === null ? '' : `<span class="chart-reading">Unmet <strong>${loss} MW</strong></span>`}
+    `;
+    canvas.setAttribute('aria-label',
+      `${this.hourLabel(selected.hour)} ${selectedPhase}. Wind ${this.format(selected.wind)} megawatts, solar ${this.format(selected.solar)} megawatts, demand ${this.format(selected.demand)} megawatts.` +
+      (loss === null ? '' : ` ${loss} megawatts unmet.`)
+    );
+  }
+}
+
+customElements.define('nacre-dispatch', NacreDispatch);
+</script>
+</body>
+</html>
