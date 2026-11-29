@@ -14,10 +14,22 @@
   :focus-visible { outline: 2px solid #111; outline-offset: 3px; }
   h1, h2, h3, p { margin: 0; }
   [hidden] { display: none !important; }
-  .shell { margin: 0 auto; padding: 1.2rem clamp(1rem, 2.1vw, 2rem) 1rem; max-width: 112rem; }
+  .shell {
+    --round-controls-size: 4.25rem;
+    --round-controls-gap: .85rem;
+    --preview-bar-size: calc(34px + .7rem + 1px);
+    --preview-gap: .75rem;
+    --shell-top: 1.2rem;
+    --shell-bottom: 1rem;
+    --credit-gap: 1rem;
+    margin: 0 auto;
+    padding: var(--shell-top) clamp(1rem, 2.1vw, 2rem) var(--shell-bottom);
+    max-width: 112rem;
+  }
   .masthead { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: .4rem 1rem; border-bottom: 2px solid; padding-bottom: .75rem; }
   .masthead h1 { font-size: clamp(1.45rem, 3vw, 2.35rem); line-height: 1.08; letter-spacing: -.045em; }
   .counter, .preview-name, .score { font-variant-numeric: tabular-nums; }
+  .round-intro { display: flow-root; }
   .round-meta { display: flex; gap: .45rem 1rem; align-items: baseline; flex-wrap: wrap; padding: .85rem 0 .15rem; }
   .round-meta h2 { font-size: 1.2rem; }
   .tier { color: #444; font-size: .9rem; }
@@ -27,8 +39,8 @@
     grid-template-columns: minmax(0, 1fr) 10.5rem minmax(0, 1fr);
     align-items: center;
     gap: .75rem;
-    min-block-size: 4.25rem;
-    margin-top: .85rem;
+    min-block-size: var(--round-controls-size);
+    margin-top: var(--round-controls-gap);
   }
   .choices { display: flex; grid-area: 1 / 1 / 2 / -1; justify-content: center; gap: .6rem; }
   .choices button, .commit { inline-size: min(10.5rem, 45%); box-shadow: 3px 3px 0 #111; }
@@ -39,7 +51,7 @@
   .answer-detail { grid-area: 1 / 3; }
   .commit { grid-area: 1 / 2; justify-self: center; inline-size: 10.5rem; background: #111; color: #fff; }
   .commit:hover:enabled { background: #333; }
-  .preview-grid { --preview-width: 1000; display: grid; position: relative; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; max-inline-size: var(--preview-fit, 100%); margin-inline: auto; }
+  .preview-grid { --preview-width: 1000; display: grid; position: relative; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--preview-gap); margin-inline: auto; }
   .preview-cover { position: absolute; z-index: 1; inset: 0; pointer-events: none; background: #fff; border-top: 2px solid #111; transform-origin: bottom; opacity: 0; }
   .preview { border: 1px solid #111; min-width: 0; background: white; }
   .preview-bar { display: flex; position: relative; gap: .5rem; align-items: center; justify-content: space-between; padding: .35rem .5rem .35rem .65rem; border-bottom: 1px solid #111; }
@@ -57,12 +69,12 @@
   .preview.is-expanded .close-icon { display: block; }
   .preview-name { font-size: 1rem; }
   .stage { width: 100%; position: relative; margin: 0 auto; overflow: hidden; background: white; aspect-ratio: var(--preview-width) / 760; }
-  .stage iframe { display: block; position: absolute; inset: 0; width: calc(var(--preview-width) * 1px); height: 760px; border: 0; transform: scale(var(--preview-scale, .5)); transform-origin: left top; }
+  .stage iframe { display: block; position: absolute; inset: 0; width: calc(var(--preview-width) * 1px); height: 760px; border: 0; transform: scale(.5); transform-origin: left top; }
   .preview.is-expanded { position: fixed; z-index: 2; inset: 0; display: flex; flex-direction: column; }
   .preview.is-expanded .stage { width: min(100%, calc((100dvh - 50px) * var(--preview-width) / 760), 1250px); }
   body.has-expanded { overflow: hidden; }
   .results { max-width: 62rem; }
-  .score { font-size: clamp(2.5rem, 10vw, 5rem); line-height: 1; font-weight: 800; letter-spacing: -.065em; margin-top: 1.25rem; }
+  .score { font-size: clamp(2.5rem, 10vw, 5rem); line-height: 1; font-weight: 800; letter-spacing: -7px; margin-top: 1.25rem; }
   .result-line { font-size: clamp(1.15rem, 3vw, 1.55rem); font-weight: 700; margin-top: .5rem; }
   .categories { margin: 1.25rem 0 1.4rem; }
   .categories h3 { font-size: 1rem; margin-bottom: .35rem; }
@@ -72,7 +84,7 @@
   .brief { white-space: pre-wrap; max-width: 74ch; overflow-wrap: anywhere; }
   .shared-brief .brief { margin-top: .5rem; }
   .waiting { margin-top: 1rem; max-width: 74ch; }
-  .site-credit { border-top: 1px solid #111; margin-top: 1rem; padding-top: .75rem; font-size: .875rem; }
+  .site-credit { border-top: 1px solid #111; margin-top: var(--credit-gap); padding-top: .75rem; font-size: .875rem; }
   .site-credit a { color: inherit; }
   @keyframes stamp-correct {
     0% { opacity: 0; transform: translateY(-.9rem) rotate(-5deg) scale(1.12); }
@@ -97,14 +109,20 @@
   }
   @media (min-width: 761px) {
     .shared-brief .brief { max-block-size: min(6rem, 15dvh); overflow: auto; }
+    .preview-grid {
+      --stage-fit: max(190px, calc(100dvh - var(--chrome-height, 20rem) - var(--shell-top) - var(--shell-bottom) - var(--credit-gap) - var(--round-controls-gap) - var(--preview-bar-size) - 3px));
+      max-inline-size: calc(2 * var(--stage-fit) * 1000 / 760 + var(--preview-gap) + 4px);
+    }
+  }
+  @media (min-width: 1024px) {
+    .masthead h1 { font-size: 2.35rem; }
   }
   @media (min-width: 761px) and (max-height: 800px) {
-    .shell { padding-block: .65rem .5rem; }
+    .shell { --round-controls-size: 3.25rem; --round-controls-gap: .55rem; --shell-top: .65rem; --shell-bottom: .5rem; --credit-gap: .6rem; }
     .masthead { padding-bottom: .45rem; }
     .round-meta { padding-top: .55rem; }
     .task, .shared-brief { margin-bottom: .5rem; }
-    .round-controls { margin-top: .55rem; min-block-size: 3.25rem; }
-    .site-credit { margin-top: .6rem; padding-top: .45rem; }
+    .site-credit { padding-top: .45rem; }
   }
   @media (max-width: 760px) {
     .round-controls { grid-template-columns: minmax(0, 1fr); gap: .6rem; min-block-size: 0; padding: .2rem 0; }
@@ -125,50 +143,54 @@
     <p id="counter" class="counter"></p>
   </header>
   <section id="play" aria-labelledby="brief-title">
-    <div class="round-meta">
-      <h2 id="brief-title" tabindex="-1"></h2>
-      <p id="tier" class="tier"></p>
-    </div>
-    <p class="task" id="task"></p>
-    <details class="shared-brief" id="shared-brief">
-      <summary>Shared brief</summary>
-      <p class="brief" id="brief-copy" tabindex="0"></p>
-    </details>
-    <div class="preview-grid" id="preview-grid">
-      <section class="preview" id="preview-a" aria-labelledby="label-a">
-        <header class="preview-bar">
-          <h3 class="preview-name" id="label-a">A</h3>
-          <button type="button" class="expand" title="Expand preview A" aria-label="Expand preview A">
-            <svg class="expand-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M6 3H3v3m7-3h3v3m0 4v3h-3m-4 0H3v-3"/></svg>
-            <svg class="close-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="m4 4 8 8m0-8-8 8"/></svg>
-          </button>
-        </header>
-        <div class="stage"><iframe title="Preview A" sandbox="allow-scripts allow-forms"></iframe></div>
-      </section>
-      <section class="preview" id="preview-b" aria-labelledby="label-b">
-        <header class="preview-bar">
-          <h3 class="preview-name" id="label-b">B</h3>
-          <button type="button" class="expand" title="Expand preview B" aria-label="Expand preview B">
-            <svg class="expand-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M6 3H3v3m7-3h3v3m0 4v3h-3m-4 0H3v-3"/></svg>
-            <svg class="close-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="m4 4 8 8m0-8-8 8"/></svg>
-          </button>
-        </header>
-        <div class="stage"><iframe title="Preview B" sandbox="allow-scripts allow-forms"></iframe></div>
-      </section>
-      <div class="preview-cover" id="preview-cover" aria-hidden="true"></div>
-    </div>
-    <div class="round-controls">
-      <div id="choices" class="choices" role="group" aria-label="Pick the page Claude built">
-        <button type="button" id="pick-a" aria-keyshortcuts="A" title="Shortcut: A">Claude built A</button>
-        <button type="button" id="pick-b" aria-keyshortcuts="B" title="Shortcut: B">Claude built B</button>
+    <div class="round-intro">
+      <div class="round-meta">
+        <h2 id="brief-title" tabindex="-1"></h2>
+        <p id="tier" class="tier"></p>
       </div>
-      <div id="feedback" class="feedback" hidden>
-        <h3 class="verdict" id="verdict" tabindex="-1"></h3>
-        <div class="answer-detail">
-          <p id="identity"></p>
-          <p id="identity-model" class="tier"></p>
+      <p class="task" id="task"></p>
+      <details class="shared-brief" id="shared-brief">
+        <summary>Shared brief</summary>
+        <p class="brief" id="brief-copy" tabindex="0"></p>
+      </details>
+    </div>
+    <div class="round-area">
+      <div class="preview-grid" id="preview-grid">
+        <section class="preview" id="preview-a" aria-labelledby="label-a">
+          <header class="preview-bar">
+            <h3 class="preview-name" id="label-a">A</h3>
+            <button type="button" class="expand" title="Expand preview A" aria-label="Expand preview A">
+              <svg class="expand-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M6 3H3v3m7-3h3v3m0 4v3h-3m-4 0H3v-3"/></svg>
+              <svg class="close-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="m4 4 8 8m0-8-8 8"/></svg>
+            </button>
+          </header>
+          <div class="stage"><iframe title="Preview A" sandbox="allow-scripts allow-forms"></iframe></div>
+        </section>
+        <section class="preview" id="preview-b" aria-labelledby="label-b">
+          <header class="preview-bar">
+            <h3 class="preview-name" id="label-b">B</h3>
+            <button type="button" class="expand" title="Expand preview B" aria-label="Expand preview B">
+              <svg class="expand-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M6 3H3v3m7-3h3v3m0 4v3h-3m-4 0H3v-3"/></svg>
+              <svg class="close-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="m4 4 8 8m0-8-8 8"/></svg>
+            </button>
+          </header>
+          <div class="stage"><iframe title="Preview B" sandbox="allow-scripts allow-forms"></iframe></div>
+        </section>
+        <div class="preview-cover" id="preview-cover" aria-hidden="true"></div>
+      </div>
+      <div class="round-controls">
+        <div id="choices" class="choices" role="group" aria-label="Pick the page Claude built">
+          <button type="button" id="pick-a" aria-keyshortcuts="A" title="Shortcut: A">Claude built A</button>
+          <button type="button" id="pick-b" aria-keyshortcuts="B" title="Shortcut: B">Claude built B</button>
         </div>
-        <button type="button" id="commit" class="commit" aria-keyshortcuts="Enter">Next round</button>
+        <div id="feedback" class="feedback" hidden>
+          <h3 class="verdict" id="verdict" tabindex="-1"></h3>
+          <div class="answer-detail">
+            <p id="identity"></p>
+            <p id="identity-model" class="tier"></p>
+          </div>
+          <button type="button" id="commit" class="commit" aria-keyshortcuts="Enter">Next round</button>
+        </div>
       </div>
     </div>
   </section>
@@ -200,8 +222,6 @@
   const byId = (id) => document.getElementById(id);
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   const sideBySide = matchMedia('(min-width: 761px)');
-  const shell = document.querySelector('.shell');
-  const previewGrid = byId('preview-grid');
   const previewCover = byId('preview-cover');
   const previews = ['a', 'b'].map((side) => ({
     side,
@@ -273,7 +293,6 @@
     byId('identity').textContent = right ? 'Claude built ' + side + '.' : 'Codex built ' + side + ', not Claude.';
     byId('identity-model').textContent = deck.models[right ? 0 : 1];
     namePreviews(index, true);
-    fitPreviews();
     if (focus) byId('verdict').focus({preventScroll: sideBySide.matches});
   }
 
@@ -318,7 +337,6 @@
       showAnswer(index, focus);
     } else {
       namePreviews(index, false);
-      fitPreviews();
       if (focus) {
         byId('brief-title').focus();
         if (!reducedMotion.matches) {
@@ -345,7 +363,8 @@
       [1, 'Perfect. You can smell a system prompt.'],
       [.9, 'One escaped. Check its alibi.'],
       [.75, 'Suspiciously good. I’d still check your DevTools history.'],
-      [.58, 'You’ve earned the right to talk shit about AI design.'],
+      [8 / 12, 'You’ve earned the right to talk shit about AI design.'],
+      [7 / 12, 'You edged out a coin flip. Hold the victory lap.'],
       [.33, 'A coin could’ve done your job.'],
       [0, 'Your theory was the real hallucination.'],
     ];
@@ -397,35 +416,34 @@
     byId('site-credit').inert = false;
     if (focus) expanded.expand.focus();
     expanded = null;
-    fitPreviews();
   }
 
-  function fitPreviews() {
-    if (!sideBySide.matches) {
-      previewGrid.style.removeProperty('--preview-fit');
-      return;
-    }
-    if (expanded || byId('play').hidden) return;
-    const {panel, stage, frame} = previews[0];
-    const outsidePreviews = shell.offsetHeight - previewGrid.offsetHeight;
-    const previewHeader = panel.offsetHeight - stage.offsetHeight;
-    const previewBorders = panel.offsetWidth - stage.offsetWidth;
-    const stageHeight = Math.max(190, document.documentElement.clientHeight - outsidePreviews - previewHeader - 2);
-    const gap = parseFloat(getComputedStyle(previewGrid).columnGap);
-    const pairWidth = 2 * (stageHeight * frame.offsetWidth / frame.offsetHeight + previewBorders) + gap;
-    previewGrid.style.setProperty('--preview-fit', Math.floor(pairWidth) + 'px');
-  }
-
-  window.addEventListener('resize', fitPreviews);
-  byId('shared-brief').addEventListener('toggle', fitPreviews);
+  const previewGrid = byId('preview-grid');
+  const chromeParts = document.querySelectorAll('.masthead, .round-intro, .round-controls, .site-credit');
+  const chromeSizes = new Map();
   const resize = new ResizeObserver((entries) => {
+    const width = sideBySide.matches ? 1000 : 440;
+    let chromeChanged = false;
     for (const entry of entries) {
-      if (entry.contentRect.width) {
-        const width = Number(getComputedStyle(entry.target).getPropertyValue('--preview-width'));
-        entry.target.style.setProperty('--preview-scale', entry.contentRect.width / width);
+      const {target} = entry;
+      if (target.classList.contains('stage')) {
+        if (entry.contentRect.width) {
+          target.firstElementChild.style.transform = 'scale(' + entry.contentRect.width / width + ')';
+        }
+      } else {
+        const height = entry.borderBoxSize[0].blockSize;
+        if (chromeSizes.get(target) !== height) {
+          chromeSizes.set(target, height);
+          chromeChanged = true;
+        }
       }
     }
+    if (chromeChanged) {
+      const height = [...chromeSizes.values()].reduce((sum, value) => sum + value, 0);
+      previewGrid.style.setProperty('--chrome-height', Math.ceil(height) + 'px');
+    }
   });
+  chromeParts.forEach((part) => resize.observe(part, {box: 'border-box'}));
   previews.forEach((preview, index) => {
     resize.observe(preview.stage);
     preview.choice.addEventListener('click', () => choose(index));
