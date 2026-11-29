@@ -125,12 +125,27 @@ async function exercise(index, frame) {
   })()`, frame);
 
   if (index === 0) {
-    const rows = '#tbl .row[data-act=select], #station-rows :is(.station-link,.station-name)';
+    const rows = '#tbl .row[data-act=select], #station-rows :is(.station-link,.station-name), #list .srow';
     assert(await run(`document.querySelectorAll(${JSON.stringify(rows)}).length > 1`, frame));
     await type('#q, #station-search, #search', 'Herring');
     assert.equal(await run(`document.querySelectorAll(${JSON.stringify(rows)}).length`, frame), 1);
     assert.match(await text(rows), /Herring Quay/i);
     const hasTripDialog = await exists('#new-trip');
+    if (await exists('#newTripTop')) {
+      await run(`[...document.querySelectorAll('#map .node')].find(node =>
+        node.getAttribute('aria-label').startsWith('North Market')).dispatchEvent(new MouseEvent('click', {bubbles: true}))`, frame);
+      assert.match(await run("document.querySelector('#map .node.sel').getAttribute('aria-label')", frame), /^North Market/);
+      await doClick('#newTripTop');
+      await type('#fFrom', 'NM');
+      await type('#fTo', 'HQ');
+      await type('#fN', '3');
+      await doClick('#fSubmit');
+      await run(`[...document.querySelectorAll('#queue .trip')].find(el =>
+        /North Market.*Herring Quay/s.test(el.textContent) && /3 bikes/.test(el.textContent))
+        .querySelector('[data-act=complete]').click()`, frame);
+      assert.match(await text('#list .scount'), /5\s*\/\s*18/);
+      return 'select a map pin, filter stations, and complete a rebalancing trip';
+    }
     if (await exists('#schedule')) {
       await doClick('#schedule');
       await type('#bike-quantity', '3');
@@ -668,7 +683,7 @@ try {
       gallery: document.querySelector('#preview-grid').offsetHeight,
       stage: document.querySelector('.stage').offsetHeight,
       brief: document.querySelector('#shared-brief').offsetHeight,
-      fit: document.querySelector('#preview-grid').style.getPropertyValue('--preview-fit'),
+      chrome: document.querySelector('#preview-grid').style.getPropertyValue('--chrome-height'),
     })`);
     assert.fail('Open brief did not fit on the laptop viewport: ' + JSON.stringify(layout));
   });
