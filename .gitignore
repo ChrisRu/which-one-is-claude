@@ -1,1 +1,3 @@
 /dist/
+/.generation/
+__pycache__/
