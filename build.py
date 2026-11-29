@@ -5,7 +5,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 DECK_ID = "f60dc03d2a90-sol-high"
-MATCHUP = "Claude Opus 5.5 (medium) vs. GPT-6.2 Sol (high)"
+MODELS = ("Claude Opus 5.5 (medium)", "GPT-6.2 Sol (high)")
 AGENTS = ("claude", "codex")
 
 PREVIEW_POLICY = (
@@ -32,7 +32,7 @@ def main():
         pages = [encode_preview(pair / f"{agent}.html") for agent in AGENTS]
         rounds.append({**brief, "pages": pages})
 
-    deck = {"id": DECK_ID, "rounds": rounds, "matchup": MATCHUP}
+    deck = {"id": DECK_ID, "rounds": rounds, "models": MODELS}
     serialized = json.dumps(deck, ensure_ascii=True, separators=(",", ":")).replace("<", "\\u003c")
     template = (ROOT / "game.html").read_text(encoding="utf-8")
     if template.count("__DECK_JSON__") != 1:
